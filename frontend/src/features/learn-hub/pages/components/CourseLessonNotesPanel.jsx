@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { Clock, Copy, Download, FileText, RotateCcw } from 'lucide-react'
+import { Clock, Copy, Download, FileText, Printer, RotateCcw } from 'lucide-react'
 
+import { getCoursePracticePlan } from '../../content/coursePracticeMap'
+import { buildA4StudySheetHtml } from '../../utils/a4StudySheetBuilder'
 import './course-learning-loop.css'
 
 function noteStorageKey(sessionId, courseId, lessonId) {
@@ -21,6 +23,16 @@ function formatVideoTime(seconds) {
   const mins = Math.floor(safe / 60)
   const secs = safe % 60
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+}
+
+function downloadTextFile(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  anchor.click()
+  URL.revokeObjectURL(url)
 }
 
 const NOTE_TEMPLATE = [
@@ -79,14 +91,21 @@ export default function CourseLessonNotesPanel({
 
   function downloadMarkdown() {
     const markdown = `# ${courseTitle || 'Khóa học'}\n## ${lessonTitle || lessonId}\n\n${noteText}\n`
-    const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = `${lessonId || 'lesson'}-notes.md`
-    anchor.click()
-    URL.revokeObjectURL(url)
+    downloadTextFile(`${lessonId || 'lesson'}-notes.md`, markdown, 'text/markdown;charset=utf-8')
     setStatusLabel('Đã tải tệp ghi chú .md')
+  }
+
+  function exportA4StudySheet() {
+    const practicePlan = getCoursePracticePlan(courseId)
+    const html = buildA4StudySheetHtml({
+      courseTitle,
+      lessonId,
+      lessonTitle,
+      noteText,
+      practicePlan,
+    })
+    downloadTextFile(`${lessonId || 'lesson'}-ho-so-hoc-tap-a4.html`, html, 'text/html;charset=utf-8')
+    setStatusLabel('Đã xuất bản in Hồ sơ học tập khổ A4')
   }
 
   return (
@@ -108,9 +127,18 @@ export default function CourseLessonNotesPanel({
             <Copy size={14} />
             <span>Sao chép</span>
           </button>
-          <button type="button" className="lhc-btn lhc-btn--primary" onClick={downloadMarkdown} disabled={!noteText.trim()}>
+          <button type="button" className="lhc-btn lhc-btn--outline" onClick={downloadMarkdown} disabled={!noteText.trim()}>
             <Download size={14} />
             <span>Xuất .md</span>
+          </button>
+          <button
+            type="button"
+            data-testid="export-a4-study-sheet"
+            className="lhc-btn lhc-btn--primary"
+            onClick={exportA4StudySheet}
+          >
+            <Printer size={14} />
+            <span>Bản in A4</span>
           </button>
           {noteText.trim() ? (
             <button type="button" className="lhc-btn lhc-btn--outline" onClick={() => saveNote('')}>

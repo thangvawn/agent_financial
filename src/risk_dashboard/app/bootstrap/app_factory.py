@@ -83,8 +83,11 @@ def create_app() -> FastAPI:
             app.router.on_startup.append(start_social_worker)
             app.router.on_shutdown.append(stop_social_worker)
 
+    from risk_dashboard.modules.auth.api.billing_router import router as billing_router
     from risk_dashboard.modules.auth.api.user_rights import router as user_rights_router
     app.include_router(user_rights_router, prefix="/api/me")
     app.include_router(user_rights_router, prefix="/api/v1/public/me")
+    app.include_router(billing_router, prefix="/api/me")
+    app.include_router(billing_router, prefix="/api/v1/public/me")
 
     return app

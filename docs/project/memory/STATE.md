@@ -1,5 +1,7 @@
 # Trạng thái dự án
 
+**2026-11-16 · Public Wedge, Bản in A4, VietQR Pro & Docker Local — verified trên Docker.** Thu gọn điều hướng 3 trụ cột (+ Mở rộng), trang đích sau đăng nhập về `Learn Hub`; thêm xuất bản in A4 hồ sơ học tập; thêm gói Free/Pro + thanh toán VietQR sandbox kích hoạt scope `pro` tức thì. Docker stack 3 container chạy ổn định tại `http://127.0.0.1:8080` (tránh tiến trình khác trên `127.0.0.1:8000`). 23 backend isolated, 200 frontend unit, ESLint/CSS73/build và Chromium E2E trên Docker (`1440×900` & `390×844`) đạt. [Session](sessions/2026-11-16-public-product-completion.md).
+
 **2026-11-16 · Education Loop, Giáo trình Tiếng Việt & Quant AI Grounding — verified theo phạm vi.** Chuẩn hóa 12 bài nền tảng + 10 chuyên đề Tiếng Việt, ánh xạ đủ 42 mã bài học Frontend; AI Định lượng đọc parquet/manifest thật kèm `data_mode`/`as_of`; khép kín tab Ghi chú `.md`, Cầu nối thực hành VN30 sang BCTC/Simulation/Market và `slippageBps` (mặc định `0`). 11 backend isolated, 198 frontend unit, ESLint, CSS72/build và Chromium E2E (1440×900 & 390×844, luồng Learn→Checkpoint→Ghi chú→BCTC FPT, DB tạm đã dọn) đều đạt. [Session](sessions/2026-11-16-education-and-quant-grounding.md).
 
 **2026-11-04 · Kết nối Social miễn phí.** Worker Docker đã chạy; Facebook 6, TikTok 5, Threads 6 bài thật, cùng 24 YouTube/Reddit. UI/API hỗ trợ sáu nền tảng; X chưa có kết quả hợp lệ từ chỉ mục miễn phí. Quota backoff 24 giờ theo lựa chọn người dùng. 57 backend/6 frontend/7 nhóm Chromium, lint/CSS/build đạt. [Bằng chứng/giới hạn](sessions/2026-11-04-social-connections.md).

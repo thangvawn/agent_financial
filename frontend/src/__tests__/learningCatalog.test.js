@@ -1,8 +1,11 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
+import { CORE_NAV_FLOW, EXTENDED_NAV_FLOW } from '../app/productRegistry.js'
+import { AUTHENTICATED_LANDING_VIEW } from '../app/appShellSession.js'
 import { DEMO_COURSES } from '../features/learn-hub/content/demoCourses.js'
 import { COURSE_PRACTICE_MAP, getCoursePracticePlan } from '../features/learn-hub/content/coursePracticeMap.js'
+import { buildA4StudySheetHtml } from '../features/learn-hub/utils/a4StudySheetBuilder.js'
 import {
   generateSyntheticOHLCV,
   runDeterministicBacktest,
@@ -52,5 +55,31 @@ describe('Learn Hub fallback catalog & practice bridge', () => {
     if (zeroSlip.trades.length > 0 && withSlip.trades.length > 0) {
       assert.ok(withSlip.trades[0].entryPrice > zeroSlip.trades[0].entryPrice)
     }
+  })
+
+  it('keeps public wedge navigation focused on 3 core pillars and defaults landing to learning', () => {
+    assert.deepEqual(
+      CORE_NAV_FLOW.map((item) => item.view),
+      ['learning', 'guided_investing', 'global_terminal'],
+    )
+    assert.deepEqual(
+      EXTENDED_NAV_FLOW.map((item) => item.view),
+      ['news', 'pro_lab'],
+    )
+    assert.equal(AUTHENTICATED_LANDING_VIEW, 'learning')
+  })
+
+  it('builds XSS-safe A4 printable Vietnamese study sheets with VN30 practice context', () => {
+    const html = buildA4StudySheetHtml({
+      courseTitle: 'BCTC Thực chiến',
+      lessonId: 'bctc-l1',
+      lessonTitle: 'Bộ 3 BCTC',
+      noteText: 'Lưu ý <script>alert(1)</script> dòng tiền CFO',
+      practicePlan: getCoursePracticePlan('bctc-301'),
+    })
+    assert.match(html, /@page \{ size: A4 portrait;/)
+    assert.match(html, /FPT, HPG/)
+    assert.ok(!html.includes('<script>alert(1)</script>'))
+    assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'))
   })
 })

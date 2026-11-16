@@ -7,6 +7,7 @@ from fastapi import Header, HTTPException, Query
 from risk_dashboard.modules.auth.application.scope_resolver import BASE_SCOPES, resolve_scopes
 from risk_dashboard.modules.auth.application.security import utc_now_iso
 from risk_dashboard.modules.auth.application.services import ResolveSession, SessionInvalid
+from risk_dashboard.modules.auth.application.subscription_service import get_account_tier
 from risk_dashboard.modules.auth.infrastructure.sqlite import (
     SqliteAccountConsentRepository,
     SqliteAccountRepository,
@@ -51,7 +52,7 @@ def resolve_principal(
         account_id=account.account_id,
         session_id=session.session_id,
         assurance=assurance,
-        scopes=resolve_scopes(tier="community", role="user"),
+        scopes=resolve_scopes(tier=get_account_tier(account.account_id), role="user"),
         consent=consent,
         resolved_at=utc_now_iso(),
     )
