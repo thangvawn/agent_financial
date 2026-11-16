@@ -26,7 +26,7 @@ export default function useHeatmapLayout(groups, width, height, { focused = fals
         if (stopped || data.key !== requestRef.current?.key) return
         clearTimeout(requestRef.current.timer)
         if (data.error) fail(data.error)
-        else setResult({ ...data, scope })
+        else setResult({ ...data, scope, layoutQuotes: requestRef.current.quotes })
       }
       worker.onerror = () => { worker.terminate(); workerRef.current = null; fail('Không khởi tạo được bản đồ. Bạn vẫn có thể xem dữ liệu dạng bảng.') }
     } catch {
@@ -36,6 +36,11 @@ export default function useHeatmapLayout(groups, width, height, { focused = fals
     return () => { stopped = true; clearTimeout(requestRef.current?.timer); worker?.terminate(); workerRef.current = null }
   }, [scope, attempt])
 
+  const quotesRef = useRef(new Map())
+  useEffect(() => {
+    quotesRef.current = new Map(groups.flatMap((g) => g.children.map((c) => [c.id, c])))
+  }, [groups])
+
   useEffect(() => {
     const input = JSON.parse(key)
     clearTimeout(requestRef.current?.timer)
@@ -43,14 +48,16 @@ export default function useHeatmapLayout(groups, width, height, { focused = fals
     const timer = setTimeout(() => {
       workerRef.current?.terminate(); workerRef.current = null
       setResult(previous => ({ key, scope, layout: previous?.scope === scope ? previous.layout : null,
+        layoutQuotes: previous?.scope === scope ? previous.layoutQuotes : null,
         error: 'Bản đồ cần thêm thời gian. Hãy thử lại hoặc xem dạng bảng.' }))
     }, 10000)
-    requestRef.current = { key, timer }
+    requestRef.current = { key, timer, quotes: quotesRef.current }
     workerRef.current?.postMessage({ ...input, key })
     return () => clearTimeout(timer)
   }, [key, scope])
 
   return { retry, layout: groups.length && result?.scope === scope ? result.layout : null,
+    layoutQuotes: groups.length && result?.scope === scope ? result.layoutQuotes : null,
     error: result?.key === key ? result.error || '' : '',
     computing: Boolean(width && groups.length && result?.key !== key) }
 }

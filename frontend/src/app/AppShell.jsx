@@ -13,6 +13,16 @@ import { ThemeContext, useAppTheme } from '../shared/theme/appTheme'
 const LazyNewsEconCalendarEmbed = lazy(() => import('../features/news/pages/NewsEconCalendarPage.jsx'))
 
 const AUTHENTICATED_LANDING_VIEW = 'global_terminal'
+const ONBOARDING_ROUTE_TO_VIEW = {
+  learn: 'learning',
+  learning: 'learning',
+  guided_investing: 'guided_investing',
+  insights: 'news',
+  news: 'news',
+  bctc: 'guided_investing',
+  financial_health: 'guided_investing',
+  global_terminal: 'global_terminal',
+}
 const DEPRECATED_VIEW_ALIASES = {
   simulation_lab: 'pro_lab',
   insights: 'news',
@@ -48,6 +58,7 @@ export default function AppShell({ initialView = 'home', view: controlledView, o
   const [learningFocus, setLearningFocus] = useState({ tab: 'courses', search: '' })
   const [proLabBacktestContext, setProLabBacktestContext] = useState({ selectedBlueprintId: '', workspace: null, accessToken: '' })
   const [pendingPostAuthView, setPendingPostAuthView] = useState(() => isPublicView(requestedView) ? '' : requestedView)
+  const pendingPostAuthRef = useRef(isPublicView(requestedView) ? '' : requestedView)
   const [logoutError, setLogoutError] = useState('')
   const previousViewRef = useRef('')
   const clearPrivateState = useCallback(() => {
@@ -56,11 +67,6 @@ export default function AppShell({ initialView = 'home', view: controlledView, o
   }, [resetWorkflow])
   const view = !sessionId && !isPublicView(requestedView) ? 'auth_login'
     : sessionId && requestedView === 'home' ? AUTHENTICATED_LANDING_VIEW : requestedView
-  const [lastRoute, setLastRoute] = useState({ requestedView, sessionId })
-  if (lastRoute.requestedView !== requestedView || lastRoute.sessionId !== sessionId) {
-    setLastRoute({ requestedView, sessionId })
-    if (!sessionId && !isPublicView(requestedView)) setPendingPostAuthView(requestedView)
-  }
 
   useEffect(() => {
     if (!sessionId) return
@@ -99,8 +105,11 @@ export default function AppShell({ initialView = 'home', view: controlledView, o
   }, [sessionId, view])
 
   useEffect(() => {
+    if (!sessionId && !isPublicView(requestedView)) {
+      pendingPostAuthRef.current = requestedView
+    }
     if (requestedView !== view) onNavigate?.(view, { replace: true })
-  }, [onNavigate, requestedView, view])
+  }, [onNavigate, requestedView, sessionId, view])
 
   useEffect(() => {
     const previousView = previousViewRef.current
@@ -128,6 +137,7 @@ export default function AppShell({ initialView = 'home', view: controlledView, o
   function openProtectedView(nextView, options) {
     const normalizedView = normalizeView(nextView)
     if (!sessionId) {
+      pendingPostAuthRef.current = normalizedView
       setPendingPostAuthView(normalizedView)
       setView('auth_login')
       return
@@ -209,12 +219,15 @@ export default function AppShell({ initialView = 'home', view: controlledView, o
       clearPrivateState()
       setIdentity({sessionId:payload.session_id,accountId:payload.profile.account_id,error:''})
       setSessionId(payload.session_id)
-      setView(pendingPostAuthView || AUTHENTICATED_LANDING_VIEW)
+      const targetView = pendingPostAuthView || pendingPostAuthRef.current || AUTHENTICATED_LANDING_VIEW
+      pendingPostAuthRef.current = ''
       setPendingPostAuthView('')
+      setView(targetView)
     },
     onAuthSwitchMode: (mode) => setView(mode === 'register' ? 'auth_register' : 'auth_login'),
-    onOnboardingCompleted: () => {
-      setView(AUTHENTICATED_LANDING_VIEW)
+    onOnboardingCompleted: (payload) => {
+      const targetView = ONBOARDING_ROUTE_TO_VIEW[payload?.primary_route] || 'learning'
+      setView(targetView)
     },
   }
 

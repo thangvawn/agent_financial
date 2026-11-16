@@ -252,6 +252,9 @@ CREATE TABLE IF NOT EXISTS news_articles (
 CREATE INDEX IF NOT EXISTS idx_news_articles_sort_ts ON news_articles(sort_ts DESC);
 CREATE INDEX IF NOT EXISTS idx_news_articles_category ON news_articles(category);
 CREATE INDEX IF NOT EXISTS idx_news_articles_source_id ON news_articles(source_id);
+CREATE INDEX IF NOT EXISTS idx_news_articles_region_sort_ts ON news_articles(region, sort_ts DESC);
+CREATE INDEX IF NOT EXISTS idx_news_articles_category_sort_ts ON news_articles(category, sort_ts DESC);
+CREATE INDEX IF NOT EXISTS idx_news_articles_importance_sort_ts ON news_articles(importance_score DESC, sort_ts DESC);
 
 CREATE TABLE IF NOT EXISTS news_fetch_runs (
   run_id TEXT PRIMARY KEY,
@@ -434,6 +437,7 @@ CREATE TABLE IF NOT EXISTS community_posts (
 
 CREATE INDEX IF NOT EXISTS idx_community_posts_space_id ON community_posts(space_id);
 CREATE INDEX IF NOT EXISTS idx_community_posts_user_id ON community_posts(user_id);
+CREATE INDEX IF NOT EXISTS idx_community_posts_moderation_status ON community_posts(moderation_status);
 
 CREATE TABLE IF NOT EXISTS community_comments (
   comment_id TEXT PRIMARY KEY,
@@ -446,6 +450,8 @@ CREATE TABLE IF NOT EXISTS community_comments (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_community_comments_moderation_status ON community_comments(moderation_status);
 
 CREATE TABLE IF NOT EXISTS community_moderation_events (
   event_id TEXT PRIMARY KEY,
@@ -826,6 +832,7 @@ CREATE INDEX IF NOT EXISTS idx_analytics_events_module_timestamp ON analytics_ev
 CREATE INDEX IF NOT EXISTS idx_analytics_events_surface_timestamp ON analytics_events(surface, timestamp);
 CREATE INDEX IF NOT EXISTS idx_analytics_events_user_timestamp ON analytics_events(user_id, timestamp);
 CREATE INDEX IF NOT EXISTS idx_analytics_events_session_timestamp ON analytics_events(session_id, timestamp);
+CREATE INDEX IF NOT EXISTS idx_analytics_events_timestamp ON analytics_events(timestamp DESC);
 
 CREATE TABLE IF NOT EXISTS analytics_kpi_snapshots (
   snapshot_id TEXT PRIMARY KEY,
@@ -841,6 +848,7 @@ CREATE TABLE IF NOT EXISTS analytics_kpi_snapshots (
 );
 
 CREATE INDEX IF NOT EXISTS idx_analytics_kpi_name_window ON analytics_kpi_snapshots(kpi_name, window_grain, window_end);
+CREATE INDEX IF NOT EXISTS idx_analytics_kpi_window_created ON analytics_kpi_snapshots(window_end DESC, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS ops_metric_snapshots (
   snapshot_id TEXT PRIMARY KEY,

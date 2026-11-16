@@ -29,6 +29,14 @@ def rerun_with_macro_override(
     idx = df.index[mask][0]
     if usd_vnd_rate is not None:
         df.at[idx, "usd_vnd_rate"] = usd_vnd_rate
+        if usd_vnd_1m_change_pct is None and "usd_vnd_rate" in df.columns:
+            pos = int(df.index.get_loc(idx))
+            base_pos = max(0, pos - 21)
+            base_fx = df["usd_vnd_rate"].iloc[base_pos]
+            if pd.notna(base_fx) and float(base_fx) > 0:
+                df.at[idx, "usd_vnd_1m_change_pct"] = (
+                    (float(usd_vnd_rate) / float(base_fx) - 1.0) * 100.0
+                )
     if sbv_interest_rate_pct is not None:
         df.at[idx, "sbv_interest_rate_pct"] = sbv_interest_rate_pct
     if usd_vnd_1m_change_pct is not None:

@@ -9,8 +9,8 @@ import TutorMessageContent from '../components/TutorMessageContent'
 import './learn-tutor.css'
 
 const QUICK_PROMPTS = [
-  { label: '💡 Giải thích bài học', text: 'Giải thích giúp em nội dung và ví dụ của bài học này.' },
-  { label: '🎯 Gợi ý làm quiz', text: 'Cho em gợi ý phương pháp giải câu hỏi trắc nghiệm (không lộ đáp án).' },
+  { label: '💡 Giải thích bài học', text: 'Giải thích giúp mình nội dung và ví dụ của bài học này.' },
+  { label: '🎯 Gợi ý làm quiz', text: 'Cho mình gợi ý phương pháp giải câu hỏi trắc nghiệm (không lộ đáp án).' },
   { label: '📐 Công thức & tính toán', text: 'Phân tích công thức và ý nghĩa tài chính của bài học.' },
   { label: '🛡️ Rủi ro định lượng (VaR)', text: 'Tính toán chỉ số VaR 95% và CVaR 1 ngày của danh mục.' },
 ]

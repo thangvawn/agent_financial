@@ -20,29 +20,26 @@ from risk_dashboard.modules.ai_tutor.module import module as ai_tutor_module
 from risk_dashboard.modules.auth.module import module as auth_module
 from risk_dashboard.modules.data_hub.module import module as data_hub_module
 from risk_dashboard.modules.financials_product.module import module as financials_product_module
-from risk_dashboard.modules.guided_investing.module import module as guided_investing_module
-from risk_dashboard.modules.home.module import module as home_module
+from risk_dashboard.modules.home_onboarding.module import module as home_module
 from risk_dashboard.modules.learning.module import module as learning_module
 from risk_dashboard.modules.legacy_gate.module import module as legacy_gate_module
 from risk_dashboard.modules.market_portfolio.module import module as market_portfolio_module
 from risk_dashboard.modules.news_intelligence.module import module as news_intelligence_module
-from risk_dashboard.modules.portfolio_product.module import module as portfolio_product_module
-from risk_dashboard.modules.quant_research.module import module as quant_research_module
+from risk_dashboard.modules.pro_lab.module import module as simulation_lab_module
 from risk_dashboard.modules.quant_risk.module import module as quant_risk_module
-from risk_dashboard.modules.simulation_lab.module import module as simulation_lab_module
 from risk_dashboard.modules.system_surface.module import module as system_surface_module
 from risk_dashboard.modules.trust_safety.module import module as trust_safety_module
-from risk_dashboard.modules.watchlist_product.module import module as watchlist_product_module
 from risk_dashboard.platform.feature_flags.service import FeatureFlagService
 
 _MODULE_BY_SLUG: dict[str, ModuleDefinition] | None = None
 
 
 def get_registered_modules() -> tuple[ModuleDefinition, ...]:
-    """Mount order: platform → product domains → retired (disabled by default).
+    """Mount order: platform → product domains.
 
-    Phase 4: community / goals / financial_health are unmounted (packages retained on disk).
-    Chatbot modules (ai_assistant, agent_orchestration) removed.
+    Legacy unmounted modules (community, goals, financial_health, guided_investing)
+    and quant_research have been retired and removed from disk; 1-file wrappers
+    were consolidated into home_onboarding, pro_lab, and market_portfolio.
     """
     return (
         # Platform
@@ -60,16 +57,10 @@ def get_registered_modules() -> tuple[ModuleDefinition, ...]:
         news_intelligence_module,
         market_portfolio_module,
         data_hub_module,
-        watchlist_product_module,
-        portfolio_product_module,
         financials_product_module,
         simulation_lab_module,
         home_module,
         learning_module,
-        # Research lane (disabled by default)
-        quant_research_module,
-        # Retired surface (enabled_by_default=False)
-        guided_investing_module,
     )
 
 

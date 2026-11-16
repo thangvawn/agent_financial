@@ -33,6 +33,16 @@ class StockScreenerService:
         self._lock = threading.Lock()
         self._cache = {}
         self._checked = 0
+        self._latest_mtime_ns: int | None = None
+
+    def _read_latest_mtime_ns(self) -> int | None:
+        root = getattr(self.store, "root", None)
+        if root is None:
+            return None
+        try:
+            return (root / "latest.json").stat().st_mtime_ns
+        except OSError:
+            return None
 
     def rebuild(self, quotes):
         """Offline and bounded. Provider collection belongs to a separate background job."""
@@ -97,16 +107,22 @@ class StockScreenerService:
         self.store.save_snapshot(result)
         self._cache = result
         self._checked = time.monotonic()
+        self._latest_mtime_ns = self._read_latest_mtime_ns()
         return result
 
     def current(self, quotes):
         with self._lock:
-            if self._cache and time.monotonic() - self._checked < 30:
-                return self._cache
+            mtime_ns = self._read_latest_mtime_ns()
+            if self._cache:
+                if mtime_ns is not None and mtime_ns == self._latest_mtime_ns:
+                    return self._cache
+                if mtime_ns is None and time.monotonic() - self._checked < 30:
+                    return self._cache
             latest = self.store.snapshot()
             if latest and latest.get("formula_version") == VERSION:
                 self._cache = latest
                 self._checked = time.monotonic()
+                self._latest_mtime_ns = mtime_ns
                 return latest
             return self.rebuild(quotes)
 

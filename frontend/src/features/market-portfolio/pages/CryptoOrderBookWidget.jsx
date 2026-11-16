@@ -63,11 +63,39 @@ export function CryptoOrderBookWidget({
     let isCancelled = false
     let retryTimeout = null
     let reconnectAttempts = 0
+    const fetchController = new AbortController()
+
+    function clearTimers() {
+      if (restTimer) {
+        clearInterval(restTimer)
+        restTimer = null
+      }
+      if (retryTimeout) {
+        clearTimeout(retryTimeout)
+        retryTimeout = null
+      }
+    }
+
+    function closeSocket() {
+      if (!ws) return
+      const socket = ws
+      ws = null
+      socket.onopen = null
+      socket.onmessage = null
+      socket.onerror = null
+      socket.onclose = null
+      try { socket.close() } catch {
+        // ignore socket close errors
+      }
+    }
 
     // Fetch initial snapshot via REST to fill book immediately
     async function fetchRestSnapshot() {
       try {
-        const resp = await fetch(`https://api.binance.com/api/v3/depth?symbol=${cleanSymbol}USDT&limit=${limit}`)
+        const resp = await fetch(
+          `https://api.binance.com/api/v3/depth?symbol=${cleanSymbol}USDT&limit=${limit}`,
+          { signal: fetchController.signal },
+        )
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
         const data = await resp.json()
         if (isCancelled) return
@@ -76,13 +104,15 @@ export function CryptoOrderBookWidget({
           setAsks(data.asks.slice(0, limit))
         }
       } catch {
-        // Silently ignore or schedule retry
+        // Silently ignore abort or transient network errors
       }
     }
 
     function connectWs() {
       if (isCancelled || typeof window === 'undefined') return
-      setConnectionStatus(reconnectAttempts > 0 ? 'connecting' : 'connecting')
+      clearTimers()
+      closeSocket()
+      setConnectionStatus('connecting')
 
       // Use limit for stream: 5, 10 or 20
       const depthStreamLimit = limit <= 5 ? 5 : limit <= 10 ? 10 : 20
@@ -98,6 +128,7 @@ export function CryptoOrderBookWidget({
       ws.onopen = () => {
         if (isCancelled) return
         reconnectAttempts = 0
+        clearTimers()
         setConnectionStatus('live')
       }
 
@@ -114,17 +145,16 @@ export function CryptoOrderBookWidget({
             setBids(slicedBids)
             setAsks(slicedAsks)
 
-            // Derive mid or match price
+            // Derive mid or match price using prevPriceRef so updater stays pure
             const topBid = Number(slicedBids[0]?.[0])
             const topAsk = Number(slicedAsks[0]?.[0])
             if (topBid && topAsk) {
               const currentMid = (topBid + topAsk) / 2
-              setLastPrice((prev) => {
-                const prevNum = Number(prev) || currentMid
-                if (topBid > prevNum) setPriceDirection('up')
-                else if (topAsk < prevNum) setPriceDirection('down')
-                return prevNum
-              })
+              const prevNum = Number(prevPriceRef.current) || currentMid
+              if (topBid > prevNum) setPriceDirection('up')
+              else if (topAsk < prevNum) setPriceDirection('down')
+              prevPriceRef.current = currentMid
+              setLastPrice(currentMid)
             }
           }
         } catch {
@@ -145,13 +175,10 @@ export function CryptoOrderBookWidget({
 
     function scheduleFallback() {
       if (isCancelled) return
+      closeSocket()
+      clearTimers()
       setConnectionStatus('rest')
-      if (ws) {
-        try { ws.close() } catch {
-          // ignore socket close errors
-        }
-        ws = null
-      }
+
       // Poll via REST every 1.5s as robust fallback
       fetchRestSnapshot()
       restTimer = window.setInterval(fetchRestSnapshot, 1500)
@@ -160,8 +187,9 @@ export function CryptoOrderBookWidget({
       reconnectAttempts += 1
       const delay = Math.min(20000, 1500 * (2 ** Math.min(reconnectAttempts, 4)))
       retryTimeout = window.setTimeout(() => {
+        retryTimeout = null
         if (!isCancelled && document.visibilityState === 'visible') {
-          if (restTimer) clearInterval(restTimer)
+          clearTimers()
           connectWs()
         }
       }, delay)
@@ -172,13 +200,9 @@ export function CryptoOrderBookWidget({
 
     return () => {
       isCancelled = true
-      if (ws) {
-        try { ws.close() } catch {
-          // ignore socket close errors
-        }
-      }
-      if (restTimer) clearInterval(restTimer)
-      if (retryTimeout) clearTimeout(retryTimeout)
+      fetchController.abort()
+      closeSocket()
+      clearTimers()
     }
   }, [cleanSymbol, streamPair, limit])
 

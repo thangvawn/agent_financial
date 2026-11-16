@@ -14,7 +14,10 @@ from risk_dashboard.platform.database import apply_migrations, clear_db_path_cac
 
 @pytest.fixture
 def auth_client(tmp_path, monkeypatch):
-    monkeypatch.setenv("RISK_DASHBOARD_APP_STATE_DB", str(tmp_path / "app_state.db"))
+    db_path = str(tmp_path / "app_state.db")
+    monkeypatch.setenv("RISK_DASHBOARD_DB_PATH", db_path)
+    monkeypatch.setenv("RISK_DASHBOARD_APP_STATE_DB", db_path)
+    monkeypatch.setenv("RISK_DASHBOARD_SQLITE", db_path)
     clear_db_path_cache()
 
     with open_app_state_db() as conn:

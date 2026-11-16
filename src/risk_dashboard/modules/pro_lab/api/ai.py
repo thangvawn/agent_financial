@@ -40,6 +40,7 @@ from risk_dashboard.platform.ai_runtime.contracts import (
     StreamEvent,
 )
 from risk_dashboard.platform.ai_runtime.provider import LLMProvider
+from risk_dashboard.platform.ai_runtime.redaction import isolate_untrusted_content
 from risk_dashboard.platform.ai_runtime.sse import format_sse_event
 from risk_dashboard.platform.ai_runtime.streaming import with_stream_deadline
 from risk_dashboard.platform.security.access_control import AccessToken
@@ -71,14 +72,17 @@ async def strategy_copilot_stream(
             ModelMessage(role="system", content=STRATEGY_SYSTEM_PROMPT),
             ModelMessage(
                 role="user",
-                content=json.dumps(
-                    {
-                        "idea": req.idea,
-                        "market": req.market,
-                        "horizon": req.horizon,
-                        "risk_budget_pct": req.risk_budget_pct,
-                    },
-                    ensure_ascii=False,
+                content=isolate_untrusted_content(
+                    json.dumps(
+                        {
+                            "idea": req.idea,
+                            "market": req.market,
+                            "horizon": req.horizon,
+                            "risk_budget_pct": req.risk_budget_pct,
+                        },
+                        ensure_ascii=False,
+                    ),
+                    tag="user_input",
                 ),
             ),
         ),

@@ -61,3 +61,33 @@ def test_openapi_has_tags(client):
     assert "Quant" in tag_names
     assert "Chat" in tag_names
     assert "Financials" in tag_names
+
+
+def test_cors_allows_configured_origin_and_blocks_unknown_origin(client):
+    allowed = client.options(
+        "/health",
+        headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "GET"},
+    )
+    assert allowed.status_code == 200
+    assert allowed.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
+    blocked = client.options(
+        "/health",
+        headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "GET"},
+    )
+    assert "access-control-allow-origin" not in blocked.headers
+
+
+def test_sliding_window_rate_limit_middleware_returns_429(client):
+    from risk_dashboard.platform.security.rate_limit import _AUTH_LIMITER
+
+    _AUTH_LIMITER.buckets.clear()
+    with mock.patch.dict(os.environ, {"AUTH_RATE_LIMIT_MAX_REQUESTS": "2"}, clear=False):
+        r1 = client.post("/api/v1/public/auth/login", json={})
+        r2 = client.post("/api/v1/public/auth/login", json={})
+        r3 = client.post("/api/v1/public/auth/login", json={})
+    _AUTH_LIMITER.buckets.clear()
+    assert r1.status_code != 429
+    assert r2.status_code != 429
+    assert r3.status_code == 429
+    assert int(r3.headers["retry-after"]) >= 1

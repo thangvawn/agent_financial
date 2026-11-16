@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 import hashlib
@@ -26,6 +27,7 @@ from risk_dashboard.modules.market_portfolio.schemas.agent_tools import (
     ExplainFillInputV1,
     ExplainFillOutputV1,
     FreshnessStampV1,
+    FreshnessState,
     GetExposureInputV1,
     GetExposureOutputV1,
     GetMarketSnapshotInputV1,
@@ -116,7 +118,7 @@ def is_grant_allowed(tool_id: str) -> bool:
     return tool_id in EXACT_READ_TOOLS
 
 
-async def get_market_snapshot(input: GetMarketSnapshotInputV1, ctx: ToolContext) -> GetMarketSnapshotOutputV1:
+def _get_market_snapshot_sync(input: GetMarketSnapshotInputV1, ctx: ToolContext) -> GetMarketSnapshotOutputV1:
     now_iso = ctx.now_iso or _utc_now_iso()
     try:
         feed = VnMarketFeedProducer()
@@ -170,6 +172,10 @@ async def get_market_snapshot(input: GetMarketSnapshotInputV1, ctx: ToolContext)
     )
 
 
+async def get_market_snapshot(input: GetMarketSnapshotInputV1, ctx: ToolContext) -> GetMarketSnapshotOutputV1:
+    return await asyncio.to_thread(_get_market_snapshot_sync, input, ctx)
+
+
 def _to_decimal(val: float | int | str | Decimal | None) -> Decimal:
     if val is None:
         return Decimal("0.00")
@@ -185,7 +191,7 @@ def _format_money(val: Decimal | float | int | str | None) -> str:
     return str(dec.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
-async def get_portfolio_snapshot(input: GetPortfolioSnapshotInputV1, ctx: ToolContext) -> GetPortfolioSnapshotOutputV1:
+def _get_portfolio_snapshot_sync(input: GetPortfolioSnapshotInputV1, ctx: ToolContext) -> GetPortfolioSnapshotOutputV1:
     account_id = check_portfolio_ownership(ctx.principal, input.portfolio_id)
     now_iso = ctx.now_iso or _utc_now_iso()
     repo = MarketPortfolioRepository()
@@ -277,6 +283,10 @@ async def get_portfolio_snapshot(input: GetPortfolioSnapshotInputV1, ctx: ToolCo
     )
 
 
+async def get_portfolio_snapshot(input: GetPortfolioSnapshotInputV1, ctx: ToolContext) -> GetPortfolioSnapshotOutputV1:
+    return await asyncio.to_thread(_get_portfolio_snapshot_sync, input, ctx)
+
+
 async def get_exposure(input: GetExposureInputV1, ctx: ToolContext) -> GetExposureOutputV1:
 
     snap_input = GetPortfolioSnapshotInputV1(portfolio_id=input.portfolio_id)
@@ -300,7 +310,7 @@ async def run_scenario(input: RunScenarioInputV1, ctx: ToolContext) -> RunScenar
     )
 
 
-async def explain_fill(input: ExplainFillInputV1, ctx: ToolContext) -> ExplainFillOutputV1:
+def _explain_fill_sync(input: ExplainFillInputV1, ctx: ToolContext) -> ExplainFillOutputV1:
     account_id = check_portfolio_ownership(ctx.principal, input.portfolio_id)
     now_iso = ctx.now_iso or _utc_now_iso()
     repo = MarketPortfolioRepository()
@@ -338,4 +348,8 @@ async def explain_fill(input: ExplainFillInputV1, ctx: ToolContext) -> ExplainFi
         explanation_facts=tuple(facts),
         freshness=build_freshness_stamp(as_of=now_iso, source="mp_orders", state="fresh"),
     )
+
+
+async def explain_fill(input: ExplainFillInputV1, ctx: ToolContext) -> ExplainFillOutputV1:
+    return await asyncio.to_thread(_explain_fill_sync, input, ctx)
 

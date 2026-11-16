@@ -81,18 +81,20 @@ export default function DocumentLibrary({ onOpenBook, onUpload, library, onShowS
     return pool
   }, [books, papers, docType, activeFolderId, search, sourceFilter, displayChecks, bookFormat])
 
-  const filterScope=`${docType}:${activeFolderId}:${search}:${sourceFilter}:${bookFormat}`
-  const [lastFilterScope,setLastFilterScope]=useState(filterScope)
-  if(lastFilterScope!==filterScope){setLastFilterScope(filterScope);setPage(0)}
-  const pageCount=Math.max(1,Math.ceil(filteredItems.length/12))
-  const currentPage=Math.min(page,pageCount-1)
-  const visibleItems=useMemo(()=>filteredItems.slice(currentPage*12,currentPage*12+12),[filteredItems,currentPage])
-  const targets=scan.all || (bookFormat==='pdf' && docType!=='paper') ? books : visibleItems.filter(item=>item.type==='book')
-  const completed=books.filter(book=>Date.parse(displayChecks[bookSourceKey(book)]?.checked_at || '')>=scan.startedAt).length
-  const scanning=scan.all && completed<books.length
-  const checks=useLibrarySourceChecks(targets,{enabled:!scan.all || scanning,force:scan.all,runKey:scan.startedAt})
-  // Derive the filterable snapshot without re-starting a batch when results arrive.
-  if(checks!==displayChecks)setDisplayChecks(checks)
+  const filterScope = `${docType}:${activeFolderId}:${search}:${sourceFilter}:${bookFormat}`
+  useEffect(() => {
+    setPage(0)
+  }, [filterScope])
+  const pageCount = Math.max(1, Math.ceil(filteredItems.length / 12))
+  const currentPage = Math.min(page, pageCount - 1)
+  const visibleItems = useMemo(() => filteredItems.slice(currentPage * 12, currentPage * 12 + 12), [filteredItems, currentPage])
+  const targets = scan.all || (bookFormat === 'pdf' && docType !== 'paper') ? books : visibleItems.filter((item) => item.type === 'book')
+  const completed = books.filter((book) => Date.parse(displayChecks[bookSourceKey(book)]?.checked_at || '') >= scan.startedAt).length
+  const scanning = scan.all && completed < books.length
+  const checks = useLibrarySourceChecks(targets, { enabled: !scan.all || scanning, force: scan.all, runKey: scan.startedAt })
+  useEffect(() => {
+    setDisplayChecks(checks)
+  }, [checks])
   const checked=books.filter(book=>checks[bookSourceKey(book)] || cachedBookCheck(bookSourceKey(book))).length
   const readable=books.filter(book=>{const check=checks[bookSourceKey(book)] || cachedBookCheck(bookSourceKey(book));return check?.status==='ready' && matchesBookFormat(book,'pdf',check)}).length
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import concurrent.futures
 import json
 import logging
 import os
@@ -11,6 +12,8 @@ from typing import Any
 
 import pandas as pd
 import requests
+
+from risk_dashboard.platform.security.commercial_guard import non_commercial_feed_disabled
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[5]
 VN_MARKET_CACHE_DIR = _PROJECT_ROOT / "data" / "vn_market"
@@ -132,6 +135,14 @@ class VnMarketFeedProducer:
             self._universe_refresh_lock.release()
 
     def _fetch_universe_live(self) -> dict[str, Any]:
+        if non_commercial_feed_disabled():
+            return {
+                "as_of": _utc_now_iso(),
+                "tickers": [],
+                "source": "disabled_commercial_mode",
+                "freshness": "degraded",
+                "stale_reason": "non_commercial_feed_disabled",
+            }
         provider = os.getenv("VN_MARKET_PROVIDER", "ssi").strip().lower()
         if provider in {"ssi", "auto", "default"}:
             ssi_uni = self._fetch_universe_ssi()
@@ -141,8 +152,18 @@ class VnMarketFeedProducer:
         try:
             from vnstock import Listing  # type: ignore
 
-            listing = Listing()
-            frame = listing.all_symbols()
+            from risk_dashboard.modules.data_hub.application import global_market_feed
+
+            def _load_symbols():
+                global_market_feed._VNSTOCK_RATE_LIMITER.acquire()
+                with global_market_feed._vnstock_safe():
+                    return Listing().all_symbols()
+
+            executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+            try:
+                frame = executor.submit(_load_symbols).result(timeout=15.0)
+            finally:
+                executor.shutdown(wait=False)
         except Exception as exc:
             _LOG.info("vnstock universe unavailable (%s); trying fallbacks", exc)
             vci_uni = self._fetch_universe_vci()
@@ -154,7 +175,18 @@ class VnMarketFeedProducer:
         try:
             from vnstock import Listing  # type: ignore
 
-            ex_frame = Listing().symbols_by_exchange()
+            from risk_dashboard.modules.data_hub.application import global_market_feed
+
+            def _load_exchanges():
+                global_market_feed._VNSTOCK_RATE_LIMITER.acquire()
+                with global_market_feed._vnstock_safe():
+                    return Listing().symbols_by_exchange()
+
+            executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+            try:
+                ex_frame = executor.submit(_load_exchanges).result(timeout=15.0)
+            finally:
+                executor.shutdown(wait=False)
             sym_col = "symbol" if "symbol" in ex_frame.columns else ex_frame.columns[0]
             ex_col = next((c for c in ("exchange", "exchange_code", "exchange_name") if c in ex_frame.columns), None)
             if ex_col is not None:
@@ -301,6 +333,14 @@ class VnMarketFeedProducer:
                 item["foreign_net_buy"] = _round((buy - sell) * float(item["price"]) / 1_000_000, 2)
 
     def _fetch_snapshot_live(self) -> dict[str, Any]:
+        if non_commercial_feed_disabled():
+            return {
+                "as_of": _utc_now_iso(),
+                "items": [],
+                "source": "disabled_commercial_mode",
+                "freshness": "degraded",
+                "stale_reason": "non_commercial_feed_disabled",
+            }
         universe = self.universe().get("tickers", [])
         if not universe:
             return {"as_of": _utc_now_iso(), "items": [], "source": "vnstock", "freshness": "degraded"}
@@ -768,13 +808,30 @@ def _round(value: float | None, digits: int = 2) -> float | None:
     return round(value, digits)
 
 
+_PROFILE_SHARES_LOCK = threading.Lock()
+_PROFILE_SHARES_CACHE: dict[str, tuple[tuple[int | None, ...], dict[str, float]]] = {}
+
+
 def _cached_profile_shares(cache_dir: Path) -> dict[str, float]:
-    """Read cached share counts without a network request per ticker."""
-    result: dict[str, float] = dict(KNOWN_SHARES_OUTSTANDING)
+    """Read cached share counts without a network request per ticker, keyed by dir mtime."""
     profile_dirs = [
         cache_dir / "profiles",
         cache_dir.parent.parent / "src" / "data" / "vn_market" / "profiles",
     ]
+    mtimes: list[int | None] = []
+    for profile_dir in profile_dirs:
+        try:
+            mtimes.append(profile_dir.stat().st_mtime_ns if profile_dir.exists() else None)
+        except OSError:
+            mtimes.append(None)
+    cache_key = str(cache_dir.resolve())
+    mtime_sig = tuple(mtimes)
+    with _PROFILE_SHARES_LOCK:
+        cached = _PROFILE_SHARES_CACHE.get(cache_key)
+        if cached is not None and cached[0] == mtime_sig:
+            return dict(cached[1])
+
+    result: dict[str, float] = dict(KNOWN_SHARES_OUTSTANDING)
     for profile_dir in profile_dirs:
         if not profile_dir.exists():
             continue
@@ -787,7 +844,11 @@ def _cached_profile_shares(cache_dir: Path) -> dict[str, float]:
                     result[symbol] = shares
             except (OSError, ValueError, TypeError):
                 continue
-    return result
+    with _PROFILE_SHARES_LOCK:
+        if len(_PROFILE_SHARES_CACHE) > 64:
+            _PROFILE_SHARES_CACHE.clear()
+        _PROFILE_SHARES_CACHE[cache_key] = (mtime_sig, result)
+    return dict(result)
 
 
 def _utc_now_iso() -> str:

@@ -13,8 +13,12 @@ from fastapi.responses import StreamingResponse
 
 router = APIRouter(tags=["Learning"])
 _ALLOWED_HOST_SUFFIXES = (
-    "archive.org", "gutenberg.org", "arxiv.org", "openlibrary.org",
-    "wikipedia.org", "wikimedia.org", "cloudfront.net", "gutenberg.net.au",
+    "gutenberg.org",
+    "arxiv.org",
+    "openlibrary.org",
+    "wikipedia.org",
+    "wikimedia.org",
+    "gutenberg.net.au",
 )
 _MAX_BYTES = 40 * 1024 * 1024
 _MAX_METADATA_BYTES = 4 * 1024 * 1024
@@ -26,15 +30,34 @@ def _host_allowed(hostname: str) -> bool:
     return bool(host) and any(host == s or host.endswith(f".{s}") for s in _ALLOWED_HOST_SUFFIXES)
 
 
-def _assert_public_host(hostname: str) -> None:
+def _parse_ip(raw_ip: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    cleaned = raw_ip.split("%", 1)[0].strip()
+    if not cleaned:
+        return None
+    try:
+        return ipaddress.ip_address(cleaned)
+    except ValueError:
+        return None
+
+
+def _assert_public_host(hostname: str) -> list[str]:
     try:
         infos = socket.getaddrinfo(hostname, None)
     except socket.gaierror as exc:
         raise HTTPException(502, "Chưa kết nối được nguồn tài liệu.") from exc
     if not infos:
         raise HTTPException(502, "Chưa kết nối được nguồn tài liệu.")
-    if any(not ipaddress.ip_address(info[4][0]).is_global for info in infos):
+    ips: list[str] = []
+    for info in infos:
+        parsed_ip = _parse_ip(info[4][0])
+        if parsed_ip is None or not parsed_ip.is_global:
+            raise HTTPException(400, "Host nguồn không được phép.")
+        ip_str = str(parsed_ip)
+        if ip_str not in ips:
+            ips.append(ip_str)
+    if not ips:
         raise HTTPException(400, "Host nguồn không được phép.")
+    return ips
 
 
 def _validate_remote_url(url: str) -> str:
@@ -51,14 +74,35 @@ def _validate_remote_url(url: str) -> str:
     return url
 
 
+def _pin_url_to_validated_ip(url: str) -> tuple[str, dict[str, str], dict[str, str]]:
+    """Validate URL + pin resolved global IP to prevent DNS-TOCTOU rebinding."""
+    target = _validate_remote_url(url)
+    parsed = urlparse(target)
+    hostname = parsed.hostname or ""
+    ips = _assert_public_host(hostname)
+    if not isinstance(ips, list) or not ips:
+        return target, {}, {}
+    pinned_ip = ips[0]
+    pinned_host = f"[{pinned_ip}]" if ":" in pinned_ip else pinned_ip
+    pinned_netloc = f"{pinned_host}:{parsed.port}" if parsed.port else pinned_host
+    pinned_url = parsed._replace(netloc=pinned_netloc).geturl()
+    extra_headers = {"Host": parsed.netloc}
+    extensions = {"sni_hostname": hostname} if parsed.scheme == "https" else {}
+    return pinned_url, extra_headers, extensions
+
+
 def _open_remote(client: httpx.Client, url: str, *, probe: bool = False) -> httpx.Response:
-    headers = {"User-Agent": _BROWSER_UA, "Accept-Encoding": "identity"}
+    base_headers = {"User-Agent": _BROWSER_UA, "Accept-Encoding": "identity"}
     if probe:
-        headers["Range"] = "bytes=0-1023"
+        base_headers["Range"] = "bytes=0-1023"
     target = url
     for _ in range(5):
-        target = _validate_remote_url(target)
-        response = client.send(client.build_request("GET", target, headers=headers), stream=True)
+        pinned_url, pin_headers, extensions = _pin_url_to_validated_ip(target)
+        req_headers = {**base_headers, **pin_headers}
+        req_kwargs = {"headers": req_headers}
+        if extensions:
+            req_kwargs["extensions"] = extensions
+        response = client.send(client.build_request("GET", pinned_url, **req_kwargs), stream=True)
         if response.status_code not in {301, 302, 303, 307, 308}:
             return response
         location = response.headers.get("location")

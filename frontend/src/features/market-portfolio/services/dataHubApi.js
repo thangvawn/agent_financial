@@ -36,8 +36,8 @@ export async function fetchGlobalTerminal({ view = 'dashboard', refresh = false,
   if (!refresh && cached && (now - cached.ts) < 20_000) {
     return cached.data
   }
-  if (inflightTerminal.has(key)) {
-    return inflightTerminal.get(key)
+  if (!refresh && inflightTerminal.has(key)) {
+    return consumeSharedPromise(inflightTerminal.get(key), signal)
   }
 
   const promise = (async () => {
@@ -45,7 +45,7 @@ export async function fetchGlobalTerminal({ view = 'dashboard', refresh = false,
       const params = new URLSearchParams({ view })
       if (refresh) params.set('refresh', 'true')
       const response = await fetch(`/api/v1/public/data-hub/global-terminal?${params}`, {
-        signal,
+        signal: AbortSignal.timeout(30_000),
         cache: 'no-store',
         headers: { Accept: 'application/json' },
       })
@@ -60,10 +60,10 @@ export async function fetchGlobalTerminal({ view = 'dashboard', refresh = false,
   })()
 
   inflightTerminal.set(key, promise)
-  return promise
+  return consumeSharedPromise(promise, signal)
 }
 
-function consumeHistory(promise, signal) {
+function consumeSharedPromise(promise, signal) {
   if (!signal) return promise
   if (signal.aborted) return Promise.reject(signal.reason || new DOMException('Aborted', 'AbortError'))
   return new Promise((resolve, reject) => {
@@ -84,7 +84,7 @@ export async function fetchInstrumentHistory(symbol, { period = '6mo', interval 
   }
 
   if (inflightHistory.has(key)) {
-    return consumeHistory(inflightHistory.get(key), signal)
+    return consumeSharedPromise(inflightHistory.get(key), signal)
   }
 
   const promise = (async () => {
@@ -107,7 +107,7 @@ export async function fetchInstrumentHistory(symbol, { period = '6mo', interval 
   })()
 
   inflightHistory.set(key, promise)
-  return consumeHistory(promise, signal)
+  return consumeSharedPromise(promise, signal)
 }
 
 export async function fetchVnSnapshot({ sort = 'market_cap_desc', exchange = '', search = '', industry = '', limit = 50, offset = 0, refresh = false, signal } = {}) {

@@ -31,12 +31,10 @@ body:has(.app-shell--news),
 
 html:has(.app-shell--news),
 body:has(.app-shell--news) {
-  background: var(--bg-dark);
-  color-scheme: dark;
+  background: var(--bg);
 }
 
 .news-desk {
-  --accent-ink: var(--bg-deep);
   width: 100%;
   max-width: none;
   min-height: calc(100dvh - var(--connected-nav-safe-area));

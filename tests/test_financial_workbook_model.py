@@ -1,3 +1,4 @@
+
 from __future__ import annotations
 
 import pytest
@@ -34,7 +35,9 @@ def test_workbook_model_is_versioned_and_session_scoped(isolated_workbook_db):
     loaded = client.get("/financials/FPT/model", headers=headers_a)
     assert loaded.status_code == 200
     assert loaded.json()["model"]["notes"] == payload["notes"]
-    assert client.get("/financials/FPT/model", headers=headers_b).status_code == 404
+    empty_b = client.get("/financials/FPT/model", headers=headers_b)
+    assert empty_b.status_code == 200
+    assert empty_b.json() == {"ok": True, "model": None}
 
     conflict = client.post("/financials/FPT/model", json=payload, headers=headers_a)
     assert conflict.status_code == 409

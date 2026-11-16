@@ -20,9 +20,9 @@ async function expectJson(response) {
   return payload
 }
 
-async function fetchWithCache(key, url, refresh = false) {
+async function fetchWithCache(key, url, refresh = false, signal) {
   if (!refresh && cache.has(key)) return cache.get(key)
-  const response = await fetch(url)
+  const response = await fetch(url, signal ? { signal } : undefined)
   const payload = await expectJson(response)
   cache.set(key, payload)
   return payload
@@ -48,13 +48,13 @@ export async function extractFinancialStatementUpload(uploadId) {
   return expectJson(response)
 }
 
-export async function fetchFinancialCockpit(ticker, { refresh = false, periodType = 'quarter' } = {}) {
+export async function fetchFinancialCockpit(ticker, { refresh = false, periodType = 'quarter', signal } = {}) {
   const symbol = (ticker || '').toUpperCase().trim()
   const params = new URLSearchParams()
   if (refresh) params.set('refresh', '1')
   if (periodType) params.set('period_type', periodType)
   const query = params.toString()
-  return fetchWithCache(`cockpit_${symbol}_${periodType}`, `/financials/${encodeURIComponent(symbol)}/cockpit${query ? `?${query}` : ''}`, refresh)
+  return fetchWithCache(`cockpit_${symbol}_${periodType}`, `/financials/${encodeURIComponent(symbol)}/cockpit${query ? `?${query}` : ''}`, refresh, signal)
 }
 
 export async function fetchCompanyFinancialWorkspace(

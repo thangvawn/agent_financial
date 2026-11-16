@@ -22,7 +22,7 @@ export function newsLessonLink(conceptId) {
   const ids = CONCEPT_LESSONS[conceptId]
   const result = ids ? target(...ids) : null
   if (!result) return null
-  const base = (import.meta.env?.BASE_URL || '/dashboard-static/').replace(/\/$/, '')
+  const base = (import.meta.env?.BASE_URL || '/').replace(/\/$/, '')
   const query = new URLSearchParams({ course: result.course.course_id, lesson: result.lesson.lesson_id })
   return { ...result, url: `${base}/learn?${query}`, label: result.lesson.title }
 }

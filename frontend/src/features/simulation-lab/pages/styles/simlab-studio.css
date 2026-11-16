@@ -160,15 +160,15 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: linear-gradient(135deg, var(--pos), var(--pos));
+  background: #047857;
   border: none;
-  color: var(--accent-ink);
+  color: #ffffff;
   padding: 0.5rem 1.1rem;
   border-radius: 6px;
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.25);
+  box-shadow: 0 2px 8px rgba(4, 120, 87, 0.28);
   transition: all 0.2s ease;
 }
 
@@ -201,6 +201,37 @@
 @media (max-width: 1200px) {
   .studio-split-view {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .simlab-main-workspace {
+    padding: 0.75rem 0.75rem 1.5rem;
+  }
+
+  .simlab-header {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .simlab-header-left,
+  .simlab-controls,
+  .simlab-header-right {
+    flex-wrap: wrap;
+    width: 100%;
+    gap: 0.5rem;
+  }
+
+  .mode-nav-pill {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .run-backtest-btn,
+  .copilot-action-btn {
+    flex: 1 1 auto;
+    justify-content: center;
   }
 }
 

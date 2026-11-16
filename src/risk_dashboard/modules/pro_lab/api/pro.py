@@ -78,6 +78,13 @@ def _access_control() -> SqliteAccessControlRepository:
     return SqliteAccessControlRepository()
 
 
+def _http_error_from_value_error(exc: ValueError) -> HTTPException:
+    msg = str(exc)
+    lowered = msg.lower()
+    status_code = 404 if ("không tìm thấy" in lowered or "not found" in lowered) else 400
+    return HTTPException(status_code=status_code, detail=msg)
+
+
 def _require_pro_scope(
     x_access_token: str | None = Header(default=None, alias="X-Access-Token"),
 ) -> AccessToken:
@@ -111,7 +118,7 @@ def pro_lab_studio_run(
     try:
         return RunBacktestStudio(_blueprints(), _experiments(), _audit()).execute(req)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise _http_error_from_value_error(exc) from exc
 
 
 @router.get("/workspace", response_model=ProLabWorkspaceResponse)
@@ -179,7 +186,7 @@ def pro_lab_revoke_session(
             revoked_by=token.actor_id,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise _http_error_from_value_error(exc) from exc
 
 
 @router.post("/blueprints", response_model=ProLabBlueprintResponse)
@@ -222,7 +229,7 @@ def pro_lab_update_blueprint(
             assumptions_note=req.assumptions_note,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise _http_error_from_value_error(exc) from exc
 
 
 @router.post("/blueprints/{blueprint_id}/archive", response_model=ProLabBlueprintResponse)
@@ -239,7 +246,7 @@ def pro_lab_archive_blueprint(
             user_id=user_id,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise _http_error_from_value_error(exc) from exc
 
 
 @router.get("/blueprints/compare", response_model=ProLabBlueprintCompareResponse)
@@ -258,7 +265,7 @@ def pro_lab_compare_blueprints(
             right_id=right_id,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise _http_error_from_value_error(exc) from exc
 
 
 @router.post("/scenario-lab/run", response_model=ProLabExperimentResponse)
@@ -281,7 +288,7 @@ def pro_lab_run_scenario(
             sbv_interest_rate_pct=req.sbv_interest_rate_pct,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise _http_error_from_value_error(exc) from exc
 
 
 @router.post("/backtest-lab/run", response_model=ProLabExperimentResponse)
@@ -308,7 +315,7 @@ def pro_lab_run_backtest(
             strategy_text=req.strategy_text,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise _http_error_from_value_error(exc) from exc
 
 
 @router.post("/runs", response_model=ProLabExperimentRunResponse)
@@ -335,7 +342,7 @@ def pro_lab_run_provider_command(
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise _http_error_from_value_error(exc) from exc
 
 
 @router.get("/runs/{run_id}", response_model=ProLabExperimentRunResponse)
@@ -372,4 +379,4 @@ def pro_lab_export_report(
             experiment_id=experiment_id,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise _http_error_from_value_error(exc) from exc

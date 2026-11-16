@@ -1,4 +1,5 @@
 """Authenticated owner resolution and conservative recovery of legacy session-owned data."""
+import asyncio
 from hashlib import sha256
 from fastapi import Header, HTTPException, Query, Request
 from risk_dashboard.modules.auth.application.dependencies import resolve_principal
@@ -23,10 +24,25 @@ def legacy_portfolios(account_id: str) -> list[dict]:
         return result
 
 
+def _has_legacy_session_data(conn, account_id: str, sessions: list[str]) -> bool:
+    for sid in sessions:
+        if sid == account_id:
+            continue
+        for table in ('mp_watchlist_items', 'mp_orders', 'mp_holdings'):
+            if conn.execute(f'SELECT 1 FROM {table} WHERE user_id = ? LIMIT 1', (sid,)).fetchone():
+                return True
+        cash = conn.execute('SELECT cash_balance FROM mp_paper_accounts WHERE user_id = ?', (sid,)).fetchone()
+        if cash and cash['cash_balance'] != STARTING_CASH:
+            return True
+    return False
+
+
 def recover_legacy_data(account_id: str) -> None:
     with open_app_state_db() as conn:
-        conn.execute('BEGIN IMMEDIATE')
         sessions = [r['session_id'] for r in conn.execute('SELECT session_id FROM account_sessions WHERE account_id = ?', (account_id,))]
+        if not sessions or not _has_legacy_session_data(conn, account_id, sessions):
+            return
+        conn.execute('BEGIN IMMEDIATE')
         portfolios = []
         for sid in sessions:
             for item in conn.execute('SELECT * FROM mp_watchlist_items WHERE user_id = ?', (sid,)).fetchall():
@@ -50,6 +66,12 @@ def recover_legacy_data(account_id: str) -> None:
                 conn.execute(f'UPDATE {table} SET user_id = ? WHERE user_id = ?', (account_id, sid))
 
 
+def _resolve_and_recover(authorization: str) -> AuthPrincipal:
+    principal = resolve_principal(authorization=authorization)
+    recover_legacy_data(principal.account_id)
+    return principal
+
+
 async def resolve_market_principal(request: Request, authorization: str | None = Header(default=None),
                                    session_id: str | None = Query(default=None)) -> AuthPrincipal:
     if authorization is None:
@@ -62,6 +84,4 @@ async def resolve_market_principal(request: Request, authorization: str | None =
         if not isinstance(session_id, str):
             raise HTTPException(status_code=401, detail='Vui lòng đăng nhập để dùng danh mục cá nhân.')
         authorization = f'Bearer {session_id}'
-    principal = resolve_principal(authorization=authorization)
-    recover_legacy_data(principal.account_id)
-    return principal
+    return await asyncio.to_thread(_resolve_and_recover, authorization)

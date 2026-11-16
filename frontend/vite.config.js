@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  base: '/dashboard-static/',
+  base: '/',
   build: {
     rollupOptions: {
       output: {
@@ -13,7 +13,7 @@ export default defineConfig({
             if (id.includes('three')) return 'vendor-three'
             if (id.includes('lightweight-charts')) return 'vendor-charts'
             if (id.includes('lucide-react')) return 'vendor-icons'
-            if (id.includes('framer-motion') || id.includes('animejs')) return 'vendor-motion'
+            if (id.includes('framer-motion')) return 'vendor-motion'
             if (id.includes('@tanstack/react-query')) return 'vendor-query'
             if (id.includes('react') || id.includes('react-dom')) return 'vendor-react'
           }

@@ -14,11 +14,13 @@ from pathlib import Path
 
 from risk_dashboard.modules.news_intelligence.domain.social_content import (
     ERRORS,
+    PUBLIC_INDEX_PLATFORMS,
     canonical_url,
     clean,
     normalize_item,
 )
 from risk_dashboard.platform.database.config import project_root
+from risk_dashboard.platform.security.commercial_guard import non_commercial_feed_disabled
 
 PINNED_COMMIT = "7a38047acf26a729cbb27851e3cb81639da86b29"
 
@@ -40,6 +42,8 @@ class AgentReachAdapter:
         return tool_python().is_file()
 
     def call(self, platform: str, action: str, params: dict) -> dict:
+        if non_commercial_feed_disabled():
+            raise ReachFailure("UPSTREAM_BROKEN")
         if not self.available():
             raise ReachFailure("NEED_SETUP")
         runtime = Path(
@@ -54,7 +58,15 @@ class AgentReachAdapter:
         bridge = Path(__file__).with_name("social_reach_bridge.py")
         env = {
             k: os.environ[k]
-            for k in ("PATH", "LANG", "SSL_CERT_FILE", "SSL_CERT_DIR", "TMPDIR")
+            for k in (
+                "PATH",
+                "LANG",
+                "SSL_CERT_FILE",
+                "SSL_CERT_DIR",
+                "TMPDIR",
+                "COMMERCIAL_DATA_ONLY",
+                "DISABLE_NON_COMMERCIAL_FEEDS",
+            )
             if k in os.environ
         }
         env["PYTHONUTF8"] = "1"
@@ -113,14 +125,16 @@ class AgentReachAdapter:
             if platform == "reddit":
                 since = (datetime.now(timezone.utc) - timedelta(days=7)).date()
                 query = f"{target} after:{since.isoformat()}"
-            else:
+            elif platform == "youtube":
                 query = f"{target} -psychic -astrology -tarot"
         params = {"query": query, "limit": 6} if action == "search" else {"target": target}
         response = self.call(platform, action, params)
         if action == "read" and not response["items"]:
             raise ReachFailure("NOT_FOUND")
         posts, partial = [], 0
-        for index, item in enumerate(response["items"][:6]):
+        for index, item in enumerate(response["items"][:18]):
+            if len(posts) >= 6:
+                break
             if not isinstance(item, dict):
                 partial += 1
                 continue
@@ -134,6 +148,24 @@ class AgentReachAdapter:
             ):
                 if action == "read":
                     raise ReachFailure("PLATFORM_BLOCKED")
+                partial += 1
+                continue
+            # A normal public page can contain a navigation link labelled "Log in".
+            # Only a gate title or an explicit access denial means no post was read.
+            gate = re.fullmatch(
+                r"(?:log in|login|sign in|sign up|đăng nhập)(?:\s*(?:\||[-–—:]|to |vào ).*)?",
+                str(item.get("title") or "").strip(),
+                re.I,
+            ) or re.search(
+                r"you must log in to continue|verify you are human|"
+                r"content (?:isn't|is not) available|"
+                r"log in to (?:facebook|threads|tiktok|x) to (?:see|view|continue)",
+                str(item.get("text") or "")[:2000],
+                re.I,
+            )
+            if platform in PUBLIC_INDEX_PLATFORMS and gate:
+                if action == "read":
+                    raise ReachFailure("NEED_LOGIN")
                 partial += 1
                 continue
             try:
@@ -184,6 +216,10 @@ class AgentReachAdapter:
                 posts.append(post)
             except (ValueError, TypeError, KeyError):
                 partial += 1
-        if response["items"] and not posts:
+        if (
+            response["items"]
+            and not posts
+            and not (action == "search" and platform in PUBLIC_INDEX_PLATFORMS)
+        ):
             raise ReachFailure("INVALID_PAYLOAD")
         return posts, partial

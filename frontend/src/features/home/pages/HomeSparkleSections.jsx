@@ -1,4 +1,3 @@
-
 export function SparkleAppCta({ actions }) {
   return (
     <section className="sparkle-app-cta sparkle-reveal" aria-label="Bắt đầu Northstar">
@@ -15,10 +14,11 @@ export function SparkleAppCta({ actions }) {
         </div>
       </div>
       <div className="sparkle-phone-preview">
-        <img
-          src="https://cdn.prod.website-files.com/69f02d3c4b3f5ee193e718bd/69f02d3e4b3f5ee193e719ac_639d70c3406f2fc42c88caee_Frame%203868-min.png"
-          alt="Learning app preview"
-        />
+        <div className="sparkle-preview-panel">
+          <span>LỘ TRÌNH THỰC HÀNH</span>
+          <strong>1. Học khái niệm → 2. Đọc BCTC → 3. Backtest kịch bản</strong>
+          <p>Mỗi bài học đều liên kết trực tiếp tới bộ số liệu thật và mô phỏng kiểm chứng.</p>
+        </div>
       </div>
     </section>
   )
@@ -26,29 +26,23 @@ export function SparkleAppCta({ actions }) {
 
 export function SparkleHighlights() {
   const quotes = [
-    ['Learn Hub', 'Thư viện video, sách và tài liệu làm gốc kiến thức trước khi thực hành.'],
-    ['News & Intelligence', 'Lọc tin, gắn mã và đọc nguồn — nối sang bài học khi cần.'],
-    ['BCTC Analysis', 'Đọc báo cáo, so sánh peer và để AI giải thích chỉ số.'],
-    ['Simulation Lab', 'Backtest, tua lịch sử và đo kỷ luật rủi ro trên dữ liệu quá khứ.'],
-  ]
-  const images = [
-    'https://cdn.prod.website-files.com/69f02d3c4b3f5ee193e718bd/69f02d3e4b3f5ee193e719b9_duncan%20(1).jpg',
-    'https://cdn.prod.website-files.com/69f02d3c4b3f5ee193e718bd/69f02d3e4b3f5ee193e71979_Screenshot_8%20(1).jpg',
-    'https://cdn.prod.website-files.com/69f02d3c4b3f5ee193e718bd/69f02d3e4b3f5ee193e7197c_pexels-nishant-kumar-10939146.jpg',
-    'https://cdn.prod.website-files.com/69f02d3c4b3f5ee193e718bd/69f02d3e4b3f5ee193e7197d_Screenshot_9.jpg',
+    ['01', 'Learn Hub', 'Thư viện video, sách và tài liệu làm gốc kiến thức trước khi thực hành.'],
+    ['02', 'News & Intelligence', 'Lọc tin, gắn mã và đọc nguồn — nối sang bài học khi cần.'],
+    ['03', 'BCTC Analysis', 'Đọc báo cáo, so sánh peer và để AI giải thích chỉ số.'],
+    ['04', 'Simulation Lab', 'Backtest, tua lịch sử và đo kỷ luật rủi ro trên dữ liệu quá khứ.'],
   ]
 
   return (
     <section className="sparkle-testimonials sparkle-reveal" aria-label="Điểm nổi bật">
       <h2>Dự án có gì nổi bật?</h2>
       <div className="sparkle-testimonial-grid">
-        {quotes.map(([name, quote], index) => (
+        {quotes.map(([badge, name, quote], index) => (
           <article
             key={name}
             className="sparkle-testimonial-card sparkle-reveal"
             style={{ '--delay': `${index * 90}ms` }}
           >
-            <img src={images[index]} alt="" />
+            <span className="sparkle-testimonial-badge">{badge}</span>
             <strong>{name}</strong>
             <p>{quote}</p>
           </article>

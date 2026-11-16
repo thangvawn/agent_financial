@@ -43,6 +43,20 @@ def synthetic_panel() -> pd.DataFrame:
     )
 
 
+@pytest.fixture(autouse=True)
+def reset_rate_limit_buckets():
+    """Isolate global sliding-window rate-limit state across independent test cases."""
+    from risk_dashboard.platform.security.rate_limit import _AI_LIMITER, _AUTH_LIMITER
+
+    for limiter in (_AUTH_LIMITER, _AI_LIMITER):
+        with limiter._lock:
+            limiter.buckets.clear()
+    yield
+    for limiter in (_AUTH_LIMITER, _AI_LIMITER):
+        with limiter._lock:
+            limiter.buckets.clear()
+
+
 @pytest.fixture
 def as_of_date(synthetic_panel: pd.DataFrame):
     return synthetic_panel["date"].iloc[-1].date()

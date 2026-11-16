@@ -1,0 +1,185 @@
+
+.gt-card__action {
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: var(--radius-xs);
+  transition: background 120ms ease, color 120ms ease;
+}
+.gt-card__action:hover {
+  background: var(--surface-alt);
+  color: var(--ink);
+}
+
+/* ---------- Watchlist (left rail) --------------------------- */
+.gt-watchlist__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line-subtle);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+  transition: background 120ms ease;
+}
+.gt-watchlist__scroll {
+  max-height: 560px;
+  overflow-y: auto;
+}
+.gt-watchlist__foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line-subtle);
+  color: var(--ink-subtle);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.gt-watchlist__row:last-child { border-bottom: 0; }
+.gt-watchlist__row:hover { background: var(--surface-alt); }
+.gt-watchlist__row.is-selected { background: var(--surface-alt); }
+.gt-watchlist__row.is-selected::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 6px; bottom: 6px;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--gt-accent);
+}
+
+.gt-watchlist__sym {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.gt-watchlist__sym strong {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+.gt-watchlist__sym small {
+  color: var(--ink-subtle);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gt-watchlist__chg {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+}
+.gt-watchlist__empty {
+  padding: 14px;
+  color: var(--ink-subtle);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* ---------- Instrument hero --------------------------------- */
+.gt-hero {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px 4px;
+}
+.gt-hero__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.gt-hero__symbol { display: flex; flex-direction: column; gap: 4px; }
+.gt-hero__sym-row { display: flex; align-items: baseline; gap: 8px; }
+.gt-hero__sym-row strong {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 600;
+}
+.gt-hero__sym-row span { color: var(--ink-muted); font-size: 13px; }
+.gt-hero__focus { color: var(--ink-subtle); font-size: 12px; }
+.gt-hero__price {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.gt-hero__price-main {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 36px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.gt-hero__chg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 600;
+}
+.gt-hero__chg-pill.is-pos { background: var(--pos-soft); color: var(--pos); }
+.gt-hero__chg-pill.is-neg { background: var(--neg-soft); color: var(--neg); }
+.gt-hero__chg-pill-abs { opacity: 0.78; font-weight: 500; }
+.gt-hero__ohlc {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  border-top: 1px solid var(--line-subtle);
+  border-bottom: 1px solid var(--line-subtle);
+}
+.gt-hero__ohlc div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 0;
+  border-right: 1px solid var(--line-subtle);
+}
+.gt-hero__ohlc div:last-child { border-right: 0; }
+.gt-hero__ohlc dt {
+  color: var(--ink-subtle);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 0;
+}
+.gt-hero__ohlc dd {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  font-weight: 500;
+}
+.gt-hero__period-chg {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  margin-left: 8px;
+  color: var(--ink-subtle);
+}
+.gt-hero__period-chg.is-pos { color: var(--pos); opacity: 0.75; }

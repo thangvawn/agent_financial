@@ -76,7 +76,7 @@ class NewsCluster:
 
 def cluster_articles(articles: list[NewsArticle], *, limit: int = 20) -> list[NewsCluster]:
     sorted_articles = sorted(articles, key=lambda item: (item.source_tier, -item.sort_ts))
-    clusters: list[list[NewsArticle]] = []
+    clusters: list[list[tuple[NewsArticle, set[str]]]] = []
 
     for article in sorted_articles:
         article_tokens = _tokens(article.headline)
@@ -86,22 +86,23 @@ def cluster_articles(articles: list[NewsArticle], *, limit: int = 20) -> list[Ne
             # wire headline and a local-language rewrite can be connected via
             # a third article even when neither matches the first headline.
             related = False
-            for member in cluster:
+            for member, member_tokens in cluster:
                 if abs(article.sort_ts - member.sort_ts) > 24 * 3600:
                     continue
                 threshold = 0.22 if article.category == member.category else 0.32
-                if _jaccard(article_tokens, _tokens(member.headline)) >= threshold:
+                if _jaccard(article_tokens, member_tokens, min_threshold=threshold) >= threshold:
                     related = True
                     break
             if related:
-                cluster.append(article)
+                cluster.append((article, article_tokens))
                 placed = True
                 break
         if not placed:
-            clusters.append([article])
+            clusters.append([(article, article_tokens)])
 
     output: list[NewsCluster] = []
-    for cluster in clusters:
+    for cluster_pairs in clusters:
+        cluster = [article for article, _ in cluster_pairs]
         ranked = sorted(cluster, key=lambda item: (-item.importance_score, item.source_tier, -item.priority, -item.sort_ts))
         output.append(
             NewsCluster(
@@ -119,10 +120,19 @@ def _tokens(text: str) -> set[str]:
     return {token for token in tokens(text) if len(token) > 2 and token not in STOP_WORDS}
 
 
-def _jaccard(left: set[str], right: set[str]) -> float:
-    if not left or not right:
+def _jaccard(left: set[str], right: set[str], *, min_threshold: float = 0.0) -> float:
+    len_l = len(left)
+    len_r = len(right)
+    if not len_l or not len_r:
         return 0.0
-    return len(left & right) / len(left | right)
+    if min_threshold > 0.0:
+        smaller, larger = (len_l, len_r) if len_l <= len_r else (len_r, len_l)
+        if smaller / larger < min_threshold:
+            return 0.0
+    inter = len(left & right)
+    if not inter:
+        return 0.0
+    return inter / (len_l + len_r - inter)
 
 
 def _cluster_id(articles: list[NewsArticle]) -> str:

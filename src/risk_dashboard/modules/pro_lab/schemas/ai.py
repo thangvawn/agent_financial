@@ -20,6 +20,9 @@ class StrategyCopilotResponse(BaseModel):
     rationale: str
     horizon: str
     confidence: str
+    disclaimer: str = Field(
+        default="Nội dung chỉ phục vụ mục đích nghiên cứu và mô phỏng, không phải khuyến nghị đầu tư."
+    )
 
 
 class SwarmCommitteeRequest(BaseModel):
@@ -41,6 +44,9 @@ class SwarmCommitteeResponse(BaseModel):
     memos: list[SwarmAgentMemo]
     decision_summary: str
     next_actions: list[str]
+    disclaimer: str = Field(
+        default="Nội dung chỉ phục vụ mục đích nghiên cứu và mô phỏng, không phải khuyến nghị đầu tư."
+    )
 
 
 class BacktestCritiqueRequest(BaseModel):
@@ -59,6 +65,9 @@ class BacktestCritiqueResponse(BaseModel):
     strengths: list[str]
     additional_validation: list[str]
     interpretation: str
+    disclaimer: str = Field(
+        default="Nội dung chỉ phục vụ mục đích nghiên cứu và mô phỏng, không phải khuyến nghị đầu tư."
+    )
 
 
 class AIHealthResponse(BaseModel):

@@ -7,40 +7,31 @@ services:
       - "8000:8000"
     env_file:
       - .env
+    environment:
+      COMMERCIAL_DATA_ONLY: "1"
+      ENABLE_SOCIAL_WORKER: "0"
     volumes:
-      - ./src:/app/src
       - ./data:/app/data
       - ./frontend/dist:/app/frontend/dist
-    command: uvicorn risk_dashboard.api.main:app --host 0.0.0.0 --port 8000 --reload --app-dir src
+    command: uvicorn risk_dashboard.api.main:app --host 0.0.0.0 --port 8000
     restart: unless-stopped
-    depends_on:
-      redis:
-        condition: service_healthy
-      frontend:
-        condition: service_started
 
-  frontend:
-    image: node:22-alpine
-    working_dir: /app/frontend
+  social-worker:
+    build:
+      context: .
+      target: social-worker
+    environment:
+      RISK_DASHBOARD_DB_PATH: /app/data/db/northstar.db
+      ENABLE_SOCIAL_WORKER: "0"
     volumes:
-      - ./frontend:/app/frontend
-      - frontend-node-modules:/app/frontend/node_modules
-    command: sh -c "npm ci --no-audit --no-fund && npm run build -- --watch"
+      - ./src:/app/src:ro
+      - ./data:/app/data
     restart: unless-stopped
-
-  redis:
-    image: redis:7-alpine
-    expose:
-      - "6379"
-    volumes:
-      - redis-data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 3s
-      retries: 3
-    restart: unless-stopped
-
-volumes:
-  redis-data:
-  frontend-node-modules:
+    init: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      options:
+        max-size: "5m"
+        max-file: "2"

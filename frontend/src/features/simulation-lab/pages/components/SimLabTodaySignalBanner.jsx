@@ -1,5 +1,20 @@
 import { useState } from 'react'
 
+function formatSignalDate(asOfDate) {
+  if (typeof asOfDate !== 'number') return asOfDate
+  const date = new Date(asOfDate * 1000)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Ho_Chi_Minh',
+  })
+}
+
 export default function SimLabTodaySignalBanner({ todaySignal, ticker }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
 
@@ -19,39 +34,39 @@ export default function SimLabTodaySignalBanner({ todaySignal, ticker }) {
   } = todaySignal;
 
   const bgClasses = {
-    emerald: 'border-emerald-500/30 bg-emerald-950/20 text-emerald-300',
-    rose: 'border-rose-500/30 bg-rose-950/20 text-rose-300',
-    amber: 'border-amber-500/30 bg-amber-950/20 text-amber-300',
-    slate: 'border-slate-700 bg-slate-900/60 text-slate-300',
-  }[color] || 'border-slate-700 bg-slate-900/60 text-slate-300';
+    emerald: 'border-[var(--pos)] bg-[var(--surface-alt)] text-[var(--ink)]',
+    rose: 'border-[var(--neg)] bg-[var(--surface-alt)] text-[var(--ink)]',
+    amber: 'border-[var(--warn)] bg-[var(--surface-alt)] text-[var(--ink)]',
+    slate: 'border-[var(--line-strong)] bg-[var(--surface-alt)] text-[var(--ink)]',
+  }[color] || 'border-[var(--line-strong)] bg-[var(--surface-alt)] text-[var(--ink)]';
 
   const badgeBg = {
-    emerald: 'bg-emerald-500 text-slate-950 font-bold',
-    rose: 'bg-rose-500 text-white font-bold',
-    amber: 'bg-amber-400 text-slate-950 font-bold',
-    slate: 'bg-slate-700 text-slate-200',
-  }[color] || 'bg-slate-700 text-slate-200';
+    emerald: 'bg-[var(--pos)] text-[var(--accent-ink)] font-bold',
+    rose: 'bg-[var(--neg)] text-[var(--accent-ink)] font-bold',
+    amber: 'bg-[var(--warn)] text-[var(--accent-ink)] font-bold',
+    slate: 'border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] font-semibold',
+  }[color] || 'border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] font-semibold';
 
   return (
     <div className={`mb-3 rounded-lg border p-3 transition-all ${bgClasses}`}>
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
           <span className={`rounded px-2 py-0.5 text-xs font-mono tracking-wide ${badgeBg}`}>
             {actionLabel}
           </span>
-          <span className="font-mono text-xs text-slate-200">
+          <span className="font-mono text-xs text-[var(--ink)]">
             {ticker} @ {currentPrice?.toLocaleString('vi-VN')} đ
           </span>
           {asOfDate && (
-            <span className="text-[11px] text-slate-400">
-              (Phiên {typeof asOfDate === 'number' ? new Date(asOfDate * 1000).toISOString().slice(0,16).replace('T',' ') : asOfDate})
+            <span className="text-[11px] text-[var(--ink-muted)]">
+              (Phiên {formatSignalDate(asOfDate)})
             </span>
           )}
-          {confidenceScore !== null && <span className="rounded bg-cyan-950/60 px-1.5 py-0.5 text-[10px] font-mono text-cyan-300 border border-cyan-800/40">
+          {confidenceScore !== null && <span className="rounded bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-mono text-[var(--accent)] border border-[var(--line-strong)]">
             Độ tin cậy: {confidenceScore}%
           </span>}
           {!liquidity?.isSafe && (
-            <span className="rounded bg-amber-950/60 px-1.5 py-0.5 text-[10px] text-amber-400 border border-amber-800/40">
+            <span className="rounded bg-[var(--surface)] px-1.5 py-0.5 text-[10px] text-[var(--warn)] border border-[var(--line-strong)]">
               ⚠ Thanh khoản thấp ({liquidity?.avgVolume?.toLocaleString()} cp/phiên)
             </span>
           )}
@@ -60,23 +75,23 @@ export default function SimLabTodaySignalBanner({ todaySignal, ticker }) {
         <button
           type="button"
           onClick={() => setIsCollapsed(!isCollapsed)}
-          className="text-xs text-slate-400 hover:text-white"
+          className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
         >
           {isCollapsed ? 'Mở rộng ▾' : 'Thu gọn ▴'}
         </button>
       </div>
 
       {!isCollapsed && (
-        <div className="mt-2.5 grid grid-cols-1 gap-2 border-t border-slate-800/60 pt-2 text-xs text-slate-300 sm:grid-cols-3">
+        <div className="mt-2.5 grid grid-cols-1 gap-2 border-t border-[var(--line)] pt-2 text-xs text-[var(--ink-muted)] sm:grid-cols-3">
           <div className="flex items-center gap-1.5 font-mono">
-            <span className="text-slate-400">Cắt lỗ (SL):</span>
-            <span className="text-rose-400 font-bold">{stopLossPrice == null ? 'Chưa đặt' : `${stopLossPrice.toLocaleString('vi-VN')} đ`}</span>
+            <span className="text-[var(--ink-muted)]">Cắt lỗ (SL):</span>
+            <span className="text-[var(--neg)] font-bold">{stopLossPrice == null ? 'Chưa đặt' : `${stopLossPrice.toLocaleString('vi-VN')} đ`}</span>
           </div>
           <div className="flex items-center gap-1.5 font-mono">
-            <span className="text-slate-400">Chốt lời (TP):</span>
-            <span className="text-emerald-400 font-bold">{takeProfitPrice == null ? 'Chưa đặt' : `${takeProfitPrice.toLocaleString('vi-VN')} đ`}</span>
+            <span className="text-[var(--ink-muted)]">Chốt lời (TP):</span>
+            <span className="text-[var(--pos)] font-bold">{takeProfitPrice == null ? 'Chưa đặt' : `${takeProfitPrice.toLocaleString('vi-VN')} đ`}</span>
           </div>
-          <div className="text-[11px] text-slate-300 italic sm:col-span-1">
+          <div className="text-[11px] text-[var(--ink-muted)] italic sm:col-span-1">
             {rationale}
           </div>
         </div>

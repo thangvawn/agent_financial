@@ -27,18 +27,22 @@ DEFAULT_SOURCES = (
         "global",
     ),
     ("reddit-vn", "reddit", "Góc nhìn về Việt Nam", "Vietnam economy stock market", "vietnam"),
+    ("facebook-vn", "facebook", "Facebook · Chứng khoán", "chứng khoán", "vietnam"),
+    ("tiktok-vn", "tiktok", "TikTok · Chứng khoán", "chứng khoán", "vietnam"),
+    ("x-markets", "x", "X · Thị trường quốc tế", "stock market", "global"),
+    ("threads-vn", "threads", "Threads · Chứng khoán", "chứng khoán", "vietnam"),
 )
 
 
 def seed_sources(conn, owner: str) -> None:
-    conn.executemany(
-        """INSERT OR IGNORE INTO social_sources
-        (id,account_id,platform,label,query,market,created_at) VALUES (?,?,?,?,?,?,?)""",
-        [
-            (sid, owner, platform, label, query, market, time.time())
-            for sid, platform, label, query, market in DEFAULT_SOURCES
-        ],
-    )
+    for sid, platform, label, query, market in DEFAULT_SOURCES:
+        conn.execute(
+            """INSERT OR IGNORE INTO social_sources
+            (id,account_id,platform,label,query,market,created_at)
+            SELECT ?,?,?,?,?,?,? WHERE
+            (SELECT COUNT(*) FROM social_sources WHERE account_id=?)<12""",
+            (sid, owner, platform, label, query, market, time.time(), owner),
+        )
 
 
 def sources(owner: str) -> list[dict]:
@@ -143,6 +147,26 @@ def get_post(owner: str, post_id: str) -> dict | None:
             (owner, post_id),
         ).fetchone()
         return row_post(row) if row else None
+
+
+def get_revisions(owner: str, members: list[list]) -> list[dict]:
+    """Read snapshot content versions with current, owner-scoped bookmark flags."""
+    posts = []
+    with open_db() as conn:
+        for post_id, revision, market in members:
+            row = conn.execute(
+                """SELECT p.id,p.content_hash,p.first_seen_at,r.created_at AS fetched_at,
+                r.revision,r.payload_json,s.saved_at AS saved
+                FROM social_posts p JOIN social_post_revisions r ON r.post_id=p.id
+                LEFT JOIN social_saved_posts s ON s.post_id=p.id AND s.account_id=p.account_id
+                WHERE p.account_id=? AND p.id=? AND r.revision=?""",
+                (owner, post_id, revision),
+            ).fetchone()
+            if row:
+                values = dict(row)
+                values["content_hash"] = content_digest(json.loads(row["payload_json"]))
+                posts.append({**row_post(values), "market": market})
+    return posts
 
 
 def save_bookmark(owner: str, post_id: str, enabled: bool) -> bool:

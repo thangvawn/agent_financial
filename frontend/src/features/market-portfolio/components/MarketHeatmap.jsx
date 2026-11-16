@@ -44,33 +44,31 @@ export default function MarketHeatmap({ onSelectSymbol, feed }) {
   const height = mobile ? 540 : fullscreen ? Math.max(500, window.innerHeight - 210) : 650
   const model = useMemo(() => buildHeatmap(items, { metric, exchange, sector }), [items, metric, exchange, sector])
   const scope = `${metric}:${exchange}:${sector}`
-  const { layout, error: layoutError, computing, retry: retryLayout } = useHeatmapLayout(model.groups, width, height, { focused: Boolean(sector), scope })
+  const { layout, layoutQuotes, error: layoutError, computing, retry: retryLayout } = useHeatmapLayout(model.groups, width, height, { focused: Boolean(sector), scope })
   const sectors = useMemo(() => {
     const map = new Map()
     for (const item of items) if (!exchange || item.exchange === exchange) map.set(item.sector_id, item.sector)
     return [...map].sort((a, b) => a[1].localeCompare(b[1], 'vi'))
   }, [items, exchange])
   const byId = useMemo(() => new Map(model.groups.flatMap(g => g.children.map(c => [c.id, c]))), [model])
-  const [painted, setPainted] = useState({ layout: null, source: null, quotes: new Map() })
-  if (painted.layout !== layout || painted.source !== byId) {
-    // Pair removal/addition with the completed layout. Existing cells can show
-    // new prices immediately, but must not disappear while the worker is busy.
-    const quotes = new Map((layout?.cells || EMPTY).flatMap(cell => {
-      const item = byId.get(cell.id) || painted.quotes.get(cell.id)
-      return item ? [[cell.id, item]] : []
-    }))
-    setPainted({ layout, source: byId, quotes })
-  }
-  const displayById = painted.quotes
+  const displayById = useMemo(() => new Map((layout?.cells || EMPTY).flatMap((cell) => {
+    const item = byId.get(cell.id) || layoutQuotes?.get(cell.id)
+    return item ? [[cell.id, item]] : []
+  })), [layout, byId, layoutQuotes])
   const camera = useHeatmapCamera(width, height, layout, scope, () => setHover(null), hover?.pinned ? hover.id : null)
   const visibleCells = useMemo(() => projectCells(layout?.cells || EMPTY, camera.view, width, height, displayById).filter(cell => displayById.has(cell.id)), [layout, camera.view, width, height, displayById])
   const visibleSectors = useMemo(() => projectSectors(layout?.sectors || EMPTY, camera.view, width, height), [layout, camera.view, width, height])
   const visibleById = useMemo(() => new Map(visibleCells.map(cell => [cell.id, cell])), [visibleCells])
   const viewKey = `${scope}:${width}:${height}:${camera.view.scale}:${camera.view.x}:${camera.view.y}`
-  const [motion, setMotion] = useState({ layout: null, viewKey: '', animate: false })
-  if (motion.layout !== layout || motion.viewKey !== viewKey) {
-    setMotion({ layout, viewKey, animate: Boolean(layout && motion.layout && motion.viewKey === viewKey) })
-  }
+  const prevMotionRef = useRef({ layout: null, viewKey: '' })
+  useEffect(() => {
+    const prev = prevMotionRef.current
+    const shouldAnimate = Boolean(layout && prev.layout && prev.viewKey === viewKey && prev.layout !== layout)
+    prevMotionRef.current = { layout, viewKey }
+    if (svgRef.current) {
+      svgRef.current.dataset.animateLayout = String(shouldAnimate)
+    }
+  }, [layout, viewKey])
   const needle = query.trim().toLocaleLowerCase('vi-VN')
   const matches = needle ? model.mapRows.filter(item => `${item.symbol} ${item.name}`.toLocaleLowerCase('vi-VN').includes(needle))
     .sort((a, b) => Number(b.symbol.toLowerCase() === needle) - Number(a.symbol.toLowerCase() === needle)).slice(0, 8) : EMPTY
@@ -188,7 +186,7 @@ export default function MarketHeatmap({ onSelectSymbol, feed }) {
             : layoutError && !layout ? <div className="vn-heatmap__empty" role="alert"><p>{layoutError}</p><button onClick={retryLayout}>Thử dựng lại bản đồ</button><button onClick={() => setTable(true)}>Xem dạng bảng</button></div>
               : <>
                 {computing && !layout && <div className="vn-heatmap__computing" role="status">Đang sắp xếp bản đồ…</div>}
-                <svg ref={svgRef} {...camera.events} data-animate-layout={motion.animate}
+                <svg ref={svgRef} {...camera.events}
                   onPointerMove={event => { camera.events.onPointerMove(event); const cell = eventCell(event); if (cell && !hover?.pinned && !event.buttons) showTip(cell, event) }}
                   onClick={event => { const cell = eventCell(event); if (cell) activate(cell, event) }}
                   onDoubleClick={event => { const cell = eventCell(event); if (cell) focusCell(cell.id) }}

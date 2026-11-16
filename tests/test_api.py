@@ -78,7 +78,7 @@ def test_dashboard_page_and_state(synthetic_panel):
     page = c.get("/dashboard")
     assert page.status_code == 200
     assert '<div id="root"></div>' in page.text
-    assert "/dashboard-static/assets/" in page.text
+    assert "/assets/" in page.text
 
     state = c.get("/dashboard/state")
     assert state.status_code == 200
@@ -144,21 +144,32 @@ def test_dashboard_cross_asset_returns_payload(mock_cross_asset):
     mock_cross_asset.assert_called_once_with(limit=180)
 
 
-def test_trading_lab_strategy_design_removed():
+def test_trading_lab_strategy_design_removed(monkeypatch):
+    monkeypatch.delenv("ADMIN_TRADING_LAB_KEY", raising=False)
+    monkeypatch.delenv("API_SECRET_KEY", raising=False)
     c = TestClient(app)
+    payload = {
+        "brief": "Thiết kế chiến lược tăng trưởng có stop-loss.",
+        "roles": ["analyst", "risk_manager", "stop_loss"],
+        "tickers": ["FPT", "VCB"],
+        "start_date": "2024-01-01",
+        "end_date": "2024-12-31",
+        "initial_capital": 100000000,
+        "risk_budget_pct": 8,
+        "holding_period": "1-3 tháng",
+    }
+    unconfigured = c.post(
+        "/admin/trading-lab/strategy-design",
+        headers={"X-Admin-Trading-Lab-Key": "secret"},
+        json=payload,
+    )
+    assert unconfigured.status_code == 401
+
+    monkeypatch.setenv("ADMIN_TRADING_LAB_KEY", "secret")
     r = c.post(
         "/admin/trading-lab/strategy-design",
         headers={"X-Admin-Trading-Lab-Key": "secret"},
-        json={
-            "brief": "Thiết kế chiến lược tăng trưởng có stop-loss.",
-            "roles": ["analyst", "risk_manager", "stop_loss"],
-            "tickers": ["FPT", "VCB"],
-            "start_date": "2024-01-01",
-            "end_date": "2024-12-31",
-            "initial_capital": 100000000,
-            "risk_budget_pct": 8,
-            "holding_period": "1-3 tháng",
-        },
+        json=payload,
     )
     assert r.status_code == 404
 

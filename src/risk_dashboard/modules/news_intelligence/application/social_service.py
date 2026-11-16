@@ -8,7 +8,10 @@ import re
 import time
 from uuid import uuid4
 
-from risk_dashboard.modules.news_intelligence.domain.social_content import ERRORS
+from risk_dashboard.modules.news_intelligence.domain.social_content import (
+    ERRORS,
+    PUBLIC_INDEX_PLATFORMS,
+)
 from risk_dashboard.modules.news_intelligence.domain.social_topics import (
     build_topics,
     normalize_symbol,
@@ -19,7 +22,9 @@ from risk_dashboard.modules.news_intelligence.infrastructure.agent_reach_adapter
 )
 from risk_dashboard.modules.news_intelligence.infrastructure.social_jobs import recent_jobs
 from risk_dashboard.modules.news_intelligence.infrastructure.social_repository import (
+    DEFAULT_SOURCES,
     get_post,
+    get_revisions,
     list_posts,
     sources,
 )
@@ -52,6 +57,11 @@ def status(owner: str) -> dict:
                 **{k: v for k, v in r.items() if k != "account_id"},
                 "error_message": ERRORS.get(r["last_error"]),
                 "partial_count": latest.get(r["id"], {}).get("partial_count", 0),
+                "last_result_count": latest.get(r["id"], {}).get("result_count"),
+                "suggested": r["id"] in {source[0] for source in DEFAULT_SOURCES},
+                "collection_method": "public_index"
+                if r["platform"] in PUBLIC_INDEX_PLATFORMS
+                else "public_source",
             }
             for r in rows
         ],
@@ -81,12 +91,15 @@ def public_job(row: dict) -> dict:
                 "id",
                 "source_id",
                 "platform",
+                "action",
                 "status",
                 "created_at",
                 "updated_at",
                 "result_count",
                 "partial_count",
                 "error_code",
+                "attempts",
+                "next_run_at",
             )
         },
         "message": ERRORS.get(row["error_code"]),
@@ -99,6 +112,7 @@ def _summary(topic: dict) -> dict:
         "market": lead["market"],
         "platforms": sorted({p["platform"] for p in topic["posts"]}),
         "preview": (lead.get("transcript") or lead["text"])[:240],
+        "_members": [[p["id"], p["revision"], p["market"]] for p in topic["posts"]],
         "lead": {
             k: lead[k]
             for k in (
@@ -117,6 +131,19 @@ def _summary(topic: dict) -> dict:
     }
 
 
+def _snapshot(owner: str, snapshot_id: str):
+    if not re.fullmatch(r"[a-f0-9]{32}", snapshot_id):
+        raise SocialCursorError("Danh sách không hợp lệ.")
+    with open_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM social_feed_snapshots WHERE id=? AND account_id=?",
+            (snapshot_id, owner),
+        ).fetchone()
+    if not row or row["expires_at"] < time.time():
+        raise SocialCursorError("Danh sách đã hết hạn. Vui lòng tải lại.", 410)
+    return row
+
+
 def feed(owner: str, filters: dict, limit: int = 20, cursor: str | None = None) -> dict:
     key = hashlib.sha256(json.dumps(filters, sort_keys=True).encode()).hexdigest()
     now = time.time()
@@ -125,12 +152,7 @@ def feed(owner: str, filters: dict, limit: int = 20, cursor: str | None = None) 
             raise SocialCursorError("Trang tiếp theo không hợp lệ.")
         sid, offset = cursor.split(":")
         offset = int(offset)
-        with open_db() as conn:
-            row = conn.execute(
-                "SELECT * FROM social_feed_snapshots WHERE id=? AND account_id=?", (sid, owner)
-            ).fetchone()
-        if not row or row["expires_at"] < now:
-            raise SocialCursorError("Danh sách đã hết hạn. Vui lòng tải lại.", 410)
+        row = _snapshot(owner, sid)
         if row["filter_key"] != key:
             raise SocialCursorError("Trang tiếp theo không khớp bộ lọc.")
         payload = json.loads(row["payload_json"])
@@ -189,7 +211,7 @@ def feed(owner: str, filters: dict, limit: int = 20, cursor: str | None = None) 
             "as_of": now,
         }
         sid, offset = uuid4().hex, 0
-        if len(topics) > limit:
+        if topics:
             with open_db() as conn:
                 conn.execute("DELETE FROM social_feed_snapshots WHERE expires_at<?", (now,))
                 conn.execute(
@@ -203,7 +225,7 @@ def feed(owner: str, filters: dict, limit: int = 20, cursor: str | None = None) 
                     (sid, owner, key, json.dumps(payload), now + 900),
                 )
     end = offset + limit
-    page = payload["topics"][offset:end]
+    page = [{k: v for k, v in t.items() if k != "_members"} for t in payload["topics"][offset:end]]
     with open_db() as conn:
         saved_ids = {
             r[0]
@@ -219,27 +241,46 @@ def feed(owner: str, filters: dict, limit: int = 20, cursor: str | None = None) 
         "has_more": end < payload["total"],
         "next_cursor": f"{sid}:{end}" if end < payload["total"] else None,
         "sampling_mode": "search_sample",
+        "snapshot_id": sid if payload["topics"] else None,
     }
 
 
-def topic_detail(owner: str, post_id: str) -> dict | None:
-    anchor = get_post(owner, post_id)
-    if not anchor:
+def topic_detail(owner: str, post_id: str, snapshot: str | None = None) -> dict | None:
+    if snapshot:
+        payload = json.loads(_snapshot(owner, snapshot)["payload_json"])
+        summary = next((t for t in payload["topics"] if t["id"] == post_id), None)
+        if not summary:
+            return None
+        members = summary.get("_members", [])
+        posts = get_revisions(owner, members)
+        if not members or len(posts) != len(members):
+            raise SocialCursorError("Danh sách đã thay đổi. Vui lòng tải lại.", 410)
+    else:
+        anchor = get_post(owner, post_id)
+        if not anchor:
+            return None
+        candidates = list_posts(owner, hours=168)
+        posts = [
+            anchor,
+            *[
+                p
+                for p in candidates
+                if p["id"] != post_id
+                and same_discussion(anchor, p)
+                and abs(
+                    (p.get("published_ts") or p["first_seen_at"])
+                    - (anchor.get("published_ts") or anchor["first_seen_at"])
+                )
+                <= 172800
+            ],
+        ]
+    topics = build_topics(posts)
+    topic = next(
+        (t for t in topics if any(p["id"] == post_id for p in t["posts"])),
+        None,
+    )
+    if topic is None:
         return None
-    candidates = list_posts(owner, hours=168)
-    others = [
-        p
-        for p in candidates
-        if p["id"] != anchor["id"]
-        and same_discussion(anchor, p)
-        and abs(
-            (p.get("published_ts") or p["first_seen_at"])
-            - (anchor.get("published_ts") or anchor["first_seen_at"])
-        )
-        <= 172800
-    ]
-    topics = build_topics([anchor, *others])
-    topic = next(t for t in topics if any(p["id"] == post_id for p in t["posts"]))
     symbols = {x["symbol"] for x in topic["entities"]}
     with open_db() as conn:
         rows = conn.execute(

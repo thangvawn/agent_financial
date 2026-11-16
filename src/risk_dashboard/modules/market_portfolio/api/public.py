@@ -1,11 +1,18 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
+import re
+import tempfile
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 import pandas as pd
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
+
+from risk_dashboard.platform.database.config import project_root
+from risk_dashboard.platform.security.commercial_guard import non_commercial_feed_disabled
 
 from risk_dashboard.modules.market_portfolio.application.identity import resolve_market_principal, legacy_portfolios
 from risk_dashboard.modules.auth.schemas.principal import AuthPrincipal
@@ -25,8 +32,61 @@ _service = MarketPortfolioService()
 
 # ── Market data proxies (keep data-hub paths as source of truth) ─────────────
 
-_PROJECT_ROOT = Path(__file__).resolve().parents[4]
+_LOG = logging.getLogger(__name__)
+_PROJECT_ROOT = project_root()
 VN_MARKET_CACHE_DIR = _PROJECT_ROOT / "data" / "vn_market"
+_VALID_TICKER_RE = re.compile(r"^[A-Z0-9._-]{1,16}$")
+_TICKER_CACHE_TTL_SECONDS = 86400
+
+
+def _validate_ticker_symbol(symbol: str) -> str:
+    clean = symbol.upper().strip()
+    if not _VALID_TICKER_RE.fullmatch(clean) or ".." in clean:
+        raise HTTPException(status_code=400, detail="Mã cổ phiếu không hợp lệ.")
+    return clean
+
+
+def _ticker_cache_path(category: str, symbol: str) -> Path:
+    base_dir = (VN_MARKET_CACHE_DIR / category).resolve()
+    path = (base_dir / f"{symbol}.json").resolve()
+    if not path.is_relative_to(base_dir):
+        raise HTTPException(status_code=400, detail="Mã cổ phiếu không hợp lệ.")
+    return path
+
+
+def _read_ticker_cache(path: Path) -> dict | None:
+    if not path.exists():
+        return None
+    try:
+        if time.time() - path.stat().st_mtime > _TICKER_CACHE_TTL_SECONDS:
+            return None
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _write_ticker_cache(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            suffix=".tmp",
+            delete=False,
+        ) as tmp:
+            tmp_path = tmp.name
+            json.dump(payload, tmp, ensure_ascii=False, default=str)
+        os.replace(tmp_path, path)
+    except OSError as exc:
+        _LOG.warning("Failed to write ticker cache %s: %s", path, exc)
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
 
 
 def _json_safe_provider_value(value):
@@ -47,35 +107,37 @@ def _json_safe_provider_value(value):
     return value
 
 
-def _get_ticker_profile(symbol: str) -> dict:
-    symbol = symbol.upper().strip()
-    cache_path = VN_MARKET_CACHE_DIR / "profiles" / f"{symbol}.json"
-    cache_path.parent.mkdir(parents=True, exist_ok=True)
-    
-    if cache_path.exists():
-        try:
-            return json.loads(cache_path.read_text(encoding="utf-8"))
-        except Exception:
-            pass
-            
+def _fetch_vnstock_company_df(clean_symbol: str, method_name: str) -> pd.DataFrame | None:
+    if non_commercial_feed_disabled():
+        return None
     try:
         from vnstock import Vnstock
-        stock = Vnstock().stock(symbol)
-        df = stock.company.overview()
-        if isinstance(df, pd.DataFrame) and not df.empty:
-            row = df.iloc[0]
-            profile_data = {}
-            for col in df.columns:
-                profile_data[col] = _json_safe_provider_value(row[col])
-            
-            cache_path.write_text(json.dumps(profile_data, ensure_ascii=False, default=str), encoding="utf-8")
-            return profile_data
-    except Exception:
-        pass
-        
+
+        stock = Vnstock().stock(clean_symbol)
+        df = getattr(stock.company, method_name)()
+        return df if isinstance(df, pd.DataFrame) and not df.empty else None
+    except Exception as exc:
+        _LOG.warning("Failed to fetch ticker %s for %s: %s", method_name, clean_symbol, exc)
+        return None
+
+
+def _get_ticker_profile(symbol: str) -> dict:
+    clean_symbol = _validate_ticker_symbol(symbol)
+    cache_path = _ticker_cache_path("profiles", clean_symbol)
+    cached = _read_ticker_cache(cache_path)
+    if cached is not None:
+        return cached
+
+    df = _fetch_vnstock_company_df(clean_symbol, "overview")
+    if df is not None:
+        row = df.iloc[0]
+        profile_data = {col: _json_safe_provider_value(row[col]) for col in df.columns}
+        _write_ticker_cache(cache_path, profile_data)
+        return profile_data
+
     return {
-        "symbol": symbol,
-        "name": f"CTCP {symbol}",
+        "symbol": clean_symbol,
+        "name": f"CTCP {clean_symbol}",
         "business_model": "Thông tin chi tiết doanh nghiệp chưa được tải xuống hoặc không khả dụng.",
         "ceo_name": "N/A",
         "listing_date": "N/A",
@@ -84,79 +146,59 @@ def _get_ticker_profile(symbol: str) -> dict:
         "charter_capital": None,
         "website": "",
         "phone": "",
-        "address": "N/A"
+        "address": "N/A",
+        "data_status": "unavailable",
+        "source": "disabled_commercial_mode" if non_commercial_feed_disabled() else "unavailable",
     }
 
 
 def _get_ticker_shareholders(symbol: str) -> dict:
-    symbol = symbol.upper().strip()
-    cache_path = VN_MARKET_CACHE_DIR / "shareholders" / f"{symbol}.json"
-    cache_path.parent.mkdir(parents=True, exist_ok=True)
-    
-    if cache_path.exists():
-        try:
-            return json.loads(cache_path.read_text(encoding="utf-8"))
-        except Exception:
-            pass
-            
-    try:
-        from vnstock import Vnstock
-        stock = Vnstock().stock(symbol)
-        df = stock.company.shareholders()
-        if isinstance(df, pd.DataFrame) and not df.empty:
-            list_items = []
-            for _, row in df.iterrows():
-                item = {}
-                for col in df.columns:
-                    item[col] = _json_safe_provider_value(row[col])
-                list_items.append(item)
-            
-            payload = {"symbol": symbol, "shareholders": list_items}
-            cache_path.write_text(json.dumps(payload, ensure_ascii=False, default=str), encoding="utf-8")
-            return payload
-    except Exception:
-        pass
-        
+    clean_symbol = _validate_ticker_symbol(symbol)
+    cache_path = _ticker_cache_path("shareholders", clean_symbol)
+    cached = _read_ticker_cache(cache_path)
+    if cached is not None:
+        return cached
+
+    df = _fetch_vnstock_company_df(clean_symbol, "shareholders")
+    if df is not None:
+        list_items = [
+            {col: _json_safe_provider_value(row[col]) for col in df.columns}
+            for _, row in df.iterrows()
+        ]
+        payload = {"symbol": clean_symbol, "shareholders": list_items}
+        _write_ticker_cache(cache_path, payload)
+        return payload
+
     return {
-        "symbol": symbol,
+        "symbol": clean_symbol,
         "shareholders": [],
         "data_status": "unavailable",
+        "source": "disabled_commercial_mode" if non_commercial_feed_disabled() else "unavailable",
     }
 
 
 def _get_ticker_officers(symbol: str) -> dict:
-    symbol = symbol.upper().strip()
-    cache_path = VN_MARKET_CACHE_DIR / "officers" / f"{symbol}.json"
-    cache_path.parent.mkdir(parents=True, exist_ok=True)
-    
-    if cache_path.exists():
-        try:
-            return json.loads(cache_path.read_text(encoding="utf-8"))
-        except Exception:
-            pass
-            
-    try:
-        from vnstock import Vnstock
-        stock = Vnstock().stock(symbol)
-        df = stock.company.officers()
-        if isinstance(df, pd.DataFrame) and not df.empty:
-            list_items = []
-            for _, row in df.iterrows():
-                item = {}
-                for col in df.columns:
-                    item[col] = _json_safe_provider_value(row[col])
-                list_items.append(item)
-            
-            payload = {"symbol": symbol, "officers": list_items}
-            cache_path.write_text(json.dumps(payload, ensure_ascii=False, default=str), encoding="utf-8")
-            return payload
-    except Exception:
-        pass
-        
+    clean_symbol = _validate_ticker_symbol(symbol)
+    cache_path = _ticker_cache_path("officers", clean_symbol)
+    cached = _read_ticker_cache(cache_path)
+    if cached is not None:
+        return cached
+
+    df = _fetch_vnstock_company_df(clean_symbol, "officers")
+    if df is not None:
+        list_items = [
+            {col: _json_safe_provider_value(row[col]) for col in df.columns}
+            for _, row in df.iterrows()
+        ]
+        payload = {"symbol": clean_symbol, "officers": list_items}
+        _write_ticker_cache(cache_path, payload)
+        return payload
+
     return {
-        "symbol": symbol,
+        "symbol": clean_symbol,
         "officers": [],
         "data_status": "unavailable",
+        "source": "disabled_commercial_mode" if non_commercial_feed_disabled() else "unavailable",
     }
 
 
@@ -294,7 +336,10 @@ def get_derivatives_snapshot() -> dict:
     vn30_price = None
     
     try:
-        feed = GlobalMarketFeedProducer().snapshot()
+        producer = GlobalMarketFeedProducer()
+        feed = producer.snapshot(read_only=True)
+        if feed.get("freshness") != "fresh":
+            producer.refresh_in_background()
         indices = feed.get("groups", {}).get("indices", [])
         vn30_item = next((i for i in indices if i.get("symbol") == "VN30"), None)
         if vn30_item:
@@ -346,7 +391,8 @@ def get_crypto_snapshot() -> dict:
             "items": crypto
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        _LOG.exception("Failed to get crypto snapshot: %s", e)
+        raise HTTPException(status_code=500, detail="Không thể tải dữ liệu crypto.") from e
 
 
 def _quote_age_seconds(value: object) -> float:
@@ -367,7 +413,8 @@ def get_commodities_snapshot(refresh: bool = False) -> dict:
     try:
         return sync_commodity_snapshot(refresh=refresh)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        _LOG.exception("Failed to get commodities snapshot: %s", e)
+        raise HTTPException(status_code=500, detail="Không thể tải dữ liệu hàng hóa.") from e
 
 
 # ── Watchlist ────────────────────────────────────────────────────────────────
@@ -433,9 +480,10 @@ def place_order(
 @router.post("/orders/{order_id}/cancel")
 def cancel_order(
     order_id: str,
-    req: CancelOrderRequest,
+    req: CancelOrderRequest = Body(default_factory=CancelOrderRequest),
     principal: AuthPrincipal = Depends(resolve_market_principal),
 ) -> dict:
+    del req
     account_id = principal.account_id
     try:
         return _service.cancel_order(account_id, order_id)
@@ -455,8 +503,9 @@ def get_portfolio(principal: AuthPrincipal = Depends(resolve_market_principal)) 
 
 @router.post("/portfolio/reset")
 def reset_portfolio(
-    req: ResetPortfolioRequest,
+    req: ResetPortfolioRequest = Body(default_factory=ResetPortfolioRequest),
     principal: AuthPrincipal = Depends(resolve_market_principal),
 ) -> dict:
+    del req
     account_id = principal.account_id
     return _service.reset_portfolio(account_id)

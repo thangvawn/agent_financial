@@ -12,13 +12,17 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from risk_dashboard.modules.auth.application.dependencies import resolve_principal
 from risk_dashboard.modules.auth.schemas.principal import AuthPrincipal
 from risk_dashboard.modules.news_intelligence.application import social_service as service
-from risk_dashboard.modules.news_intelligence.domain.social_content import canonical_url
+from risk_dashboard.modules.news_intelligence.domain.social_content import (
+    SocialPlatform,
+    canonical_url,
+)
 from risk_dashboard.modules.news_intelligence.infrastructure.social_jobs import (
     QueueLimit,
     enqueue,
     enqueue_refresh,
 )
 from risk_dashboard.modules.news_intelligence.infrastructure.social_repository import (
+    DEFAULT_SOURCES,
     save_bookmark,
     seed_sources,
 )
@@ -49,7 +53,7 @@ class ImportInput(StrictInput):
 
 
 class SourceInput(StrictInput):
-    platform: Literal["youtube", "reddit"]
+    platform: SocialPlatform
     market: Literal["vietnam", "global"]
     query: str = Field(min_length=3, max_length=120)
     label: str = Field(min_length=3, max_length=80)
@@ -69,7 +73,7 @@ class EnabledInput(StrictInput):
 @router.get("/feed")
 def get_feed(
     market: Literal["all", "vietnam", "global"] = "all",
-    platform: Literal["all", "youtube", "reddit"] = "all",
+    platform: SocialPlatform | Literal["all"] = "all",
     scope: Literal["all", "watchlist", "saved"] = "all",
     q: str = Query("", max_length=120),
     hours: int = Query(168, ge=1, le=168),
@@ -94,8 +98,15 @@ def get_sources(user: AuthPrincipal = Depends(principal)) -> dict:
 
 
 @router.get("/topics/{post_id}")
-def get_topic(post_id: str, user: AuthPrincipal = Depends(principal)) -> dict:
-    result = service.topic_detail(user.account_id, post_id)
+def get_topic(
+    post_id: str,
+    snapshot: str | None = Query(None, min_length=32, max_length=32),
+    user: AuthPrincipal = Depends(principal),
+) -> dict:
+    try:
+        result = service.topic_detail(user.account_id, post_id, snapshot)
+    except service.SocialCursorError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
     if not result:
         raise HTTPException(404, "Không tìm thấy thảo luận.")
     return result
@@ -104,7 +115,10 @@ def get_topic(post_id: str, user: AuthPrincipal = Depends(principal)) -> dict:
 @router.post("/refresh", status_code=202)
 def refresh(user: AuthPrincipal = Depends(principal)) -> dict:
     try:
-        return {"jobs": [service.public_job(r) for r in enqueue_refresh(user.account_id)]}
+        jobs = enqueue_refresh(user.account_id)
+        if not jobs:
+            raise HTTPException(409, "Hãy bật ít nhất một nguồn theo dõi trước khi cập nhật.")
+        return {"jobs": [service.public_job(r) for r in jobs]}
     except QueueLimit as exc:
         raise HTTPException(429, str(exc)) from exc
 
@@ -138,13 +152,6 @@ def add_source(req: SourceInput, user: AuthPrincipal = Depends(principal)) -> di
     with open_db() as conn:
         conn.execute("BEGIN IMMEDIATE")
         seed_sources(conn, user.account_id)
-        if (
-            conn.execute(
-                "SELECT COUNT(*) FROM social_sources WHERE account_id=?", (user.account_id,)
-            ).fetchone()[0]
-            >= 12
-        ):
-            raise HTTPException(409, "Tối đa 12 nguồn theo dõi. Hãy bỏ một nguồn trước khi thêm.")
         existing = conn.execute(
             "SELECT id FROM social_sources WHERE account_id=? "
             "AND platform=? AND query=? AND market=?",
@@ -152,6 +159,13 @@ def add_source(req: SourceInput, user: AuthPrincipal = Depends(principal)) -> di
         ).fetchone()
         if existing:
             return {"id": existing[0]}
+        if (
+            conn.execute(
+                "SELECT COUNT(*) FROM social_sources WHERE account_id=?", (user.account_id,)
+            ).fetchone()[0]
+            >= 12
+        ):
+            raise HTTPException(409, "Tối đa 12 nguồn theo dõi. Hãy bỏ một nguồn trước khi thêm.")
         source_id = uuid4().hex
         conn.execute(
             """INSERT INTO social_sources(id,account_id,platform,label,query,market,created_at)
@@ -190,7 +204,7 @@ def update_source(
 
 @router.delete("/subscriptions/{source_id}")
 def delete_source(source_id: str, user: AuthPrincipal = Depends(principal)) -> dict:
-    if source_id.startswith(("youtube-", "reddit-")):
+    if source_id in {source[0] for source in DEFAULT_SOURCES}:
         raise HTTPException(409, "Nguồn gợi ý có thể tắt bằng công tắc theo dõi.")
     with open_db() as conn:
         changed = conn.execute(

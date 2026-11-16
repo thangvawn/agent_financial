@@ -5,57 +5,60 @@
 
 /* Learning uses dark nav — same treatment as News/Global-terminal */
 
-/* Dark workspace nav — News, Market, Learning share the same dark treatment. */
-:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning) :is(.connected-nav-shell, .connected-nav) {
+/* Workspace nav — all product workspaces share the same treatment. */
+:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning, .app-shell--pro-lab, .app-shell--backtest-studio, .app-shell--onboarding) :is(.connected-nav-shell, .connected-nav) {
   border-bottom-color: var(--line) !important;
   background: var(--bg) !important;
 }
 
-:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning) .connected-nav--scrolled {
+:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning, .app-shell--pro-lab, .app-shell--backtest-studio, .app-shell--onboarding) .connected-nav--scrolled {
   background: color-mix(in srgb, var(--bg) 94%, transparent) !important;
 }
 
-:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning) .connected-nav :is(.connected-nav__brand-btn strong, .connected-nav__tab) {
+:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning, .app-shell--pro-lab, .app-shell--backtest-studio, .app-shell--onboarding) .connected-nav :is(.connected-nav__brand-btn strong, .connected-nav__tab) {
   color: var(--ink-muted) !important;
 }
 
-:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning) .connected-nav__brand-btn strong,
-:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning) .connected-nav :is(.connected-nav__tab:hover, .connected-nav__tab--active) {
+:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning, .app-shell--pro-lab, .app-shell--backtest-studio, .app-shell--onboarding) .connected-nav__brand-btn strong,
+:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning, .app-shell--pro-lab, .app-shell--backtest-studio, .app-shell--onboarding) .connected-nav :is(.connected-nav__tab:hover, .connected-nav__tab--active) {
   color: var(--ink) !important;
 }
 
-:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning) .connected-nav__tab--active::after {
+:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning, .app-shell--pro-lab, .app-shell--backtest-studio, .app-shell--onboarding) .connected-nav__tab--active::after {
   background: var(--accent) !important;
 }
 
-:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning) .connected-nav :is(.connected-nav__logout, .connected-nav__login--ghost) {
+:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning, .app-shell--pro-lab, .app-shell--backtest-studio, .app-shell--onboarding) .connected-nav :is(.connected-nav__logout, .connected-nav__login--ghost) {
   border-color: var(--line-strong) !important;
   background: var(--surface) !important;
   color: var(--ink-muted) !important;
 }
 
-:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning) .connected-nav :is(.connected-nav__logout, .connected-nav__login--ghost):hover {
+:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning, .app-shell--pro-lab, .app-shell--backtest-studio, .app-shell--onboarding) .connected-nav :is(.connected-nav__logout, .connected-nav__login--ghost):hover {
   border-color: var(--accent) !important;
   background: var(--surface-alt) !important;
   color: var(--ink) !important;
 }
 
-:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning) .connected-nav__dropdown {
+:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning, .app-shell--pro-lab, .app-shell--backtest-studio, .app-shell--onboarding) .connected-nav__dropdown {
   border-color: var(--line-strong) !important;
   background: var(--surface) !important;
 }
 
-:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning) .connected-nav :is(button, a):focus-visible {
+:is(.app-shell--news, .app-shell--global-terminal, .app-shell--guided-investing, .app-shell--learning, .app-shell--pro-lab, .app-shell--backtest-studio, .app-shell--onboarding) .connected-nav :is(button, a):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
 @media (max-width: 760px) {
   :is(
+    .app-shell--home,
+    .app-shell--onboarding,
     .app-shell--global-terminal,
     .app-shell--learning,
     .app-shell--guided-investing,
     .app-shell--news,
+    .app-shell--news-economic-calendar,
     .app-shell--pro-lab,
     .app-shell--backtest-studio
   ) .connected-nav {
@@ -67,37 +70,48 @@
   }
 
   :is(
+    .app-shell--home,
+    .app-shell--onboarding,
     .app-shell--global-terminal,
     .app-shell--learning,
     .app-shell--guided-investing,
     .app-shell--news,
+    .app-shell--news-economic-calendar,
     .app-shell--pro-lab,
     .app-shell--backtest-studio
   ) .connected-nav__brand-btn {
     grid-row: 1;
     grid-column: 1;
     width: auto;
+    min-width: 0;
     justify-self: start;
   }
 
   :is(
+    .app-shell--home,
+    .app-shell--onboarding,
     .app-shell--global-terminal,
     .app-shell--learning,
     .app-shell--guided-investing,
     .app-shell--news,
+    .app-shell--news-economic-calendar,
     .app-shell--pro-lab,
     .app-shell--backtest-studio
   ) :is(.connected-nav__account, .connected-nav__auth-actions) {
     grid-row: 1;
     grid-column: 2;
     justify-self: end;
+    gap: 6px;
   }
 
   :is(
+    .app-shell--home,
+    .app-shell--onboarding,
     .app-shell--global-terminal,
     .app-shell--learning,
     .app-shell--guided-investing,
     .app-shell--news,
+    .app-shell--news-economic-calendar,
     .app-shell--pro-lab,
     .app-shell--backtest-studio
   ) .connected-nav__tabs {
@@ -110,31 +124,46 @@
     scrollbar-width: none;
   }
 
-  :is(.app-shell--global-terminal, .app-shell--learning, .app-shell--guided-investing, .app-shell--news, .app-shell--pro-lab, .app-shell--backtest-studio) .connected-nav__tabs::-webkit-scrollbar {
+  :is(.app-shell--home, .app-shell--onboarding, .app-shell--global-terminal, .app-shell--learning, .app-shell--guided-investing, .app-shell--news, .app-shell--news-economic-calendar, .app-shell--pro-lab, .app-shell--backtest-studio) .connected-nav__tabs::-webkit-scrollbar {
     display: none;
   }
 
-  :is(.app-shell--global-terminal, .app-shell--learning, .app-shell--guided-investing, .app-shell--news, .app-shell--pro-lab, .app-shell--backtest-studio) .connected-nav__tab {
+  :is(.app-shell--home, .app-shell--onboarding, .app-shell--global-terminal, .app-shell--learning, .app-shell--guided-investing, .app-shell--news, .app-shell--news-economic-calendar, .app-shell--pro-lab, .app-shell--backtest-studio) .connected-nav__tab {
     min-height: 44px;
     padding: 0 12px;
   }
 
-  :is(.app-shell--global-terminal, .app-shell--learning, .app-shell--guided-investing, .app-shell--news, .app-shell--pro-lab, .app-shell--backtest-studio) .connected-nav__label--desktop,
-  :is(.app-shell--global-terminal, .app-shell--learning, .app-shell--guided-investing, .app-shell--news, .app-shell--pro-lab, .app-shell--backtest-studio) .connected-nav__pro,
-  :is(.app-shell--global-terminal, .app-shell--learning, .app-shell--guided-investing, .app-shell--news, .app-shell--pro-lab, .app-shell--backtest-studio) .connected-nav__dropdown-icon {
+  :is(.app-shell--home, .app-shell--onboarding, .app-shell--global-terminal, .app-shell--learning, .app-shell--guided-investing, .app-shell--news, .app-shell--news-economic-calendar, .app-shell--pro-lab, .app-shell--backtest-studio) .connected-nav__label--desktop,
+  :is(.app-shell--home, .app-shell--onboarding, .app-shell--global-terminal, .app-shell--learning, .app-shell--guided-investing, .app-shell--news, .app-shell--news-economic-calendar, .app-shell--pro-lab, .app-shell--backtest-studio) .connected-nav__pro,
+  :is(.app-shell--home, .app-shell--onboarding, .app-shell--global-terminal, .app-shell--learning, .app-shell--guided-investing, .app-shell--news, .app-shell--news-economic-calendar, .app-shell--pro-lab, .app-shell--backtest-studio) .connected-nav__dropdown-icon {
     display: none;
   }
 
-  :is(.app-shell--global-terminal, .app-shell--learning, .app-shell--guided-investing, .app-shell--news, .app-shell--pro-lab, .app-shell--backtest-studio) .connected-nav__label--mobile {
+  :is(.app-shell--home, .app-shell--onboarding, .app-shell--global-terminal, .app-shell--learning, .app-shell--guided-investing, .app-shell--news, .app-shell--news-economic-calendar, .app-shell--pro-lab, .app-shell--backtest-studio) .connected-nav__label--mobile {
     display: inline;
   }
 
-  :is(.app-shell--global-terminal, .app-shell--learning, .app-shell--guided-investing, .app-shell--news, .app-shell--pro-lab, .app-shell--backtest-studio) .connected-nav__brand-btn strong {
+  :is(.app-shell--home, .app-shell--onboarding, .app-shell--global-terminal, .app-shell--learning, .app-shell--guided-investing, .app-shell--news, .app-shell--news-economic-calendar, .app-shell--pro-lab, .app-shell--backtest-studio) .connected-nav__brand-btn strong {
     font-size: 0.82rem;
+    white-space: nowrap;
   }
 
-  :is(.app-shell--global-terminal, .app-shell--learning, .app-shell--guided-investing, .app-shell--news, .app-shell--pro-lab, .app-shell--backtest-studio) .connected-nav__logout {
+  :is(.app-shell--home, .app-shell--onboarding, .app-shell--global-terminal, .app-shell--learning, .app-shell--guided-investing, .app-shell--news, .app-shell--news-economic-calendar, .app-shell--pro-lab, .app-shell--backtest-studio) :is(.connected-nav__logout, .connected-nav__login, .connected-nav__register) {
     min-height: 36px;
     padding-inline: 10px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 420px) {
+  .connected-nav__brand-btn strong {
+    font-size: 0.76rem;
+  }
+
+  .connected-nav__login,
+  .connected-nav__register {
+    padding-inline: 8px;
+    font-size: 11.5px;
   }
 }

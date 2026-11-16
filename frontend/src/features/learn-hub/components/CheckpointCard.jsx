@@ -45,8 +45,8 @@ export default function CheckpointCard({
       {...restProps}
     >
       <header className="lh-checkpoint-header">
-        <span className="lh-checkpoint-id-badge mono">
-          Checkpoint: {checkpointId || 'cp_default'}
+        <span className="lh-checkpoint-id-badge mono" data-checkpoint-id={checkpointId || 'cp_default'}>
+          Kiểm tra kiến thức
         </span>
         {lessonId && (
           <span className="lh-checkpoint-lesson-tag mono" style={{ fontSize: 'var(--fs-xs)', color: 'var(--ink-muted)' }}>

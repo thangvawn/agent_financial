@@ -53,6 +53,8 @@ from risk_dashboard.modules.pro_lab.schemas.simulation_agent import (
     TradeSummaryQuery,
 )
 
+from risk_dashboard.platform.security.rate_limit import SlidingWindowRateLimiter
+
 logger = logging.getLogger("risk_dashboard.simulation")
 
 FEATURE_FLAG = "module.simulation_lab.enabled"
@@ -60,25 +62,17 @@ FEATURE_FLAG = "module.simulation_lab.enabled"
 # ------------------------------------------------------------------------------
 # Rate Limiter
 # ------------------------------------------------------------------------------
-_RUN_RATE_LIMITS: dict[str, list[float]] = {}
 RATE_LIMIT_MAX_REQUESTS = 10
 RATE_LIMIT_WINDOW_SECONDS = 60.0
+_RATE_LIMITER = SlidingWindowRateLimiter(
+    max_requests=RATE_LIMIT_MAX_REQUESTS,
+    window_seconds=RATE_LIMIT_WINDOW_SECONDS,
+)
+_RUN_RATE_LIMITS = _RATE_LIMITER.buckets
 
 
 def _check_rate_limit(account_id: str) -> None:
-    now = time.monotonic()
-    timestamps = _RUN_RATE_LIMITS.setdefault(account_id, [])
-    valid = [t for t in timestamps if now - t < RATE_LIMIT_WINDOW_SECONDS]
-    _RUN_RATE_LIMITS[account_id] = valid
-    if len(valid) >= RATE_LIMIT_MAX_REQUESTS:
-        oldest = valid[0]
-        retry_after = int(RATE_LIMIT_WINDOW_SECONDS - (now - oldest)) + 1
-        raise HTTPException(
-            status_code=429,
-            detail="Rate limit exceeded. Maximum 10 runs per minute.",
-            headers={"Retry-After": str(max(1, retry_after))},
-        )
-    _RUN_RATE_LIMITS[account_id].append(now)
+    _RATE_LIMITER.enforce(account_id)
 
 
 # ------------------------------------------------------------------------------
@@ -440,6 +434,7 @@ def create_simulation_agent_run(
         "narrative": narrative,
         "citations": citations,
         "methodology_warnings": warnings,
+        "disclaimer": "Nội dung chỉ phục vụ nghiên cứu mô phỏng định lượng, không cấu thành khuyến nghị đầu tư.",
     }
 
 

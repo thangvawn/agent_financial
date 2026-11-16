@@ -516,7 +516,17 @@ def test_signal_dates_and_missing_reasons_describe_only_selected_rule():
     ]
 
 
-def test_collector_resumes_frozen_queue_despite_market_cap_changes(tmp_path):
+def test_collector_resumes_frozen_queue_despite_market_cap_changes(tmp_path, monkeypatch):
+    from datetime import datetime, timezone
+    from risk_dashboard.modules.data_hub.application import screener_job
+
+    class _FixedDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            fixed = datetime(2026, 11, 2, 8, 59, 59, tzinfo=timezone.utc)
+            return fixed.astimezone(tz) if tz else fixed.replace(tzinfo=None)
+
+    monkeypatch.setattr(screener_job, "datetime", _FixedDateTime)
     q, _, _, cal = bundle(3)
     q = [{**row, "symbol": sym} for row, sym in zip(q, ["AAA", "BBB", "CCC"])]
     store = ScreenerStore(tmp_path)

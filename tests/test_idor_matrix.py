@@ -16,7 +16,9 @@ from risk_dashboard.platform.database import clear_db_path_cache
 @pytest.fixture
 def idor_fixture(tmp_path, monkeypatch):
     db_path = str(tmp_path / "app_state.db")
+    monkeypatch.setenv("RISK_DASHBOARD_DB_PATH", db_path)
     monkeypatch.setenv("RISK_DASHBOARD_APP_STATE_DB", db_path)
+    monkeypatch.setenv("RISK_DASHBOARD_SQLITE", db_path)
     clear_db_path_cache()
 
     accounts = SqliteAccountRepository()
@@ -111,7 +113,6 @@ def test_idor_surface_memories_isolation(idor_fixture):
 
 
 def test_idor_surface_user_preferences_isolation(idor_fixture):
-    from risk_dashboard.modules.auth.infrastructure.sqlite import SqliteAccountConsentRepository
     from risk_dashboard.modules.auth.schemas.principal import ConsentSnapshot
 
     client = idor_fixture["client"]

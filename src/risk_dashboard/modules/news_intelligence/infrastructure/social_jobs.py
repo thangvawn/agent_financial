@@ -150,7 +150,7 @@ def finish_job(job: dict, posts: list[dict], error: str | None = None, partial: 
                     error,
                     error,
                     now,
-                    now + (7200 if error else 3600),
+                    now + (86400 if error == "SEARCH_QUOTA" else 7200 if error else 3600),
                     job["account_id"],
                     job["source_id"],
                 ),

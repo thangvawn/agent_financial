@@ -1,0 +1,182 @@
+.gt-filter-bar__search:focus {
+  outline: 0;
+  border-color: var(--gt-accent);
+  box-shadow: 0 0 0 3px var(--gt-accent-ring);
+}
+
+.gt-filter-bar__chips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.gt-filter-bar__label {
+  color: var(--ink-subtle);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-right: 4px;
+}
+
+.gt-chip {
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+}
+.gt-chip:hover {
+  color: var(--ink);
+  background: var(--surface-alt);
+  border-color: var(--line-strong);
+}
+.gt-chip.is-active {
+  color: var(--gt-accent);
+  background: var(--gt-accent-soft);
+  border-color: var(--gt-accent-ring);
+  font-weight: 600;
+}
+
+.gt-filter-bar__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-subtle);
+}
+
+/* ---------- Full-width workspace ----------------------------- */
+.gt-full-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+}
+.gt-full-workspace--indices {
+  grid-template-columns: 260px minmax(0, 1fr) 320px;
+  gap: 12px;
+  padding: 12px clamp(16px, 2.6vw, 42px);
+  align-items: start;
+}
+
+/* FireAnt-style index board: regional sections with one compact quote table. */
+.gt-indices-board {
+  display: grid;
+  gap: 18px;
+  padding: 18px clamp(16px, 2.6vw, 42px) 42px;
+  background: var(--bg);
+}
+.gt-indices-board__section {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.gt-indices-board__section h2 {
+  margin: 0;
+  padding: 15px 16px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+.gt-indices-board__table-wrap { overflow-x: auto; }
+.gt-indices-board__table {
+  width: 100%;
+  min-width: 650px;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.gt-indices-board__table th {
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--surface-alt);
+  color: var(--ink-subtle);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: right;
+  text-transform: uppercase;
+}
+.gt-indices-board__table th:first-child,
+.gt-indices-board__table th:nth-child(2) { text-align: left; }
+.gt-indices-board__table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line-subtle);
+  color: var(--ink);
+  text-align: right;
+  white-space: nowrap;
+}
+.gt-indices-board__table tr:last-child td { border-bottom: 0; }
+.gt-indices-board__table tbody tr { cursor: pointer; transition: background 120ms ease; }
+.gt-indices-board__table tbody tr:hover { background: var(--surface-alt); }
+.gt-indices-board__table tbody tr.is-selected { background: var(--gt-accent-soft); box-shadow: inset 2px 0 0 var(--gt-accent); }
+.gt-indices-board__rank { width: 42px; color: var(--ink-subtle) !important; text-align: center !important; }
+.gt-indices-board__symbol { display: grid; gap: 2px; text-align: left !important; }
+.gt-indices-board__symbol strong { font: 700 13px var(--font-mono); }
+.gt-indices-board__symbol small { max-width: 260px; overflow: hidden; color: var(--ink-subtle); font: 11px var(--font-sans); text-overflow: ellipsis; }
+.gt-indices-board__table .strong { font-weight: 700; }
+.gt-indices-board__chart { width: 112px; text-align: center !important; }
+.gt-indices-board__chart svg { display: inline-block; vertical-align: middle; overflow: visible; }
+.gt-indices-board__ref { stroke: var(--warn); stroke-width: 0.8; stroke-dasharray: 2 2; opacity: 0.75; }
+.gt-indices-board__area.is-up { fill: var(--gt-accent-soft); }
+.gt-indices-board__area.is-down { fill: var(--neg-soft); }
+.gt-indices-board__line.is-up { fill: none; stroke: var(--gt-accent); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.gt-indices-board__line.is-down { fill: none; stroke: var(--neg); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.gt-indices-board__dot.is-up { fill: var(--gt-accent); stroke: var(--surface); stroke-width: 1; }
+.gt-indices-board__dot.is-down { fill: var(--neg); stroke: var(--surface); stroke-width: 1; }
+.gt-indices-board__empty { padding: 24px 16px; color: var(--ink-subtle); font-size: 12px; }
+
+.gt-detail-sidebar {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 12px clamp(16px, 2.6vw, 42px);
+}
+
+.gt-indices-rail,
+.gt-indices-main,
+.gt-indices-sidebar {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+
+/* ---------- Card primitive ---------------------------------- */
+.gt-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.gt-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.gt-card__title {
+  margin: 0;
+  color: var(--ink-subtle);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}

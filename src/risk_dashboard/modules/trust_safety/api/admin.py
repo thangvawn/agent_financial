@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 import os
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
@@ -34,7 +35,7 @@ async def verify_trust_safety_admin(
     expected = os.getenv(ADMIN_ENV, "").strip()
     if not expected:
         raise HTTPException(status_code=503, detail="Trust Safety admin chua bat: dat ADMIN_TRUST_SAFETY_KEY va restart backend.")
-    if not x_admin_trust_safety_key or x_admin_trust_safety_key.strip() != expected:
+    if not x_admin_trust_safety_key or not hmac.compare_digest(x_admin_trust_safety_key.strip(), expected):
         raise HTTPException(status_code=401, detail=f"Thieu hoac sai khoa {ADMIN_HEADER}.")
     return True
 

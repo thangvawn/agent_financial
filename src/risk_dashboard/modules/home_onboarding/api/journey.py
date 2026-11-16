@@ -78,7 +78,7 @@ async def get_journey(
 
 
 @router.post("/cards/{card_id}/feedback", response_model=HomeJourneyFeedbackReceiptV1)
-async def submit_feedback(
+def submit_feedback(
     card_id: str,
     req: HomeJourneyFeedbackRequestV1,
     principal: AuthPrincipal = Depends(resolve_principal),

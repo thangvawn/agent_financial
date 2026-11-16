@@ -1,0 +1,97 @@
+/* Styles for CoursePracticeBridge and CourseLessonNotesPanel */
+
+.lh-loop-card {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line, #e2e8f0);
+  background: var(--surface, #ffffff);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lh-loop-card--compact {
+  margin-top: 12px;
+  padding: 12px 14px;
+}
+
+.lh-loop-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.lh-loop-card__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: var(--accent-soft, rgba(13, 148, 136, 0.12));
+  color: var(--accent, #0d9488);
+}
+
+.lh-loop-card__title {
+  margin: 4px 0 0;
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--ink, #0f172a);
+}
+
+.lh-loop-card__desc {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--ink-muted, #475569);
+}
+
+.lh-loop-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lh-loop-note-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lh-loop-note-toolbar__group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lh-loop-note-textarea {
+  width: 100%;
+  min-height: 190px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line, #cbd5e1);
+  background: var(--surface-alt, #f8fafc);
+  color: var(--ink, #0f172a);
+  font-family: inherit;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  resize: vertical;
+  outline: none;
+}
+
+.lh-loop-note-textarea:focus {
+  border-color: var(--accent, #0d9488);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
+}
+
+.lh-loop-note-status {
+  font-size: 0.76rem;
+  color: var(--ink-muted, #64748b);
+}

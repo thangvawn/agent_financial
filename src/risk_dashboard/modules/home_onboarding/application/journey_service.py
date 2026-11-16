@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
@@ -61,7 +62,7 @@ def _resolve_cta_label(surface: str, action_type: str) -> str:
     return "Khám phá ngay"
 
 
-async def get_home_journey(
+def _get_home_journey_sync(
     *,
     principal: Any,
     summary_readers: Sequence[HomeSummaryReader] = (),
@@ -172,4 +173,26 @@ async def get_home_journey(
         next_best_action=card,
         stale_sources_omitted=stale_count,
         consent_required=False,
+    )
+
+
+async def get_home_journey(
+    *,
+    principal: Any,
+    summary_readers: Sequence[HomeSummaryReader] = (),
+    feedback_repo: HomeFeedbackRepository,
+    card_repo: HomeCardRepository,
+    refresh: bool = False,
+    as_of: str | None = None,
+    onboarding_state: str = "completed",
+) -> HomeJourneyResponseV1:
+    return await asyncio.to_thread(
+        _get_home_journey_sync,
+        principal=principal,
+        summary_readers=summary_readers,
+        feedback_repo=feedback_repo,
+        card_repo=card_repo,
+        refresh=refresh,
+        as_of=as_of,
+        onboarding_state=onboarding_state,
     )

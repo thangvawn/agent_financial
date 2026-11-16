@@ -80,12 +80,28 @@ def test_kill_switch_blocks_reviews_without_affecting_legacy_rest(app_client):
     assert res_agent.status_code == 404
     assert "disabled" in res_agent.json().get("detail", "").lower()
 
-    # 2. Legacy REST portfolio and watchlist endpoints remain 100% active (200)
-    res_port = client.get("/api/v1/market-portfolio/portfolio?session_id=ops-test-session")
+    # 2. Legacy REST portfolio and watchlist endpoints remain 100% active (200) for authenticated sessions
+    import uuid
+    from risk_dashboard.modules.auth.application.services import RegisterAccount
+    from risk_dashboard.modules.auth.infrastructure.sqlite import (
+        SqliteAccountRepository,
+        SqliteAccountSessionRepository,
+    )
+
+    _, session = RegisterAccount(
+        accounts=SqliteAccountRepository(),
+        sessions=SqliteAccountSessionRepository(),
+    ).execute(
+        name="Ops Rollout User",
+        email=f"ops_rollout_{uuid.uuid4().hex[:8]}@example.com",
+        password="ValidPassword123!",
+    )
+
+    res_port = client.get(f"/api/v1/market-portfolio/portfolio?session_id={session.session_id}")
     assert res_port.status_code == 200
     assert "cash_balance" in res_port.json()
 
-    res_wl = client.get("/api/v1/market-portfolio/watchlist?session_id=ops-test-session")
+    res_wl = client.get(f"/api/v1/market-portfolio/watchlist?session_id={session.session_id}")
     assert res_wl.status_code == 200
     assert "items" in res_wl.json()
 

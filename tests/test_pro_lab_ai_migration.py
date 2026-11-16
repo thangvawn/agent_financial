@@ -141,23 +141,23 @@ def test_strategy_copilot_success_via_fake_provider():
 def test_swarm_committee_success_via_fake_provider():
     token = _valid_token()
     fake_payload = {
-        "consensus": "buy",
+        "consensus": "valid_hypothesis",
         "confidence": "high",
         "memos": [
             {
-                "role": "Bull Researcher",
+                "role": "Hypothesis Analyst",
                 "stance": "supportive",
                 "memo": "Alpha mạnh từ nhóm VN30 có ROE cao.",
                 "key_concerns": ["Thanh khoản sụt giảm đột ngột"],
             },
             {
-                "role": "Bear Risk Analyst",
+                "role": "Risk Skeptic Analyst",
                 "stance": "cautious",
                 "memo": "Cần kiểm tra drawdown trong các đợt tăng lãi suất.",
                 "key_concerns": ["Chưa trừ phí giao dịch thực tế"],
             },
         ],
-        "decision_summary": "Phê duyệt đưa vào backtest kiểm chứng chi tiết.",
+        "decision_summary": "Đủ cơ sở nghiên cứu lịch sử để chạy kiểm chứng thêm.",
         "next_actions": ["Chạy backtest 3 năm gần nhất", "Thử nghiệm kịch bản tỷ giá tăng"],
     }
     fake = FakeProvider(
@@ -187,9 +187,9 @@ def test_swarm_committee_success_via_fake_provider():
     )
     assert res.status_code == 200, res.text
     data = res.json()
-    assert data["consensus"] == "buy"
+    assert data["consensus"] == "valid_hypothesis"
     assert len(data["memos"]) == 2
-    assert data["memos"][0]["role"] == "Bull Researcher"
+    assert data["memos"][0]["role"] == "Hypothesis Analyst"
 
 
 def test_backtest_critique_success_via_fake_provider():

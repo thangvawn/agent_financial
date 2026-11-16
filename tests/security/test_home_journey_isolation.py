@@ -33,6 +33,7 @@ from risk_dashboard.platform.database.config import clear_db_path_cache
 @pytest.fixture
 def test_env(tmp_path: Path, monkeypatch):
     db_path = str(tmp_path / "app_state.db")
+    monkeypatch.setenv("RISK_DASHBOARD_DB_PATH", db_path)
     monkeypatch.setenv("RISK_DASHBOARD_APP_STATE_DB", db_path)
     monkeypatch.setenv("RISK_FLAG__MODULE__HOME_ONBOARDING__HOME_JOURNEY__V1__ENABLED", "true")
     clear_db_path_cache()
@@ -53,6 +54,9 @@ def test_env(tmp_path: Path, monkeypatch):
 
 
 def _make_card(card_id: str, candidate_id: str = "cand_1", title: str = "Lesson 101") -> NextBestActionCardV1:
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone.utc)
     return NextBestActionCardV1(
         card_id=card_id,
         candidate_id=candidate_id,
@@ -66,8 +70,8 @@ def _make_card(card_id: str, candidate_id: str = "cand_1", title: str = "Lesson 
         source_summary_ids=("sum_1",),
         cta_label="Start",
         cta_path="/learn?lesson=101",
-        created_at="2026-09-01T00:00:00Z",
-        expires_at="2026-10-01T00:00:00Z",
+        created_at=now.isoformat().replace("+00:00", "Z"),
+        expires_at=(now + timedelta(days=30)).isoformat().replace("+00:00", "Z"),
     )
 
 

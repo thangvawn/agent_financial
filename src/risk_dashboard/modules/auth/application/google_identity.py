@@ -3,10 +3,6 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-DEFAULT_GOOGLE_OAUTH_CLIENT_ID = (
-    "483150503670-hd2qvbcvaq0qqre21qn94mgq21o9559k.apps.googleusercontent.com"
-)
-
 
 class GoogleAuthConfigurationError(Exception):
     pass
@@ -28,7 +24,6 @@ def google_oauth_client_id() -> str:
     return (
         os.getenv("GOOGLE_OAUTH_CLIENT_ID", "").strip()
         or os.getenv("VITE_GOOGLE_CLIENT_ID", "").strip()
-        or DEFAULT_GOOGLE_OAUTH_CLIENT_ID
     )
 
 

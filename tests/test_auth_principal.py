@@ -32,7 +32,10 @@ def test_principal_round_trip_and_policies() -> None:
 
 
 def _session(tmp_path, monkeypatch):
-    monkeypatch.setenv("RISK_DASHBOARD_APP_STATE_DB", str(tmp_path / "app_state.db"))
+    db_path = str(tmp_path / "app_state.db")
+    monkeypatch.setenv("RISK_DASHBOARD_DB_PATH", db_path)
+    monkeypatch.setenv("RISK_DASHBOARD_APP_STATE_DB", db_path)
+    monkeypatch.setenv("RISK_DASHBOARD_SQLITE", db_path)
     clear_db_path_cache()
     accounts = SqliteAccountRepository()
     sessions = SqliteAccountSessionRepository()

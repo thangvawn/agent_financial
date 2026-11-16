@@ -3,47 +3,23 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.responses import FileResponse
 
 from dotenv import load_dotenv
 
 from risk_dashboard.api.middleware import APIKeyMiddleware, RequestLoggingMiddleware
 from risk_dashboard.app.bootstrap.lifecycle import on_startup
-from risk_dashboard.app.config.settings import get_settings
+from risk_dashboard.app.config.settings import get_settings, parse_allowed_origins
 from risk_dashboard.app.registry.registry import get_enabled_modules
 from risk_dashboard.modules.news_intelligence.application.social_worker import (
     start_social_worker,
     stop_social_worker,
 )
 from risk_dashboard.platform.feature_flags.service import FeatureFlagService
+from risk_dashboard.platform.security.rate_limit import RateLimitMiddleware
 
 load_dotenv()
-
-
-class SPAStaticFiles(StaticFiles):
-    """StaticFiles with SPA fallback — serves index.html for non-file paths.
-
-    Starlette's StaticFiles raises HTTPException(404) rather than returning
-    a 404 Response, so we catch the exception and substitute index.html.
-    """
-
-    def __init__(self, *, directory: str | Path, fallback: str = "index.html", **kwargs):
-        self._fallback = Path(directory) / fallback
-        super().__init__(directory=directory, **kwargs)
-
-    async def get_response(self, path: str, scope):
-        try:
-            response = await super().get_response(path, scope)
-            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-            return response
-        except StarletteHTTPException as exc:
-            if exc.status_code == 404 and self._fallback.exists():
-                resp = FileResponse(str(self._fallback), media_type="text/html")
-                resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-                return resp
-            raise
 
 
 class LearningAssetStaticFiles(StaticFiles):
@@ -69,10 +45,19 @@ def create_app() -> FastAPI:
         openapi_tags=list(settings.openapi_tags),
     )
     app.add_middleware(RequestLoggingMiddleware)
+    app.add_middleware(RateLimitMiddleware)
     app.add_middleware(APIKeyMiddleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(parse_allowed_origins()),
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["*"],
+    )
 
-    if settings.frontend_dist.exists():
-        app.mount("/dashboard-static", SPAStaticFiles(directory=settings.frontend_dist), name="dashboard-static")
+    assets_dir = settings.frontend_dist / "assets"
+    if assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=assets_dir), name="frontend-assets")
     settings.learning_assets_dir.mkdir(parents=True, exist_ok=True)
     app.mount(
         "/learning-assets",

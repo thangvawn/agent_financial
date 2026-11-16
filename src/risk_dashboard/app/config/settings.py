@@ -1,10 +1,30 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
 from risk_dashboard.platform.database.config import get_db_path
+
+DEFAULT_ALLOWED_ORIGINS = (
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+)
+
+
+def parse_allowed_origins() -> tuple[str, ...]:
+    raw = os.getenv("ALLOWED_ORIGINS", "").strip()
+    if not raw:
+        return DEFAULT_ALLOWED_ORIGINS
+    parsed = tuple(
+        origin.strip().rstrip("/")
+        for origin in raw.split(",")
+        if origin.strip() and origin.strip() != "*"
+    )
+    return parsed or DEFAULT_ALLOWED_ORIGINS
 
 
 @dataclass(frozen=True)
@@ -19,6 +39,7 @@ class AppSettings:
     frontend_dist: Path
     learning_assets_dir: Path
     default_model_path: Path
+    allowed_origins: tuple[str, ...]
     openapi_tags: tuple[dict[str, str], ...]
 
 
@@ -29,7 +50,7 @@ def get_settings() -> AppSettings:
     legacy_dashboard_html = project_root / "src" / "risk_dashboard" / "api" / "dashboard.html"
     frontend_dist = project_root / "frontend" / "dist"
     learning_assets_dir = project_root / "data" / "learning_assets"
-    default_model_path = project_root / "data" / "models" / "latest_model.pkl"
+    default_model_path = project_root / "data" / "models" / "latest_model.joblib"
     return AppSettings(
         title="Risk Dashboard API",
         version="0.1.0",
@@ -41,6 +62,7 @@ def get_settings() -> AppSettings:
         frontend_dist=frontend_dist,
         learning_assets_dir=learning_assets_dir,
         default_model_path=default_model_path,
+        allowed_origins=parse_allowed_origins(),
         openapi_tags=(
             {"name": "System", "description": "Health checks and system state"},
             {"name": "Dashboard", "description": "Chart data, live feed, money flow"},

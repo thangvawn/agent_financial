@@ -12,11 +12,7 @@ describe('Book Reader & Document Ingestion Contract', () => {
     assert.equal(localSource.kind, 'pdf')
     assert.equal(localSource.isLocalAsset, true)
 
-    const grahamBook = DEMO_BOOKS.find((b) => b.book_id === 'b-intelligent-investor')
-    assert.ok(grahamBook, 'The Intelligent Investor should exist in DEMO_BOOKS')
-    const grahamSource = resolveBookSource(grahamBook)
-    assert.equal(grahamSource.kind, 'pdf')
-    assert.equal(grahamSource.isLocalAsset, true)
+    assert.equal(DEMO_BOOKS.find((b) => b.book_id === 'b-intelligent-investor'), undefined)
 
     const wealthBook = DEMO_BOOKS.find((b) => b.book_id === 'b-wealth-of-nations')
     assert.ok(wealthBook, 'Wealth of Nations should exist in DEMO_BOOKS')
@@ -35,13 +31,13 @@ describe('Book Reader & Document Ingestion Contract', () => {
   })
 
   test('toReadableBook attaches normalized source, isPdf, isHtml and isText properties', () => {
-    const rawGraham = {
-      book_id: 'b-intelligent-investor',
-      title: 'Nhà Đầu Tư Thông Minh',
-      pdf_url: 'https://archive.org/download/the-intelligent-investor/book.pdf',
+    const rawArchive = {
+      book_id: 'b-archive-test',
+      title: 'Archive Test',
+      pdf_url: 'https://archive.org/download/sample/book.pdf',
     }
 
-    const readable = toReadableBook(rawGraham)
+    const readable = toReadableBook(rawArchive)
     assert.equal(readable.isPdf, false, 'Archive sources require metadata verification first')
     assert.equal(readable.isHtml, false)
     assert.equal(readable.isText, false)

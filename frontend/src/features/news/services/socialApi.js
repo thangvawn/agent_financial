@@ -11,9 +11,11 @@ export async function socialRequest(path, sessionId, { method = 'GET', body, sig
   if (!response.ok) {
     const detail = result?.detail
     const message = typeof detail === 'string' ? detail : response.status === 422
-      ? 'Kiểm tra lại đường dẫn hoặc nội dung nhập vào.' : 'Chưa kết nối được Social. Vui lòng thử lại.'
+      ? path === '/imports' ? 'Hãy dùng liên kết bài gốc trên Facebook, TikTok, X, Threads, YouTube hoặc Reddit; không dùng trang hồ sơ hay link rút gọn.' : 'Kiểm tra lại tên nguồn và chủ đề (ít nhất 3 ký tự).'
+      : 'Chưa kết nối được Social. Vui lòng thử lại.'
     throw Object.assign(new Error(message), { status: response.status })
   }
+  if (!result || typeof result !== 'object') throw new Error('Social trả về dữ liệu chưa đọc được. Vui lòng thử lại.')
   return result
 }
 
@@ -26,7 +28,7 @@ export function fetchSocialFeed(sessionId, filters, { cursor, signal } = {}) {
 export function safeSocialUrl(url) {
   try {
     const parsed = new URL(url)
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return null
-    return ['www.youtube.com', 'www.reddit.com'].includes(parsed.hostname) ? parsed.href : null
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) return null
+    return ['www.youtube.com', 'www.reddit.com', 'www.facebook.com', 'www.tiktok.com', 'x.com', 'www.threads.com'].includes(parsed.hostname) ? parsed.href : null
   } catch { return null }
 }

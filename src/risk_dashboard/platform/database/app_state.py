@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
 from contextlib import contextmanager
 from datetime import datetime, timezone, tzinfo
 from email.utils import parsedate_to_datetime
@@ -102,8 +103,12 @@ def _normalize_news_articles_timestamps(conn: sqlite3.Connection) -> None:
 def _connect_app_state_db(db_path: str | Path | None = None) -> sqlite3.Connection:
     """Connect via shared database module (migrations + path resolution)."""
     conn = connect_db(db_path)
-    _ensure_schema_compatibility(conn)
-    conn.commit()
+    try:
+        _ensure_schema_compatibility_once(conn, db_path)
+        conn.commit()
+    except Exception:
+        conn.close()
+        raise
     return conn
 
 
@@ -122,6 +127,45 @@ def open_app_state_db(db_path: str | Path | None = None) -> Iterator[sqlite3.Con
         raise
     finally:
         conn.close()
+
+
+_COMPAT_LOCK = threading.Lock()
+_compat_checked_keys: set[tuple[str, int, int]] = set()
+
+
+def clear_app_state_compat_cache() -> None:
+    with _COMPAT_LOCK:
+        _compat_checked_keys.clear()
+
+
+def _compat_cache_key(db_path: str | Path | None) -> tuple[str, int, int] | None:
+    from risk_dashboard.platform.database.config import get_db_path
+
+    raw = str(db_path) if db_path is not None else str(get_db_path())
+    if raw == ":memory:" or (raw.startswith("file:") and ":memory:" in raw):
+        return None
+    try:
+        resolved = Path(raw).resolve()
+        st = resolved.stat()
+        return (str(resolved), int(st.st_dev), int(st.st_ino))
+    except OSError:
+        return None
+
+
+def _ensure_schema_compatibility_once(
+    conn: sqlite3.Connection, db_path: str | Path | None = None
+) -> None:
+    key = _compat_cache_key(db_path)
+    if key is None:
+        _ensure_schema_compatibility(conn)
+        return
+    with _COMPAT_LOCK:
+        if key in _compat_checked_keys:
+            return
+        _ensure_schema_compatibility(conn)
+        if len(_compat_checked_keys) > 256:
+            _compat_checked_keys.clear()
+        _compat_checked_keys.add(key)
 
 
 def _ensure_schema_compatibility(conn: sqlite3.Connection) -> None:

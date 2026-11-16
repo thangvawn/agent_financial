@@ -514,12 +514,13 @@ class VideoLearningAgentService:
             for cue in ("đoạn này", "nội dung này", "phần này", "mốc này", "tóm tắt")
         )
         grounded = bool(relevant) and (overlap > 0 or (bool(nearby) and context_cue))
+        edu_notice = "Nội dung chỉ phục vụ mục đích học tập, không phải khuyến nghị đầu tư."
         if grounded:
             answer = "Theo đoạn video liên quan: " + " ".join(s.text for s in relevant[:2])
-            limitations = transcript.warnings
+            limitations = (*transcript.warnings, edu_notice)
         else:
             answer = "Em chưa tìm thấy thông tin đủ rõ trong transcript của video để trả lời câu hỏi này. Anh hãy chỉ rõ mốc thời gian hoặc xem lại phần liên quan nhé."
-            limitations = (*transcript.warnings, "Câu hỏi nằm ngoài nội dung transcript hiện có.")
+            limitations = (*transcript.warnings, "Câu hỏi nằm ngoài nội dung transcript hiện có.", edu_notice)
             relevant = []
         citations = tuple(
             VideoAgentCitationResponse(

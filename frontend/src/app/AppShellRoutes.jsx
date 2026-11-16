@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react'
+import ErrorBoundary from '../ErrorBoundary.jsx'
 import PageSkeleton from './PageSkeleton'
 
 // Code-split pages on demand to reduce initial bundle from 1.7MB down to ~200kB
@@ -120,8 +121,10 @@ export default function AppShellRoutes({
   }
 
   return (
-    <Suspense fallback={<PageSkeleton />}>
-      {content}
-    </Suspense>
+    <ErrorBoundary key={renderedView}>
+      <Suspense fallback={<PageSkeleton />}>
+        {content}
+      </Suspense>
+    </ErrorBoundary>
   )
 }

@@ -19,6 +19,7 @@ build/
 
 # ── Data & Models (runtime) ─────────
 var/
+src/data/
 data/*.db
 data/*.db.*
 data/*.db-*

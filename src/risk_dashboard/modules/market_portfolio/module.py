@@ -5,13 +5,21 @@ from risk_dashboard.modules.market_portfolio.api.agent import (
     ops_router,
     router as agent_router,
 )
+from risk_dashboard.modules.market_portfolio.api.backtest_router import (
+    router as backtest_router,
+)
 from risk_dashboard.modules.market_portfolio.api.public import router as public_router
+from risk_dashboard.modules.market_portfolio.api.watchlist_router import (
+    router as watchlist_router,
+)
 
-# Combine legacy public router, agent router, and ops router under public mount prefix (/api/v1)
+# Combine legacy public/agent/ops (/api/v1) and root watchlist/backtest routers
 router = APIRouter()
-router.include_router(public_router)
-router.include_router(agent_router)
-router.include_router(ops_router)
+router.include_router(public_router, prefix="/api/v1")
+router.include_router(agent_router, prefix="/api/v1")
+router.include_router(ops_router, prefix="/api/v1")
+router.include_router(watchlist_router)
+router.include_router(backtest_router)
 
 
 module = ModuleDefinition(
@@ -27,7 +35,10 @@ module = ModuleDefinition(
         "public:market_portfolio:read",
         "public:market_portfolio:write",
         "account:market_portfolio:read",
+        "public:watchlist:read",
+        "public:watchlist:write",
+        "public:portfolio:read",
     ),
     public_router=router,
-    public_mount_prefix="/api/v1",
+    public_mount_prefix="",
 )

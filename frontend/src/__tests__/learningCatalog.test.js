@@ -2,8 +2,13 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { DEMO_COURSES } from '../features/learn-hub/content/demoCourses.js'
+import { COURSE_PRACTICE_MAP, getCoursePracticePlan } from '../features/learn-hub/content/coursePracticeMap.js'
+import {
+  generateSyntheticOHLCV,
+  runDeterministicBacktest,
+} from '../features/simulation-lab/utils/quantaBacktestSimulator.js'
 
-describe('Learn Hub fallback catalog', () => {
+describe('Learn Hub fallback catalog & practice bridge', () => {
   it('keeps the displayed lesson count aligned with the rendered lessons', () => {
     for (const course of DEMO_COURSES) {
       const lessonCount = (course.sections || []).reduce(
@@ -23,5 +28,29 @@ describe('Learn Hub fallback catalog', () => {
     assert.ok(course, 'BCTC course must remain in the fallback catalog')
     assert.equal(course.category, 'analysis')
     assert.match(course.description, /tư duy tài chính/i)
+  })
+
+  it('provides explicit Vietnamese practice plans and VN30 tickers for all 10 courses', () => {
+    assert.equal(DEMO_COURSES.length, 10)
+    for (const course of DEMO_COURSES) {
+      assert.ok(COURSE_PRACTICE_MAP[course.course_id], `Missing practice plan for ${course.course_id}`)
+      const plan = getCoursePracticePlan(course.course_id)
+      assert.ok(Array.isArray(plan.tickers) && plan.tickers.length >= 2)
+      assert.ok(plan.prompt.length > 15)
+    }
+  })
+
+  it('supports configurable slippageBps in simulation while defaulting to 0', () => {
+    const bars = generateSyntheticOHLCV('FPT', 200)
+    const zeroSlip = runDeterministicBacktest('', {}, bars)
+    const withSlip = runDeterministicBacktest('', {}, bars, { slippageBps: 15 })
+
+    assert.equal(zeroSlip.assumptions.slippage, 0)
+    assert.equal(zeroSlip.assumptions.slippageBps, 0)
+    assert.equal(withSlip.assumptions.slippageBps, 15)
+    assert.ok(Math.abs(withSlip.assumptions.slippage - 0.0015) < 1e-9)
+    if (zeroSlip.trades.length > 0 && withSlip.trades.length > 0) {
+      assert.ok(withSlip.trades[0].entryPrice > zeroSlip.trades[0].entryPrice)
+    }
   })
 })

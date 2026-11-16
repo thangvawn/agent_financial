@@ -6,10 +6,14 @@ changes workers inside one download; it does not serialize concurrent callers.
 
 from threading import RLock
 
+from risk_dashboard.platform.security.commercial_guard import non_commercial_feed_disabled
+
 _DOWNLOAD_LOCK = RLock()
 
 
 def download_yahoo(*args, **kwargs):
+    if non_commercial_feed_disabled():
+        raise RuntimeError("Non-commercial feed (Yahoo Finance) is disabled in commercial mode.")
     import yfinance as yf
 
     with _DOWNLOAD_LOCK:

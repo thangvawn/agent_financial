@@ -196,7 +196,7 @@ export default function NewsFinnhubCalendarFull({ macroDesk }) {
       <div className="news-desk__econ-calendar-head">
         <h2 className="news-desk__econ-calendar-title">Lịch kinh tế</h2>
       </div>
-      <p className="news-desk__state">Macro Finnhub: thêm <code>FINNHUB_API_KEY</code> vào <code>.env</code> rồi restart backend.</p>
+      <p className="news-desk__state">Dữ liệu lịch kinh tế vĩ mô hiện tạm thời chưa khả dụng.</p>
     </section>
   )
 }

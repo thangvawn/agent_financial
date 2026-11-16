@@ -1,5 +1,13 @@
 # Project memory
 
+- [Phản hồi Social — 12/11/2026, đã sửa source; blocked ở bước chạy kiểm chứng](sessions/2026-11-12-social-response.md)
+
+- [Docker: `make up` build tuần tự và chạy local — cập nhật 12/11/2026, verified; quant thiếu panel](sessions/2026-11-07-compose-unicode.md)
+
+- [Kết nối Social công khai — 04/11/2026; Facebook/TikTok/Threads live, X còn giới hạn](sessions/2026-11-04-social-connections.md)
+
+- [Hoàn thiện Social — 04/11/2026, verified theo phạm vi](sessions/2026-11-04-social-completion.md)
+
 - [Dọn mã và đầu ra QA cho bản bàn giao — 04/11/2026, verified theo phạm vi](sessions/2026-11-04-release-cleanup.md)
 
 - [Tổng quan tham khảo FireAnt /thi-truong —03/11/2026, verified](sessions/2026-11-03-market-overview-reference.md)

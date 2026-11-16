@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from contextlib import AbstractContextManager
 from datetime import datetime, timezone
 import sqlite3
 from typing import Any, Sequence
@@ -12,7 +13,7 @@ from risk_dashboard.modules.financials_product.schemas.agent_tools import (
     ProvenanceRef,
 )
 from risk_dashboard.modules.financials_product.schemas.evidence import BCTCEvidenceMemo
-from risk_dashboard.platform.database import open_app_state_db
+from risk_dashboard.platform.database import open_app_state_db, open_db
 
 
 def _now_iso() -> str:
@@ -25,11 +26,9 @@ class SqliteMemoRepository(MemoRepositoryPort):
     def __init__(self, db_path: str | None = None) -> None:
         self._db_path = db_path
 
-    def _get_conn(self) -> sqlite3.Connection:
+    def _get_conn(self) -> AbstractContextManager[sqlite3.Connection]:
         if self._db_path:
-            conn = sqlite3.connect(self._db_path)
-            conn.row_factory = sqlite3.Row
-            return conn
+            return open_db(self._db_path)
         return open_app_state_db()
 
     def save_memo(self, memo: BCTCEvidenceMemo, account_id: str) -> None:

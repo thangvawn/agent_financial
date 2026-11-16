@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from risk_dashboard.modules.data_hub.application.global_market_feed import GlobalMarketFeedProducer
 from risk_dashboard.modules.data_hub.application.vn_market_feed import VnMarketFeedProducer
 from risk_dashboard.modules.data_hub.infrastructure.vn_industries import VnIndustryCatalog
+from risk_dashboard.platform.security.commercial_guard import non_commercial_feed_disabled
 
 _START_LOCK = threading.Lock()
 _STARTED = False
@@ -42,7 +43,7 @@ def start_vn_market_scheduler(logger: logging.Logger) -> None:
     Skipped under PYTEST_CURRENT_TEST.
     """
     global _STARTED
-    if os.getenv("PYTEST_CURRENT_TEST"):
+    if os.getenv("PYTEST_CURRENT_TEST") or non_commercial_feed_disabled():
         return
     enabled = os.getenv("ENABLE_VN_MARKET_SCHEDULER", "1").strip().lower() not in {"0", "false", "off"}
     if not enabled:
@@ -113,7 +114,7 @@ def _run_loop(logger: logging.Logger) -> None:
                 global_producer.refresh_in_background()
                 next_global = now + global_interval
             if now >= next_prefetch:
-                _prefetch_popular_history(history_producer, logger)
+                _launch_prefetch_background(history_producer, logger)
                 next_prefetch = now + prefetch_interval
         except Exception as exc:
             logger.exception("vn_market scheduler iteration failed: %s", exc)
@@ -124,16 +125,41 @@ def _run_loop(logger: logging.Logger) -> None:
         time.sleep(min(5, fast_interval))
 
 
+_PREFETCH_LOCK = threading.Lock()
+_PREFETCH_RUNNING = False
+
+
+def _launch_prefetch_background(producer: GlobalMarketFeedProducer, logger: logging.Logger) -> None:
+    global _PREFETCH_RUNNING
+    with _PREFETCH_LOCK:
+        if _PREFETCH_RUNNING:
+            return
+        _PREFETCH_RUNNING = True
+
+    def worker() -> None:
+        global _PREFETCH_RUNNING
+        try:
+            _prefetch_popular_history(producer, logger)
+        except Exception:
+            logger.exception("vn_market prefetch failed")
+        finally:
+            with _PREFETCH_LOCK:
+                _PREFETCH_RUNNING = False
+
+    threading.Thread(target=worker, daemon=True, name="vn-market-prefetch").start()
+
+
 def _prefetch_popular_history(producer: GlobalMarketFeedProducer, logger: logging.Logger) -> None:
     """Pre-warm history cache for top tickers across popular intervals.
 
     Each call goes through the producer cache so already-fresh files are skipped.
-    Spaces requests 1s apart to be polite to vnstock VCI rate limiter.
+    Spaces network-backed refreshes 1s apart to be polite to vnstock VCI rate limiter.
     """
     ok = 0
     fail = 0
     for symbol in _PREFETCH_TICKERS:
         for period, interval in _PREFETCH_INTERVALS:
+            data: dict = {}
             try:
                 data = producer.history(symbol=symbol, period=period, interval=interval)
                 if data.get("points"):
@@ -142,5 +168,6 @@ def _prefetch_popular_history(producer: GlobalMarketFeedProducer, logger: loggin
                     fail += 1
             except Exception:
                 fail += 1
-            time.sleep(1.0)
+            if data.get("refresh_status") == "updated":
+                time.sleep(1.0)
     logger.info("vn_market prefetch: %d ok, %d empty/failed across %d tickers", ok, fail, len(_PREFETCH_TICKERS))

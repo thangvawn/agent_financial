@@ -18,7 +18,7 @@ PRODUCT_DOMAINS: dict[str, dict[str, Any]] = {
     },
     "market_portfolio": {
         "label": "Market & Portfolio",
-        "modules": ("market_portfolio", "data_hub", "watchlist_product", "portfolio_product"),
+        "modules": ("market_portfolio", "data_hub"),
         "status": "active_facade",
         "fe_feature": "features/market-portfolio",
         "api_prefix": "/api/v1/market-portfolio",

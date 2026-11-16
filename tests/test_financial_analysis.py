@@ -200,12 +200,40 @@ def test_altman_z_skipped_for_bank():
     assert analysis.summary.altman_z.zone is None
 
 
-def test_financial_import_and_analysis_end_to_end(tmp_path, monkeypatch):
+def _admin_import_headers(monkeypatch) -> dict[str, str]:
+    monkeypatch.setenv("ADMIN_SYSTEM_KEY", "test-admin-system-key")
+    return {"X-Admin-System-Key": "test-admin-system-key"}
+
+
+def test_financial_import_requires_admin_key(tmp_path, monkeypatch):
     monkeypatch.setenv("RISK_DASHBOARD_FINANCIALS_DIR", str(tmp_path / "financials"))
+    monkeypatch.delenv("ADMIN_SYSTEM_KEY", raising=False)
+    monkeypatch.delenv("API_SECRET_KEY", raising=False)
     dataset = _load_sample_dataset()
     client = TestClient(app)
 
-    imported = client.post("/financials/import", json={"dataset": dataset.model_dump(mode="json")})
+    unconfigured = client.post("/financials/import", json={"dataset": dataset.model_dump(mode="json")})
+    assert unconfigured.status_code == 503
+
+    monkeypatch.setenv("ADMIN_SYSTEM_KEY", "test-admin-system-key")
+    missing_key = client.post("/financials/import", json={"dataset": dataset.model_dump(mode="json")})
+    assert missing_key.status_code == 401
+
+    wrong_key = client.post(
+        "/financials/import",
+        headers={"X-Admin-System-Key": "wrong-key"},
+        json={"dataset": dataset.model_dump(mode="json")},
+    )
+    assert wrong_key.status_code == 401
+
+
+def test_financial_import_and_analysis_end_to_end(tmp_path, monkeypatch):
+    monkeypatch.setenv("RISK_DASHBOARD_FINANCIALS_DIR", str(tmp_path / "financials"))
+    headers = _admin_import_headers(monkeypatch)
+    dataset = _load_sample_dataset()
+    client = TestClient(app)
+
+    imported = client.post("/financials/import", headers=headers, json={"dataset": dataset.model_dump(mode="json")})
     assert imported.status_code == 200
     assert imported.json()["ok"] is True
     assert imported.json()["periods"] == len(dataset.periods)
@@ -222,10 +250,11 @@ def test_financial_import_and_analysis_end_to_end(tmp_path, monkeypatch):
 
 def test_financial_sections_endpoints_return_tab_payloads(tmp_path, monkeypatch):
     monkeypatch.setenv("RISK_DASHBOARD_FINANCIALS_DIR", str(tmp_path / "financials"))
+    headers = _admin_import_headers(monkeypatch)
     dataset = _load_sample_dataset()
     client = TestClient(app)
 
-    imported = client.post("/financials/import", json={"dataset": dataset.model_dump(mode="json")})
+    imported = client.post("/financials/import", headers=headers, json={"dataset": dataset.model_dump(mode="json")})
     assert imported.status_code == 200
 
     sections = client.get("/financials/FPT/sections")
@@ -259,10 +288,11 @@ def test_financial_sections_endpoints_return_tab_payloads(tmp_path, monkeypatch)
 
 def test_financial_cockpit_returns_page_ready_payload(tmp_path, monkeypatch):
     monkeypatch.setenv("RISK_DASHBOARD_FINANCIALS_DIR", str(tmp_path / "financials"))
+    headers = _admin_import_headers(monkeypatch)
     dataset = _load_sample_dataset()
     client = TestClient(app)
 
-    imported = client.post("/financials/import", json={"dataset": dataset.model_dump(mode="json")})
+    imported = client.post("/financials/import", headers=headers, json={"dataset": dataset.model_dump(mode="json")})
     assert imported.status_code == 200
 
     response = client.get("/financials/FPT/cockpit")
@@ -285,10 +315,11 @@ def test_bctc_income_statement_educational_apis(tmp_path, monkeypatch):
     monkeypatch.setenv("RISK_DASHBOARD_APP_STATE_DB", str(tmp_path / "app_state.db"))
     clear_db_path_cache()
     clear_migration_cache()
+    headers = _admin_import_headers(monkeypatch)
     dataset = _load_sample_dataset()
     client = TestClient(app)
 
-    imported = client.post("/financials/import", json={"dataset": dataset.model_dump(mode="json")})
+    imported = client.post("/financials/import", headers=headers, json={"dataset": dataset.model_dump(mode="json")})
     assert imported.status_code == 200
 
     overview = client.get(

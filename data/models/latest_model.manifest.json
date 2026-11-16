@@ -1,0 +1,22 @@
+{
+  "format": "joblib",
+  "model_version": "skhgb-v4-hybrid",
+  "sklearn_version": "1.6.1",
+  "joblib_version": "1.5.3",
+  "feature_schema_hash": "41b759a9369dde4ea2af31318e663b43d10b7ede1de0317591e345b8849e8444",
+  "sha256": "5c5d74e914472ab449d38929f799a65149e7575be32b98cdfa5244e2e958757f",
+  "created_at": "2026-11-14T04:42:01.299324+00:00",
+  "metrics": {
+    "auc_1w": 0.6530449877043253,
+    "brier_1w": 0.21229963233508078,
+    "precision_high_risk_1w": null,
+    "auc_2w": 0.6669013483529612,
+    "brier_2w": 0.18133289488040558,
+    "precision_high_risk_2w": null,
+    "last_auc": 0.6669013483529612,
+    "last_brier": 0.18133289488040558,
+    "auc_1m": 0.7223594642072904,
+    "brier_1m": 0.11574074074074077,
+    "precision_high_risk_1m": 1.0
+  }
+}

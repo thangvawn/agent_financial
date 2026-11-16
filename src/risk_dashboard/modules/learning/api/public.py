@@ -8,7 +8,10 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from risk_dashboard.app.config.settings import get_settings
-from risk_dashboard.modules.auth.application.dependencies import resolve_surface_principal
+from risk_dashboard.modules.auth.application.dependencies import (
+    resolve_surface_principal,
+    validate_guest_session_id,
+)
 from risk_dashboard.modules.auth.schemas.principal import AuthPrincipal
 from risk_dashboard.modules.learning.application.checkpoint_service import LearningCheckpointService
 from risk_dashboard.modules.learning.application.video_agent_service import VideoLearningAgentService
@@ -149,9 +152,10 @@ def get_learning_home(
     principal: AuthPrincipal = Depends(resolve_surface_principal),
 ) -> LearningHomeResponse:
     user_id = principal.account_id
+    catalog = _catalog()
     try:
         repo = _repo()
-        service = GetLearningHome(reader=repo, catalog=_catalog(), progress=repo)
+        service = GetLearningHome(reader=repo, catalog=catalog, progress=repo)
         return service.execute(user_id=user_id)
     except KeyError:
         pass
@@ -159,13 +163,13 @@ def get_learning_home(
         if str(exc) != "Learning home state not found.":
             raise HTTPException(status_code=404, detail=str(exc)) from exc
     try:
-        SeedLearningHome(writer=_repo(), catalog=_catalog()).execute(
+        SeedLearningHome(writer=_repo(), catalog=catalog).execute(
             user_id=user_id,
             persona_segment="starter",
             primary_route="learn",
         )
         repo = _repo()
-        return GetLearningHome(reader=repo, catalog=_catalog(), progress=repo).execute(user_id=user_id)
+        return GetLearningHome(reader=repo, catalog=catalog, progress=repo).execute(user_id=user_id)
     except Exception as seed_exc:
         raise HTTPException(status_code=404, detail=str(seed_exc)) from seed_exc
 
@@ -288,7 +292,12 @@ def submit_learning_quiz(
     req: LearningQuizSubmitRequest,
     principal: AuthPrincipal = Depends(resolve_surface_principal),
 ) -> LearningQuizSubmitResponse:
-    user_id = principal.account_id if not principal.is_anonymous else (req.session_id or principal.account_id)
+    if not principal.is_anonymous:
+        user_id = principal.account_id
+    elif req.session_id:
+        user_id = validate_guest_session_id(req.session_id)
+    else:
+        user_id = principal.account_id
     try:
         return SubmitLearningQuiz(
             catalog=_catalog(),
@@ -348,13 +357,8 @@ def grade_learning_checkpoint(
     """Evaluate and grade the learner's response against the rubric, returning score and verified event ID."""
     try:
         service = LearningCheckpointService()
-        account_id = principal.account_id
-        if principal.is_anonymous:
-            checkpoint = service.checkpoint_repo.get_checkpoint(checkpoint_id=req.checkpoint_id)
-            if checkpoint and checkpoint.account_id.startswith("anon_"):
-                account_id = checkpoint.account_id
         return service.grade_checkpoint(
-            account_id=account_id,
+            account_id=principal.account_id,
             checkpoint_id=req.checkpoint_id,
             response=req.response,
         )
@@ -372,13 +376,8 @@ def complete_learning_checkpoint(
     """Confirm and commit checkpoint progress with human-in-the-loop confirmation token and idempotency key."""
     try:
         service = LearningCheckpointService()
-        account_id = principal.account_id
-        if principal.is_anonymous:
-            event = service.checkpoint_repo.get_verified_event(event_id=req.verified_event_id)
-            if event and event.account_id.startswith("anon_"):
-                account_id = event.account_id
         return service.update_progress_confirmed(
-            account_id=account_id,
+            account_id=principal.account_id,
             verified_event_id=req.verified_event_id,
             idempotency_key=req.idempotency_key,
             confirmation_id=req.confirmation_id,

@@ -13,7 +13,9 @@ from risk_dashboard.platform.database import clear_db_path_cache
 
 
 def _repos(tmp_path, monkeypatch):
-    monkeypatch.setenv("RISK_DASHBOARD_APP_STATE_DB", str(tmp_path / "app_state.db"))
+    db_path = str(tmp_path / "app_state.db")
+    monkeypatch.setenv("RISK_DASHBOARD_DB_PATH", db_path)
+    monkeypatch.setenv("RISK_DASHBOARD_APP_STATE_DB", db_path)
     clear_db_path_cache()
     return SqliteAccountRepository(), SqliteAccountSessionRepository()
 

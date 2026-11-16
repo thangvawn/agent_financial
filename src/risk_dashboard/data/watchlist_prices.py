@@ -11,6 +11,8 @@ from typing import Any
 
 import pandas as pd
 
+from risk_dashboard.platform.security.commercial_guard import non_commercial_feed_disabled
+
 logger = logging.getLogger(__name__)
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -62,6 +64,8 @@ def _normalize_hist_df(hist: pd.DataFrame) -> pd.DataFrame:
 
 
 def _download_yf_range(symbol: str, start: date, end: date) -> pd.DataFrame:
+    if non_commercial_feed_disabled():
+        raise RuntimeError("Non-commercial Yahoo Finance feed is disabled in commercial mode.")
     import yfinance as yf
 
     end_adj = end + timedelta(days=1)
@@ -97,6 +101,10 @@ def sync_watchlist_ticker(ticker: str, *, max_history_days: int = _DEFAULT_HISTO
     end = date.today()
 
     cached = load_cached_ohlcv(t)
+    if non_commercial_feed_disabled():
+        if cached is not None and not cached.empty:
+            return cached
+        raise ValueError(f"Nguồn dữ liệu non-commercial đang bị tắt; chưa có cache OHLCV cho {t}.")
     if cached is not None and not cached.empty:
         last_d = cached.index.max().date()
         start_fetch = last_d + timedelta(days=1)

@@ -1,0 +1,181 @@
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V4
+ * macrostructure: Workbench market board · tone: dense/utilitarian · anchor hue: cyan
+ * theme: studied-DNA (source: https://fireant.vn/thi-truong) · studied: yes · DNA-source: url
+ * observed-fonts: Inter var · rhythm: verified by rendered reference capture
+ */
+
+.global-terminal {
+  --gt-accent: var(--accent);
+  --gt-accent-strong: var(--accent-strong);
+  --gt-accent-soft: var(--accent-soft);
+  --gt-accent-ring: var(--mp-accent-ring);
+  min-height: 100vh;
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  letter-spacing: -0.005em;
+  overflow-x: clip;
+}
+
+.global-terminal .num,
+.global-terminal .mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 1;
+}
+
+/* ---------- Compact search bar ----------------------------- */
+.gt-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px clamp(16px, 2.6vw, 42px);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.gt-search-bar__form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  max-width: 520px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.gt-search-bar__form:focus-within {
+  border-color: var(--gt-accent);
+  box-shadow: 0 0 0 3px var(--gt-accent-ring);
+}
+
+.gt-search-bar__icon {
+  color: var(--ink-subtle);
+  font-size: 14px;
+}
+
+.gt-search-bar__form input {
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.gt-search-bar__form input::placeholder {
+  color: var(--ink-subtle);
+}
+
+.gt-search-bar__kbd {
+  padding: 2px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface-alt);
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.gt-search-bar__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.gt-search-bar__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pos);
+}
+.gt-search-bar__dot.stale { background: var(--neg); }
+.gt-search-bar__dot.degraded { background: var(--warn); }
+.gt-search-bar__dot.is-syncing {
+  background: var(--warn);
+  animation: gt-pulse-dot 1s ease-in-out infinite;
+}
+
+.gt-search-bar__live {
+  color: var(--pos);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.gt-search-bar__live[title*="cache"] { color: var(--neg); }
+.gt-search-bar__live[title*="chưa sẵn sàng"] { color: var(--warn); }
+.gt-search-bar__age { color: var(--ink-subtle); }
+
+.gt-search-bar__refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-muted);
+  font-size: 16px;
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+.gt-search-bar__refresh:hover:not(:disabled) {
+  border-color: var(--gt-accent);
+  background: var(--gt-accent-soft);
+  color: var(--gt-accent);
+}
+.gt-search-bar__refresh:disabled {
+  cursor: wait;
+  opacity: 0.45;
+}
+
+@keyframes gt-pulse-dot {
+  50% { opacity: 0.35; }
+}
+
+/* ---------- Index cards row -------------------------------- */
+
+.is-pos { color: var(--pos); }
+.is-neg { color: var(--neg); }
+
+/* ---------- Filter chips bar ------------------------------- */
+.gt-filter-bar {
+  display: grid;
+  gap: 8px;
+  padding: 10px clamp(16px, 2.6vw, 42px);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.gt-filter-bar__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gt-filter-bar__search {
+  width: 200px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-transform: uppercase;
+}

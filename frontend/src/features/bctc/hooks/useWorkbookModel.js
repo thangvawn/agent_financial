@@ -7,6 +7,7 @@ export function useWorkbookModel(ticker, sessionId, accountId) {
   const scope = workbookKey(owner, ticker)
   const [state, setState] = useState({ scope, model: emptyWorkbook(), loading: true })
   const currentScope = useRef(scope)
+  const serverLoadRef = useRef({ key: '', promise: null })
   useEffect(() => { currentScope.current = scope }, [scope])
   const current = state.scope === scope ? state : { scope, model: emptyWorkbook(), loading: true }
   useEffect(() => {
@@ -23,7 +24,20 @@ export function useWorkbookModel(ticker, sessionId, accountId) {
         }
       } catch { /* keep the original draft when storage is unavailable */ }
     }
-    loadWorkbookState({ owner, ticker, storage: window.localStorage, load: symbol => fetchFinancialWorkbookModel(symbol,sessionId) })
+    const fetchKey = `${sessionId}:${String(ticker || '').toUpperCase()}`
+    const loadModel = symbol => {
+      if (serverLoadRef.current.key !== fetchKey || !serverLoadRef.current.promise) {
+        const task = fetchFinancialWorkbookModel(symbol, sessionId).catch(error => {
+          if (serverLoadRef.current.key === fetchKey) {
+            serverLoadRef.current = { key: '', promise: null }
+          }
+          throw error
+        })
+        serverLoadRef.current = { key: fetchKey, promise: task }
+      }
+      return serverLoadRef.current.promise
+    }
+    loadWorkbookState({ owner, ticker, storage: window.localStorage, load: loadModel })
       .then(result => { if (!cancelled) setState({ scope, ...result, loading: false }) })
       .catch(error => { if (!cancelled) setState({ scope, model: emptyWorkbook(), loading: false, error: error.message }) })
     return () => { cancelled = true }

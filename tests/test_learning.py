@@ -4,12 +4,6 @@ from fastapi.testclient import TestClient
 from risk_dashboard.api.main import app
 from risk_dashboard.platform.database import clear_db_path_cache
 from risk_dashboard.modules.admin_cms.infrastructure.repositories.sqlite import reset_admin_cms_state
-from risk_dashboard.modules.financial_health.infrastructure.repositories.sqlite import (
-    reset_financial_health_state,
-)
-from risk_dashboard.modules.goals.infrastructure.repositories.sqlite import (
-    reset_goals_state,
-)
 from risk_dashboard.modules.home_onboarding.infrastructure.repositories.sqlite import (
     reset_home_onboarding_state,
 )
@@ -37,8 +31,6 @@ def _content_ops_headers(role: str) -> dict[str, str]:
 
 def test_learning_home_lesson_quiz_and_context_flow():
     reset_home_onboarding_state()
-    reset_financial_health_state()
-    reset_goals_state()
     reset_learning_state()
     reset_admin_cms_state()
     client = TestClient(app)
@@ -116,8 +108,6 @@ def test_learning_home_lesson_quiz_and_context_flow():
 
 def test_learning_admin_cms_draft_and_publish_override_public_catalog():
     reset_home_onboarding_state()
-    reset_financial_health_state()
-    reset_goals_state()
     reset_learning_state()
     reset_admin_cms_state()
     client = TestClient(app)
@@ -157,8 +147,6 @@ def test_learning_admin_cms_draft_and_publish_override_public_catalog():
 
 def test_content_ops_published_path_controls_learning_home_route(monkeypatch):
     reset_home_onboarding_state()
-    reset_financial_health_state()
-    reset_goals_state()
     reset_learning_state()
     reset_admin_cms_state()
     monkeypatch.setenv("ADMIN_CONTENT_OPS_KEY", "content-ops-test")
@@ -242,8 +230,6 @@ def test_content_ops_published_path_controls_learning_home_route(monkeypatch):
 
 def test_content_ops_published_lesson_and_context_are_used_by_learning_runtime(monkeypatch):
     reset_home_onboarding_state()
-    reset_financial_health_state()
-    reset_goals_state()
     reset_learning_state()
     reset_admin_cms_state()
     monkeypatch.setenv("ADMIN_CONTENT_OPS_KEY", "content-ops-test")
@@ -396,8 +382,6 @@ def test_content_ops_published_lesson_and_context_are_used_by_learning_runtime(m
 
 def test_learning_runtime_ignores_legacy_learning_cms_published_override():
     reset_home_onboarding_state()
-    reset_financial_health_state()
-    reset_goals_state()
     reset_learning_state()
     reset_admin_cms_state()
     client = TestClient(app)

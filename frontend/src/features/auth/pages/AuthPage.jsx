@@ -1,12 +1,13 @@
 import ThemeToggle from '../../../shared/theme/ThemeToggle'
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { lazy, Suspense, useState, useCallback, useEffect, useRef } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { AlertCircle, ArrowLeft, BarChart3, CheckCircle2, Cpu, Eye, EyeOff, Lock, Mail, Sparkles, TrendingUp, User } from 'lucide-react'
 
 import { useAuth } from '..'
-import Auth3DObjectCanvas from '../components/Auth3DObjectCanvas'
 import NorthstarLogo from '../../../shared/components/NorthstarLogo'
 import './auth.css'
+
+const Auth3DObjectCanvas = lazy(() => import('../components/Auth3DObjectCanvas'))
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
 
@@ -22,7 +23,11 @@ function loadGoogleIdentityScript() {
       script.async = true
       script.defer = true
       script.onload = resolve
-      script.onerror = () => reject(new Error('Không tải được Google Identity Services.'))
+      script.onerror = () => {
+        googleIdentityScriptPromise = null
+        script.remove()
+        reject(new Error('Không tải được Google Identity Services.'))
+      }
       document.head.appendChild(script)
     })
   }
@@ -34,8 +39,8 @@ const SHOWCASE_ITEMS = [
     id: 'market_terminal',
     label: '01. Trợ Lý AI',
     badge: 'AI-POWERED INSIGHTS',
-    title: 'Trợ Lý AI Phân Tích Dòng Tiền 24/7',
-    subtitle: 'Tự động tổng hợp thông tin thị trường, phát hiện biến động bất thường và gợi ý chiến lược tối ưu.',
+    title: 'Trợ Lý Học Tập & Phân Tích BCTC',
+    subtitle: 'Tổng hợp dữ liệu báo cáo tài chính, giải thích chỉ số cốt lõi và hỗ trợ thực hành theo mục đích giáo dục.',
     icon: Sparkles,
     accentColor: 'from-emerald-400 to-teal-500',
     widget: (
@@ -185,6 +190,27 @@ export default function AuthPage({ mode = 'login', onAuthSuccess, onNavigateHome
   const [showPassword, setShowPassword] = useState(false)
   const [agreedTerms, setAgreedTerms] = useState(false)
   const [showcaseIndex, setShowcaseIndex] = useState(0)
+  const [forgotNotice, setForgotNotice] = useState('')
+  const [legalModal, setLegalModal] = useState('')
+  const [canRender3d, setCanRender3d] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+    return window.matchMedia('(min-width: 1024px)').matches
+      && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  })
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
+    const desktopMq = window.matchMedia('(min-width: 1024px)')
+    const motionMq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => setCanRender3d(desktopMq.matches && !motionMq.matches)
+    sync()
+    desktopMq.addEventListener('change', sync)
+    motionMq.addEventListener('change', sync)
+    return () => {
+      desktopMq.removeEventListener('change', sync)
+      motionMq.removeEventListener('change', sync)
+    }
+  }, [])
 
   // Auto-advance showcase slides every 5s
   useEffect(() => {
@@ -242,6 +268,7 @@ export default function AuthPage({ mode = 'login', onAuthSuccess, onNavigateHome
     async (event) => {
       event.preventDefault()
       setError('')
+      setForgotNotice('')
 
       let result = null
 
@@ -264,6 +291,7 @@ export default function AuthPage({ mode = 'login', onAuthSuccess, onNavigateHome
 
   function handleSwitchMode() {
     setError('')
+    setForgotNotice('')
     onSwitchMode?.(isRegister ? 'login' : 'register')
   }
 
@@ -284,7 +312,11 @@ export default function AuthPage({ mode = 'login', onAuthSuccess, onNavigateHome
       <div className="hidden lg:flex flex-col justify-between p-10 xl:p-14 bg-zinc-950/50 border-r border-zinc-800/40 relative overflow-hidden backdrop-blur-2xl">
         {/* Full-Bleed Morphing 3D Canvas Background */}
         <div className="absolute inset-0 z-0">
-          <Auth3DObjectCanvas activeTab={currentShowcase.id} />
+          {canRender3d ? (
+            <Suspense fallback={null}>
+              <Auth3DObjectCanvas activeTab={currentShowcase.id} />
+            </Suspense>
+          ) : null}
           <div className="absolute inset-0 bg-gradient-to-b from-[#050811]/80 via-[#050811]/40 to-[#050811]/85 pointer-events-none" />
           <div className="absolute inset-0 bg-gradient-to-r from-[#050811]/50 via-transparent to-[#050811]/50 pointer-events-none" />
         </div>
@@ -302,9 +334,14 @@ export default function AuthPage({ mode = 'login', onAuthSuccess, onNavigateHome
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
         >
-          <div onClick={onNavigateHome}>
+          <button
+            type="button"
+            onClick={onNavigateHome}
+            aria-label="Về trang chủ"
+            className="auth-brand-btn inline-flex items-center cursor-pointer"
+          >
             <NorthstarLogo size={36} />
-          </div>
+          </button>
           <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-900/80 border border-zinc-800/80 text-[11px] font-medium text-zinc-400 backdrop-blur-md">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
             <span>3D Interactive Engine</span>
@@ -353,11 +390,8 @@ export default function AuthPage({ mode = 'login', onAuthSuccess, onNavigateHome
                 type="button"
                 onClick={() => setShowcaseIndex(idx)}
                 aria-label={`Chuyển tới slide ${idx + 1}`}
-                className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                  showcaseIndex === idx
-                    ? 'w-7 bg-teal-400'
-                    : 'w-2 bg-zinc-700 hover:bg-zinc-500'
-                }`}
+                aria-current={showcaseIndex === idx ? 'true' : undefined}
+                className={`auth-slide-dot ${showcaseIndex === idx ? 'is-active' : ''}`}
               />
             ))}
           </div>
@@ -368,7 +402,7 @@ export default function AuthPage({ mode = 'login', onAuthSuccess, onNavigateHome
           <span>© 2026 Northstar Finance Lab</span>
           <span className="flex items-center gap-1.5 text-teal-400/90 font-medium">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            System Live • 25,000+ Active Members
+            BCTC & Học Tài Chính · Northstar
           </span>
         </div>
       </div>
@@ -415,26 +449,30 @@ export default function AuthPage({ mode = 'login', onAuthSuccess, onNavigateHome
               </p>
             </div>
 
-            {/* Google SSO Container */}
-            <div className="mb-6 flex justify-center w-full">
-              <div
-                className="google-btn-container w-full h-[40px] rounded-xl overflow-hidden border border-zinc-800 hover:border-zinc-700 bg-white transition-colors shadow-sm"
-                ref={googleButtonRef}
-                aria-label="Đăng nhập bằng Google"
-              />
-            </div>
+            {GOOGLE_CLIENT_ID ? (
+              <>
+                {/* Google SSO Container */}
+                <div className="mb-6 flex justify-center w-full">
+                  <div
+                    className="google-btn-container w-full h-[40px] rounded-xl overflow-hidden border border-zinc-800 hover:border-zinc-700 bg-white transition-colors shadow-sm"
+                    ref={googleButtonRef}
+                    aria-label="Đăng nhập bằng Google"
+                  />
+                </div>
 
-            {/* Divider */}
-            <div className="relative my-6" aria-hidden="true">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-zinc-800/80"></div>
-              </div>
-              <div className="relative flex justify-center text-xs text-zinc-500 uppercase tracking-wider">
-                <span className="px-3 bg-[#050811] text-zinc-400 rounded-full border border-zinc-800/60 py-0.5 font-semibold text-[10px]">
-                  Hoặc đăng nhập bằng Email
-                </span>
-              </div>
-            </div>
+                {/* Divider */}
+                <div className="relative my-6" aria-hidden="true">
+                  <div className="absolute inset-0 flex items-center">
+                    <div className="w-full border-t border-zinc-800/80"></div>
+                  </div>
+                  <div className="relative flex justify-center text-xs text-zinc-500 uppercase tracking-wider">
+                    <span className="px-3 bg-[#050811] text-zinc-400 rounded-full border border-zinc-800/60 py-0.5 font-semibold text-[10px]">
+                      Hoặc đăng nhập bằng Email
+                    </span>
+                  </div>
+                </div>
+              </>
+            ) : null}
 
             {/* Main Auth Form */}
             <form className="space-y-4" onSubmit={handleSubmit} noValidate>
@@ -497,7 +535,7 @@ export default function AuthPage({ mode = 'login', onAuthSuccess, onNavigateHome
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition-colors p-0.5 cursor-pointer bg-transparent border-none shadow-none h-auto min-h-0"
+                    className="auth-eye-btn absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -531,17 +569,25 @@ export default function AuthPage({ mode = 'login', onAuthSuccess, onNavigateHome
                     type="checkbox"
                     checked={agreedTerms}
                     onChange={(event) => setAgreedTerms(event.target.checked)}
-                    className="mt-0.5 w-4 h-4 rounded border-zinc-800 bg-zinc-950 text-teal-500 focus:ring-teal-500/20 focus:ring-offset-0 transition-colors cursor-pointer"
+                    className="mt-0.5 w-4 h-4 shrink-0 rounded border-zinc-800 bg-zinc-950 text-teal-500 focus:ring-teal-500/20 focus:ring-offset-0 transition-colors cursor-pointer"
                   />
                   <label htmlFor="auth-terms" className="text-xs text-zinc-400 select-none leading-normal">
                     Tôi đồng ý với{' '}
-                    <a href="#terms" onClick={(e) => e.preventDefault()} className="text-teal-400 hover:text-teal-300 hover:underline">
+                    <button
+                      type="button"
+                      onClick={() => setLegalModal('terms')}
+                      className="auth-text-btn auth-text-btn--accent text-teal-400 hover:text-teal-300 hover:underline cursor-pointer"
+                    >
                       Điều khoản sử dụng
-                    </a>{' '}
+                    </button>{' '}
                     và{' '}
-                    <a href="#privacy" onClick={(e) => e.preventDefault()} className="text-teal-400 hover:text-teal-300 hover:underline">
+                    <button
+                      type="button"
+                      onClick={() => setLegalModal('privacy')}
+                      className="auth-text-btn auth-text-btn--accent text-teal-400 hover:text-teal-300 hover:underline cursor-pointer"
+                    >
                       Chính sách bảo mật
-                    </a>
+                    </button>
                   </label>
                 </div>
               ) : null}
@@ -580,10 +626,25 @@ export default function AuthPage({ mode = 'login', onAuthSuccess, onNavigateHome
                 <button
                   type="button"
                   id="auth-forgot-btn"
-                  className="text-xs text-zinc-500 hover:text-zinc-300 hover:underline transition-colors bg-transparent border-none shadow-none h-auto cursor-pointer"
+                  onClick={() =>
+                    setForgotNotice((prev) =>
+                      prev
+                        ? ''
+                        : 'Liên hệ quản trị viên workspace hoặc tạo tài khoản mới để tiếp tục truy cập phiên bản hiện tại.',
+                    )
+                  }
+                  className="auth-text-btn text-xs text-zinc-400 hover:text-zinc-200 hover:underline transition-colors cursor-pointer"
                 >
                   Quên mật khẩu?
                 </button>
+              ) : null}
+              {forgotNotice && !isRegister ? (
+                <p
+                  role="status"
+                  className="w-full rounded-xl border border-teal-500/20 bg-teal-500/5 px-3 py-2 text-center text-xs text-teal-300 leading-relaxed"
+                >
+                  {forgotNotice}
+                </p>
               ) : null}
               <p className="text-xs text-zinc-400">
                 {isRegister ? 'Đã có tài khoản? ' : 'Chưa có tài khoản? '}
@@ -591,7 +652,7 @@ export default function AuthPage({ mode = 'login', onAuthSuccess, onNavigateHome
                   type="button"
                   onClick={handleSwitchMode}
                   id="auth-toggle-mode-btn"
-                  className="text-teal-400 hover:text-teal-300 font-semibold hover:underline bg-transparent border-none p-0 shadow-none h-auto ml-1 cursor-pointer"
+                  className="auth-text-btn auth-text-btn--accent text-teal-400 hover:text-teal-300 font-semibold hover:underline ml-1 cursor-pointer"
                 >
                   {isRegister ? 'Đăng nhập' : 'Tạo tài khoản'}
                 </button>
@@ -601,6 +662,47 @@ export default function AuthPage({ mode = 'login', onAuthSuccess, onNavigateHome
         </AnimatePresence>
       </div>
     </section>
+    {legalModal ? (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-legal-modal-title"
+        onClick={() => setLegalModal('')}
+      >
+        <div
+          className="w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-950 p-6 text-zinc-200 shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between gap-4 border-b border-zinc-800 pb-3">
+            <h3 id="auth-legal-modal-title" className="text-base font-semibold text-white">
+              {legalModal === 'terms' ? 'Điều khoản sử dụng' : 'Chính sách bảo mật dữ liệu (NĐ 13/2023/NĐ-CP)'}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setLegalModal('')}
+              aria-label="Đóng"
+              className="rounded-lg border border-zinc-700 px-2.5 py-1 text-xs text-zinc-300 hover:bg-zinc-900 cursor-pointer"
+            >
+              Đóng
+            </button>
+          </div>
+          <div className="mt-4 space-y-2.5 text-xs leading-relaxed text-zinc-300">
+            {legalModal === 'terms' ? (
+              <>
+                <p>Northstar Finance Lab cung cấp công cụ học tập, thực hành đọc báo cáo tài chính (BCTC) và mô phỏng kịch bản phục vụ mục đích giáo dục.</p>
+                <p>Nền tảng không cung cấp tư vấn đầu tư chứng khoán cá nhân hóa, không khuyến nghị mua/bán cụ thể và không thay thế quyết định tự chịu trách nhiệm của người dùng.</p>
+              </>
+            ) : (
+              <>
+                <p>Chúng tôi thu thập họ tên, email và dữ liệu tiến độ học tập để vận hành tài khoản và lưu workbook thực hành theo đúng mục đích đã thông báo.</p>
+                <p>Theo Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân, bạn có quyền truy cập, chỉnh sửa hoặc yêu cầu xóa dữ liệu tài khoản bất kỳ lúc nào.</p>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    ) : null}
     </>
   )
 }

@@ -36,12 +36,17 @@ def test_api_get_checkpoint_item(client: TestClient) -> None:
 
 def test_api_grade_checkpoint_answer(client: TestClient) -> None:
     """POST /api/v1/public/learning/checkpoint/grade returns 200 with grading outcome and verified_event_id."""
-    cp_res = client.get("/api/v1/public/learning/checkpoint?lesson_id=money-basics-101")
+    session_id = "guest_checkpoint_grade_01"
+    cp_res = client.get(
+        "/api/v1/public/learning/checkpoint",
+        params={"lesson_id": "money-basics-101", "session_id": session_id},
+    )
     assert cp_res.status_code == 200
     checkpoint_id = cp_res.json()["checkpoint_id"]
 
     res = client.post(
         "/api/v1/public/learning/checkpoint/grade",
+        params={"session_id": session_id},
         json={
             "checkpoint_id": checkpoint_id,
             "response": "A",
@@ -55,7 +60,11 @@ def test_api_grade_checkpoint_answer(client: TestClient) -> None:
 
 def test_api_complete_checkpoint(client: TestClient) -> None:
     """POST /api/v1/public/learning/checkpoint/complete returns 200 with receipt and progress update."""
-    cp_res = client.get("/api/v1/public/learning/checkpoint?lesson_id=money-basics-101")
+    session_id = "guest_checkpoint_complete_01"
+    cp_res = client.get(
+        "/api/v1/public/learning/checkpoint",
+        params={"lesson_id": "money-basics-101", "session_id": session_id},
+    )
     assert cp_res.status_code == 200
     cp_data = cp_res.json()
     checkpoint_id = cp_data["checkpoint_id"]
@@ -63,6 +72,7 @@ def test_api_complete_checkpoint(client: TestClient) -> None:
 
     grade_res = client.post(
         "/api/v1/public/learning/checkpoint/grade",
+        params={"session_id": session_id},
         json={
             "checkpoint_id": checkpoint_id,
             "response": correct_option,
@@ -73,6 +83,7 @@ def test_api_complete_checkpoint(client: TestClient) -> None:
 
     res = client.post(
         "/api/v1/public/learning/checkpoint/complete",
+        params={"session_id": session_id},
         json={
             "verified_event_id": verified_event_id,
             "idempotency_key": "idemp_test_01",

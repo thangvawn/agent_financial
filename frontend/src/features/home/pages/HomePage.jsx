@@ -62,21 +62,50 @@ function SparkleHero({ actions }) {
         </div>
       </div>
       <div className="sparkle-dashboard-stage sparkle-reveal" aria-label="Financial dashboard preview">
-        <img
-          className="sparkle-dashboard-image"
-          src="https://cdn.prod.website-files.com/69f02d3c4b3f5ee193e718bd/69f02d3e4b3f5ee193e719b3_Main%20Dashh.png"
-          alt="Northstar finance dashboard preview"
-        />
-        <img
-          className="sparkle-floating-card sparkle-floating-card--left"
-          src="https://cdn.prod.website-files.com/69f02d3c4b3f5ee193e718bd/69f02d3e4b3f5ee193e71995_div.png"
-          alt=""
-        />
-        <img
-          className="sparkle-floating-card sparkle-floating-card--right"
-          src="https://cdn.prod.website-files.com/69f02d3c4b3f5ee193e718bd/69f02d3e4b3f5ee193e71994_div.png"
-          alt=""
-        />
+        <div className="sparkle-dashboard-image sparkle-stage-card">
+          <div className="sparkle-stage-card__bar">
+            <span>NORTHSTAR LAB WORKSPACE</span>
+            <span>Education-First • Paper Sandbox</span>
+          </div>
+          <div className="sparkle-stage-card__grid">
+            <div className="sparkle-stage-metric">
+              <small>Learn Hub</small>
+              <strong>6 Chuyên đề chuẩn</strong>
+              <span>Vĩ mô · BCTC · Định giá · Quản trị rủi ro</span>
+            </div>
+            <div className="sparkle-stage-metric">
+              <small>BCTC Analysis</small>
+              <strong>So sánh chỉ số & Peer</strong>
+              <span>Giải thích cấu trúc biên lợi nhuận, dòng tiền</span>
+            </div>
+            <div className="sparkle-stage-metric">
+              <small>Simulation Lab</small>
+              <strong>Backtest & Replay</strong>
+              <span>Kiểm chứng kỷ luật vị thế trên lịch sử</span>
+            </div>
+          </div>
+          <svg
+            viewBox="0 0 640 120"
+            className="sparkle-stage-chart"
+            role="img"
+            aria-label="Minh họa đường tích lũy kỷ luật danh mục"
+          >
+            <path
+              d="M0 96 C80 92, 120 70, 190 74 C260 78, 310 48, 390 52 C470 56, 540 24, 640 18"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+            />
+          </svg>
+        </div>
+        <div className="sparkle-floating-card sparkle-floating-card--left">
+          <small>Guardrail giáo dục</small>
+          <strong>Giải thích, không phím hàng</strong>
+        </div>
+        <div className="sparkle-floating-card sparkle-floating-card--right">
+          <small>Dữ liệu chuẩn hóa</small>
+          <strong>HOSE · HNX · Macro</strong>
+        </div>
       </div>
     </section>
   )
@@ -139,16 +168,18 @@ function SparkleFeatureGrid() {
         </p>
       </div>
       <div className="sparkle-feature-visual sparkle-feature-visual--one sparkle-reveal">
-        <img
-          src="https://cdn.prod.website-files.com/69f02d3c4b3f5ee193e718bd/69f02d3e4b3f5ee193e719a8_639d70c4406f2f93d788cb0f_div-2-min.png"
-          alt="Market analytics preview"
-        />
+        <div className="sparkle-preview-panel">
+          <span>BẢNG QUAN SÁT THỊ TRƯỜNG</span>
+          <strong>Global Terminal &amp; Watchlist</strong>
+          <p>Theo dõi nhóm ngành, biến động phiên và lịch sử giá không gắn tín hiệu mua/bán.</p>
+        </div>
       </div>
       <div className="sparkle-feature-visual sparkle-feature-visual--two sparkle-reveal">
-        <img
-          src="https://cdn.prod.website-files.com/69f02d3c4b3f5ee193e718bd/69f02d3e4b3f5ee193e719a7_639d70c47a191caa80cab6f5_div-1-min.png"
-          alt="Learning preview"
-        />
+        <div className="sparkle-preview-panel">
+          <span>TRỢ LÝ HỌC TẬP SOCRATIC</span>
+          <strong>Hỏi đáp theo ngữ cảnh bài học</strong>
+          <p>Đặt câu hỏi về tỷ số tài chính, mô hình định giá hoặc tin vĩ mô ngay khi đọc tài liệu.</p>
+        </div>
       </div>
       <div className="sparkle-feature-copy sparkle-reveal">
         <h2>AI để giải thích — không để ra lệnh mua bán.</h2>
@@ -167,10 +198,11 @@ function SparkleFeatureGrid() {
         <p>Tập trung học và quan sát — không biến Home thành feed tín hiệu.</p>
       </div>
       <div className="sparkle-feature-visual sparkle-feature-visual--three sparkle-reveal">
-        <img
-          src="https://cdn.prod.website-files.com/69f02d3c4b3f5ee193e718bd/69f02d3e4b3f5ee193e719ab_639d70c46affc08126525de0_div-min.png"
-          alt="Portfolio practice preview"
-        />
+        <div className="sparkle-preview-panel">
+          <span>QUẢN TRỊ RỦI RO DANH MỤC GIẤY</span>
+          <strong>Kiểm tra Drawdown &amp; Tỷ trọng</strong>
+          <p>Theo dõi hiệu suất giả lập và nhật ký giao dịch để rèn tính kỷ luật.</p>
+        </div>
       </div>
     </section>
   )

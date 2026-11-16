@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 import logging
 import uuid
@@ -74,7 +75,11 @@ class MarketPortfolioAgentService:
         principal: AuthPrincipal,
     ) -> StartPortfolioReviewResponseV1:
         # 1. Check idempotency
-        cached = self.artifact_repo.get_by_idempotency_key(principal.account_id, request.idempotency_key)
+        cached = await asyncio.to_thread(
+            self.artifact_repo.get_by_idempotency_key,
+            principal.account_id,
+            request.idempotency_key,
+        )
         if cached:
             return StartPortfolioReviewResponseV1(
                 schema_version="1.0.0",
@@ -310,7 +315,7 @@ class MarketPortfolioAgentService:
             expires_at=(now + timedelta(hours=24)).isoformat(),
         )
 
-        self.artifact_repo.save_artifact(artifact, request.idempotency_key)
+        await asyncio.to_thread(self.artifact_repo.save_artifact, artifact, request.idempotency_key)
 
         return StartPortfolioReviewResponseV1(
             schema_version="1.0.0",

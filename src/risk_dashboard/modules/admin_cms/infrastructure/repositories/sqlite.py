@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from typing import Any
 
 from risk_dashboard.modules.admin_cms.domain.entities import (
     CmsAiGenerationLog,
@@ -77,26 +78,79 @@ class SqliteAdminCmsRepository:
                 rows = conn.execute("SELECT * FROM cms_content_items ORDER BY updated_at DESC").fetchall()
         return [CmsContentItem(**dict(row)) for row in rows]
 
+    @staticmethod
+    def _version_from_row(row: Any) -> CmsContentVersion:
+        return CmsContentVersion(
+            version_id=row["version_id"],
+            content_id=row["content_id"],
+            version_number=row["version_number"],
+            payload=json.loads(row["payload_json"] or "{}"),
+            status=row["status"],
+            origin=row["origin"],
+            change_summary=row["change_summary"],
+            created_by=row["created_by"],
+            reviewed_by=row["reviewed_by"],
+            compliance_reviewed_by=row["compliance_reviewed_by"],
+            published_by=row["published_by"],
+            created_at=row["created_at"],
+            published_at=row["published_at"],
+        )
+
     def list_published_content(self, *, content_type: str) -> list[tuple[CmsContentItem, CmsContentVersion]]:
-        items = [
-            item
-            for item in self.list_items(content_type=content_type)
-            if item.workflow_state == "published" and item.published_version is not None
-        ]
+        with open_app_state_db() as conn:
+            item_rows = conn.execute(
+                """
+                SELECT * FROM cms_content_items
+                WHERE content_type = ? AND workflow_state = 'published' AND published_version IS NOT NULL
+                ORDER BY updated_at DESC
+                """,
+                (content_type,),
+            ).fetchall()
+            version_rows = conn.execute(
+                """
+                SELECT v.* FROM cms_content_versions v
+                JOIN cms_content_items i
+                  ON v.content_id = i.content_id AND v.version_number = i.published_version
+                WHERE i.content_type = ? AND i.workflow_state = 'published' AND v.status = 'published'
+                """,
+                (content_type,),
+            ).fetchall()
+        versions_by_content = {
+            row["content_id"]: self._version_from_row(row) for row in version_rows
+        }
         published: list[tuple[CmsContentItem, CmsContentVersion]] = []
-        for item in items:
-            version = self.get_version(content_id=item.content_id, version_number=int(item.published_version or 0))
-            if version is None or version.status != "published":
-                continue
-            published.append((item, version))
+        for row in item_rows:
+            item = CmsContentItem(**dict(row))
+            version = versions_by_content.get(item.content_id)
+            if version is not None:
+                published.append((item, version))
         return published
 
     def find_published_content(self, *, content_type: str, slug: str) -> tuple[CmsContentItem, CmsContentVersion] | None:
         normalized_slug = slug.strip()
-        for item, version in self.list_published_content(content_type=content_type):
-            if item.slug == normalized_slug:
-                return item, version
-        return None
+        with open_app_state_db() as conn:
+            item_row = conn.execute(
+                """
+                SELECT * FROM cms_content_items
+                WHERE content_type = ? AND slug = ? AND workflow_state = 'published' AND published_version IS NOT NULL
+                ORDER BY updated_at DESC
+                LIMIT 1
+                """,
+                (content_type, normalized_slug),
+            ).fetchone()
+            if item_row is None:
+                return None
+            version_row = conn.execute(
+                """
+                SELECT * FROM cms_content_versions
+                WHERE content_id = ? AND version_number = ? AND status = 'published'
+                LIMIT 1
+                """,
+                (item_row["content_id"], int(item_row["published_version"] or 0)),
+            ).fetchone()
+        if version_row is None:
+            return None
+        return CmsContentItem(**dict(item_row)), self._version_from_row(version_row)
 
     def save_version(self, version: CmsContentVersion) -> CmsContentVersion:
         with open_app_state_db() as conn:

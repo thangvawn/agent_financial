@@ -309,6 +309,7 @@ class AdaptiveConformalVaR:
         self.gamma_0 = gamma_0            # Learning rate ban đầu
         self.alpha = target_miscoverage   # α hiện tại (khởi tạo = target)
         self.t = 0                        # Bộ đếm thời gian
+        self._total_hits = 0              # Tổng số lần vượt VaR (O(1))
         self.history: list[dict] = []     # Lưu lại lịch sử cập nhật
     
     def update(self, actual_loss: float, predicted_var: float) -> dict:
@@ -337,7 +338,9 @@ class AdaptiveConformalVaR:
         
         # Clamp α trong khoảng hợp lý [0.01, 0.20]
         alpha_new = float(np.clip(alpha_new, 0.01, 0.20))
-        
+
+        self._total_hits += int(hit)
+        total_hits = self._total_hits
         record = {
             "step": self.t,
             "alpha_before": round(self.alpha, 6),
@@ -348,7 +351,7 @@ class AdaptiveConformalVaR:
             "predicted_var": round(predicted_var, 6),
             "gamma_t": round(gamma_t, 6),
             "cumulative_violation_rate": round(
-                sum(h["hit"] for h in self.history + [record]) / self.t, 4
+                total_hits / self.t, 4
             ) if self.t > 0 else 0,
         }
         
@@ -365,7 +368,7 @@ class AdaptiveConformalVaR:
         """Tỷ lệ vi phạm tích lũy."""
         if not self.history:
             return 0.0
-        return round(sum(h["hit"] for h in self.history) / len(self.history), 4)
+        return round(self._total_hits / len(self.history), 4)
     
     def get_summary(self) -> dict:
         """Tóm tắt trạng thái bộ hiệu chỉnh."""

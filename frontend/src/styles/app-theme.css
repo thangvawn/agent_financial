@@ -109,11 +109,14 @@
   --border-color: var(--line); --text-primary: var(--ink); --text-secondary: var(--ink-muted);
   --text-muted: var(--ink-muted); --text-tertiary: var(--ink-subtle);
 }
-.app-shell[data-theme], .app-shell[data-theme]::before { background: var(--bg) !important; color: var(--ink); }
-.app-shell[data-theme] :is(.connected-nav-shell, .connected-nav) { background: var(--bg) !important; border-color: var(--line) !important; }
-.app-shell[data-theme] :is(.connected-nav__logout, .connected-nav__login--ghost) { color: var(--ink-muted) !important; background: var(--surface) !important; border-color: var(--line-strong) !important; }
-.app-shell[data-theme] .connected-nav__tab { color: var(--ink-muted) !important; }
-.app-shell[data-theme] :is(.connected-nav__tab--active, .connected-nav__tab:hover) { color: var(--ink) !important; }
+.app-shell[data-theme], .app-shell[data-theme]::before { background: var(--bg); color: var(--ink); }
+.app-shell[data-theme] .connected-nav-shell,
+.app-shell[data-theme] .connected-nav { background: var(--bg); border-color: var(--line); }
+.app-shell[data-theme] .connected-nav__logout,
+.app-shell[data-theme] .connected-nav__login--ghost { color: var(--ink-muted); background: var(--surface); border-color: var(--line-strong); }
+.app-shell[data-theme] .connected-nav__tab { color: var(--ink-muted); }
+.app-shell[data-theme] .connected-nav__tab.connected-nav__tab--active,
+.app-shell[data-theme] .connected-nav__tab:hover { color: var(--ink); }
 
 /* Utility-based studio and authentication surfaces use the same readable text roles. */
 .app-shell :is(.quanta-simulation-lab, .qd-page-shell, .auth-page) :is(.text-white, .text-slate-100, .text-slate-200, .text-zinc-100, .text-zinc-200) { color: var(--ink); }
@@ -123,6 +126,7 @@
 .app-shell :is(.quanta-simulation-lab, .qd-page-shell) .text-amber-400 { color: var(--warn); }
 .app-shell :is(.quanta-simulation-lab, .qd-page-shell) .text-rose-400 { color: var(--neg); }
 .auth-theme-tools { position: fixed; top: 14px; right: 18px; z-index: 100; }
-.app-shell :is(.quanta-simulation-lab, .qd-page-shell) [class*="bg-slate-9"] { background-color: var(--surface-alt); }
-.app-shell :is(.quanta-simulation-lab, .qd-page-shell) [class*="bg-slate-8"] { background-color: var(--surface-sunken); }
-.app-shell :is(.quanta-simulation-lab, .qd-page-shell) [class*="border-slate-"] { border-color: var(--line-strong); }
+.app-shell :is(.quanta-simulation-lab, .qd-page-shell) :is(.bg-slate-950, .bg-slate-900) { background-color: var(--surface-alt); }
+.app-shell :is(.quanta-simulation-lab, .qd-page-shell) .bg-slate-800 { background-color: var(--surface-sunken); }
+.app-shell :is(.quanta-simulation-lab, .qd-page-shell) .bg-slate-700 { background-color: var(--surface-alt); }
+.app-shell :is(.quanta-simulation-lab, .qd-page-shell) :is(.border-slate-700, .border-slate-800) { border-color: var(--line-strong); }

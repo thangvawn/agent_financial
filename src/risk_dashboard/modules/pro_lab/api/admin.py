@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 import os
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -32,7 +33,7 @@ async def verify_trading_lab_admin(
             status_code=503,
             detail="Trading Lab chưa bật: đặt ADMIN_TRADING_LAB_KEY trong .env (và restart backend).",
         )
-    if not x_admin_trading_lab_key or x_admin_trading_lab_key.strip() != expected:
+    if not x_admin_trading_lab_key or not hmac.compare_digest(x_admin_trading_lab_key.strip(), expected):
         raise HTTPException(status_code=401, detail="Thiếu hoặc sai khóa X-Admin-Trading-Lab-Key.")
     return True
 
@@ -44,7 +45,7 @@ def require_pro_lab_admin(
 
 
 @router.get("/trading-lab/status", tags=["Trading Lab (Admin)"])
-def trading_lab_status():
+def trading_lab_status(_: bool = Depends(verify_trading_lab_admin)):
     key = os.getenv("ADMIN_TRADING_LAB_KEY", "").strip()
     return {
         "enabled": bool(key),

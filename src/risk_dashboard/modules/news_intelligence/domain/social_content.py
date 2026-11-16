@@ -7,11 +7,15 @@ import json
 import math
 import re
 from datetime import datetime, timezone
+from typing import Literal
 from urllib.parse import parse_qs, urlsplit
 
 from risk_dashboard.modules.news_intelligence.safety.content_boundary import (
     sanitize_article_content,
 )
+
+SocialPlatform = Literal["youtube", "reddit", "facebook", "tiktok", "x", "threads"]
+PUBLIC_INDEX_PLATFORMS = {"facebook", "tiktok", "x", "threads"}
 
 ERRORS = {
     "NEED_SETUP": "Nguồn chưa được cấu hình. Vui lòng kiểm tra kết nối nguồn.",
@@ -23,6 +27,14 @@ ERRORS = {
     "BAD_INPUT": "Đường dẫn hoặc truy vấn không được hỗ trợ.",
     "UPSTREAM_BROKEN": "Chưa đọc được nguồn. Nội dung đã lưu vẫn được giữ lại.",
     "INVALID_PAYLOAD": "Nguồn trả dữ liệu chưa đọc được.",
+    "SEARCH_QUOTA": (
+        "Tìm bài công khai đã hết hạn mức miễn phí. Hệ thống thử lại sau 24 giờ; "
+        "có thể chọn Cập nhật khi hạn mức đã được cấp lại."
+    ),
+    "SEARCH_UNAVAILABLE": (
+        "Chỉ mục web chưa trả dữ liệu cho nguồn này. Hệ thống sẽ thử lại sau; "
+        "bạn có thể thử thêm liên kết bài công khai để đọc riêng."
+    ),
 }
 
 
@@ -65,9 +77,56 @@ def canonical_url(value: str) -> tuple[str, str, str]:
                     post.lower(),
                     f"https://www.reddit.com/r/{sub}/comments/{post.lower()}/",
                 )
+        if host in {"x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"}:
+            match = re.fullmatch(
+                r"/([A-Za-z0-9_]{1,50})/status/([0-9]{5,25})(?:/(?:photo|video)/[0-9]+)?/?",
+                parsed.path,
+            )
+            if match:
+                author, post = match.groups()
+                return "x", post, f"https://x.com/{author}/status/{post}"
+        if host in {"tiktok.com", "www.tiktok.com", "m.tiktok.com"}:
+            match = re.fullmatch(r"/@([A-Za-z0-9_.]{1,50})/video/([0-9]{10,25})/?", parsed.path)
+            if match:
+                author, post = match.groups()
+                return "tiktok", post, f"https://www.tiktok.com/@{author}/video/{post}"
+        if host in {"threads.com", "www.threads.com", "threads.net", "www.threads.net"}:
+            match = re.match(
+                r"^/@([A-Za-z0-9_.]{1,50})/post/([A-Za-z0-9_-]{5,50})(?:/|$)", parsed.path
+            )
+            if match:
+                author, post = match.groups()
+                return "threads", post, f"https://www.threads.com/@{author}/post/{post}"
+        if host in {"facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com"}:
+            match = re.match(
+                r"^/([A-Za-z0-9_.]{1,100})/(posts|videos)/(?:[^/]+/)?([A-Za-z0-9]{5,200})/?$",
+                parsed.path,
+            )
+            if match:
+                author, kind, post = match.groups()
+                return "facebook", post, f"https://www.facebook.com/{author}/{kind}/{post}"
+            # A permalink identifies one post, unlike profile/group/share links.
+            if parsed.path in {"/permalink.php", "/story.php"}:
+                params = parse_qs(parsed.query)
+                post, author = params.get("story_fbid", [""])[0], params.get("id", [""])[0]
+                if re.fullmatch(r"[A-Za-z0-9]{5,200}", post) and re.fullmatch(
+                    r"[0-9]{5,30}", author
+                ):
+                    return (
+                        "facebook",
+                        post,
+                        f"https://www.facebook.com/permalink.php?story_fbid={post}&id={author}",
+                    )
+            match = re.fullmatch(r"/reel/([0-9]{5,30})/?", parsed.path)
+            if match:
+                post = match[1]
+                return "facebook", post, f"https://www.facebook.com/reel/{post}"
     except (ValueError, TypeError):
         pass
-    raise ValueError("Hãy dùng liên kết video YouTube hoặc bài viết Reddit công khai.")
+    raise ValueError(
+        "Hãy dùng liên kết bài công khai trên Facebook, TikTok, X, Threads, YouTube hoặc Reddit; "
+        "không dùng trang hồ sơ, nhóm hay liên kết rút gọn."
+    )
 
 
 def clean(value: object, limit: int = 12000) -> str:

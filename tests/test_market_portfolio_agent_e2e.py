@@ -181,10 +181,23 @@ def test_e2e_real_resolve_principal_flow(app_client, monkeypatch):
 
 def test_e2e_legacy_routes_remain_compatible(app_client):
     app, client = app_client
-    res_wl = client.get("/api/v1/market-portfolio/watchlist?session_id=legacy-test-session")
+    # Unregistered legacy session_id is rejected fail-closed (401)
+    assert client.get("/api/v1/market-portfolio/watchlist?session_id=legacy-test-session").status_code == 401
+
+    import uuid
+
+    accounts = SqliteAccountRepository()
+    sessions = SqliteAccountSessionRepository()
+    _, session = RegisterAccount(accounts=accounts, sessions=sessions).execute(
+        name="Legacy Compat User",
+        email=f"legacy_compat_{uuid.uuid4().hex[:8]}@example.com",
+        password="ValidPassword123!",
+    )
+
+    res_wl = client.get(f"/api/v1/market-portfolio/watchlist?session_id={session.session_id}")
     assert res_wl.status_code == 200
     assert "items" in res_wl.json()
 
-    res_port = client.get("/api/v1/market-portfolio/portfolio?session_id=legacy-test-session")
+    res_port = client.get(f"/api/v1/market-portfolio/portfolio?session_id={session.session_id}")
     assert res_port.status_code == 200
     assert "cash_balance" in res_port.json()

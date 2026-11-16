@@ -27,7 +27,7 @@ export default function LightweightChartPanel({
   const volumeSeriesRef = useRef(null)
   const modeRef = useRef(mode)
   const pointsRef = useRef(points)
-  const [legend, setLegend] = useState(null)
+  const legendListenerRef = useRef(null)
 
   const { theme } = useTheme()
   const isDark = theme === 'dark'
@@ -46,10 +46,13 @@ export default function LightweightChartPanel({
   })()
 
   const initialOptionsRef = useRef({ isDark, height, isIntraday })
+  const isDarkRef = useRef(isDark)
+  const isIntradayRef = useRef(isIntraday)
 
   useEffect(() => {
     pointsRef.current = points
-  }, [points])
+    isIntradayRef.current = isIntraday
+  }, [points, isIntraday])
 
   // Build chart on mount; tear down on unmount.
   useEffect(() => {
@@ -58,25 +61,16 @@ export default function LightweightChartPanel({
     chartRef.current = chart
     const handleCrosshair = (param) => {
       if (!param?.time || !seriesRef.current) {
-        setLegend(null)
+        legendListenerRef.current?.(null)
         return
       }
       const price = param.seriesData.get(seriesRef.current)
       const volume = volumeSeriesRef.current ? param.seriesData.get(volumeSeriesRef.current) : null
-      setLegend({ ...normalizeLegend(price, volume, param.time), points: pointsRef.current })
+      legendListenerRef.current?.({ ...normalizeLegend(price, volume, param.time), points: pointsRef.current })
     }
     chart.subscribeCrosshairMove(handleCrosshair)
 
-    const ro = new ResizeObserver((entries) => {
-      const entry = entries[0]
-      if (!entry || !chart) return
-      const { width } = entry.contentRect
-      chart.applyOptions({ width: Math.max(1, Math.floor(width)) })
-    })
-    ro.observe(containerRef.current)
-
     return () => {
-      ro.disconnect()
       chart.unsubscribeCrosshairMove(handleCrosshair)
       chart.remove()
       chartRef.current = null
@@ -103,9 +97,9 @@ export default function LightweightChartPanel({
       try { chart.removePane(1) } catch { /* ignore */ }
     }
     if (mode === 'candle') {
-      seriesRef.current = chart.addSeries(CandlestickSeries, candleSeriesOptions())
+      seriesRef.current = chart.addSeries(CandlestickSeries, candleSeriesOptions(isDarkRef.current))
     } else {
-      seriesRef.current = chart.addSeries(AreaSeries, areaSeriesOptions(true))
+      seriesRef.current = chart.addSeries(AreaSeries, areaSeriesOptions(isDarkRef.current))
     }
     if (showVolume) {
       volumeSeriesRef.current = chart.addSeries(HistogramSeries, volumeSeriesOptions(), 1)
@@ -118,37 +112,40 @@ export default function LightweightChartPanel({
       autoScale: true,
     })
     modeRef.current = mode
-    pushData(seriesRef.current, pointsRef.current, mode)
-    pushVolumeData(volumeSeriesRef.current, pointsRef.current)
+    pushData(seriesRef.current, pointsRef.current, mode, isIntradayRef.current)
+    pushVolumeData(volumeSeriesRef.current, pointsRef.current, isIntradayRef.current)
     chart.timeScale().fitContent()
   }, [mode, showVolume, scaleMode])
 
   // Update theme in place: keep the current series, visible range and pan position.
   useEffect(() => {
+    isDarkRef.current = isDark
     if (!chartRef.current) return
     const options = buildChartOptions({ isDark, height, isIntraday })
     // Initial spacing belongs to chart creation, not a theme change.
     delete options.timeScale.barSpacing
     delete options.timeScale.rightOffset
     chartRef.current.applyOptions(options)
-    seriesRef.current?.applyOptions(mode === 'candle' ? candleSeriesOptions(isDark) : areaSeriesOptions(isDark))
-  }, [isDark, height, isIntraday, mode, showVolume, scaleMode])
+    seriesRef.current?.applyOptions(
+      modeRef.current === 'candle' ? candleSeriesOptions(isDark) : areaSeriesOptions(isDark),
+    )
+  }, [isDark, height, isIntraday])
 
   useEffect(() => {
     if (pricePrecision === undefined) return
     seriesRef.current?.applyOptions({ priceFormat: { type: 'price', precision: pricePrecision, minMove: 10 ** -pricePrecision } })
   }, [pricePrecision, mode, showVolume, scaleMode])
 
-  // Push data updates when points change (mode unchanged).
+  // Push data updates when points or intraday granularity change.
   useEffect(() => {
     if (!seriesRef.current) return
     const chart = chartRef.current
     const range = preserveRange ? chart?.timeScale().getVisibleLogicalRange() : null
-    pushData(seriesRef.current, points, modeRef.current)
-    pushVolumeData(volumeSeriesRef.current, points)
+    pushData(seriesRef.current, points, modeRef.current, isIntraday)
+    pushVolumeData(volumeSeriesRef.current, points, isIntraday)
     if (range) chart.timeScale().setVisibleLogicalRange(range)
     else chart?.timeScale().fitContent()
-  }, [points, preserveRange])
+  }, [points, preserveRange, isIntraday])
 
   useEffect(() => {
     const chart = chartRef.current
@@ -158,19 +155,15 @@ export default function LightweightChartPanel({
     if (showVolume) chart.priceScale('right', 1).applyOptions({ autoScale: true })
   }, [resetTrigger, showVolume])
 
-  const latest = legend?.points === points ? legend : latestLegend(points)
   return (
     <div className="gt-lwchart-shell">
-      {latest ? <div className="gt-lwchart-legend" aria-live="polite">
-        <span>{formatLegendTime(latest.time, isIntraday)}</span>
-        {mode === 'candle' ? <>
-          <span>O <b>{formatLwPrice(latest.open)}</b></span>
-          <span>H <b>{formatLwPrice(latest.high)}</b></span>
-          <span>L <b>{formatLwPrice(latest.low)}</b></span>
-          <span>C <b className={latest.close >= latest.open ? 'is-up' : 'is-down'}>{formatLwPrice(latest.close)}</b></span>
-        </> : <span>Giá <b>{formatLwPrice(latest.close)}</b></span>}
-        {showVolume ? <span>Vol <b>{formatVolume(latest.volume)}</b></span> : null}
-      </div> : null}
+      <ChartLegend
+        listenerRef={legendListenerRef}
+        points={points}
+        mode={mode}
+        showVolume={showVolume}
+        isIntraday={isIntraday}
+      />
       <div
         ref={containerRef}
         className="gt-lwchart"
@@ -182,59 +175,85 @@ export default function LightweightChartPanel({
   )
 }
 
-function pushData(series, points, mode) {
+function ChartLegend({ listenerRef, points, mode, showVolume, isIntraday }) {
+  const [legend, setLegend] = useState(null)
+
+  useEffect(() => {
+    listenerRef.current = setLegend
+    return () => {
+      if (listenerRef.current === setLegend) listenerRef.current = null
+    }
+  }, [listenerRef])
+
+  const latest = legend?.points === points ? legend : latestLegend(points, isIntraday)
+  if (!latest) return null
+  return (
+    <div className="gt-lwchart-legend" aria-live="polite">
+      <span>{formatLegendTime(latest.time, isIntraday)}</span>
+      {mode === 'candle' ? <>
+        <span>O <b>{formatLwPrice(latest.open)}</b></span>
+        <span>H <b>{formatLwPrice(latest.high)}</b></span>
+        <span>L <b>{formatLwPrice(latest.low)}</b></span>
+        <span>C <b className={latest.close >= latest.open ? 'is-up' : 'is-down'}>{formatLwPrice(latest.close)}</b></span>
+      </> : <span>Giá <b>{formatLwPrice(latest.close)}</b></span>}
+      {showVolume ? <span>Vol <b>{formatVolume(latest.volume)}</b></span> : null}
+    </div>
+  )
+}
+
+function pushData(series, points, mode, isIntraday = false) {
   if (!series || !points || !points.length) return
   if (mode === 'candle') {
     const data = points.map((p) => ({
-      time: toTimeValue(p.date),
+      time: toTimeValue(p.date, isIntraday),
       open: Number(p.open ?? p.close ?? p.price ?? 0),
       high: Number(p.high ?? p.close ?? p.price ?? 0),
       low: Number(p.low ?? p.close ?? p.price ?? 0),
       close: Number(p.close ?? p.price ?? 0),
-    })).filter((d) => Number.isFinite(d.close) && d.time)
+    })).filter((d) => Number.isFinite(d.close) && d.time !== null)
     series.setData(dedupeByTime(data))
   } else {
     const data = points.map((p) => ({
-      time: toTimeValue(p.date),
+      time: toTimeValue(p.date, isIntraday),
       value: Number(p.close ?? p.price ?? 0),
-    })).filter((d) => Number.isFinite(d.value) && d.time)
+    })).filter((d) => Number.isFinite(d.value) && d.time !== null)
     series.setData(dedupeByTime(data))
   }
 }
 
-function pushVolumeData(series, points) {
+function pushVolumeData(series, points, isIntraday = false) {
   if (!series || !points?.length) return
   const data = points.map((p) => ({
-    time: toTimeValue(p.date),
+    time: toTimeValue(p.date, isIntraday),
     value: Number(p.volume || 0),
     color: Number(p.close ?? p.price ?? 0) >= Number(p.open ?? p.close ?? p.price ?? 0)
       ? 'rgba(34, 197, 94, 0.45)'
       : 'rgba(248, 113, 113, 0.45)',
-  })).filter((d) => Number.isFinite(d.value) && d.value > 0 && d.time)
+  })).filter((d) => Number.isFinite(d.value) && d.value > 0 && d.time !== null)
   series.setData(dedupeByTime(data))
 }
 
 function dedupeByTime(arr) {
-  // lightweight-charts requires strictly ascending unique time values
-  const seen = new Set()
-  const out = []
+  // lightweight-charts requires strictly ascending unique time values;
+  // keep the latest entry for duplicate timestamps, then sort ascending.
+  const byTime = new Map()
   for (const item of arr) {
-    const t = item.time
-    if (seen.has(t)) continue
-    seen.add(t)
-    out.push(item)
+    byTime.set(item.time, item)
   }
+  const out = Array.from(byTime.values())
   out.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0))
   return out
 }
 
-function toTimeValue(iso) {
+function toTimeValue(iso, isIntraday = false) {
   if (!iso) return null
-  // lightweight-charts expects either Unix timestamp (seconds) for intraday
-  // or YYYY-MM-DD string for daily. Use timestamp universally for intraday support.
+  if (!isIntraday && typeof iso === 'string') {
+    const match = /^\d{4}-\d{2}-\d{2}/.exec(iso)
+    if (match) return match[0]
+  }
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return null
-  return Math.floor(d.getTime() / 1000)
+  return isIntraday ? Math.floor(d.getTime() / 1000) : d.toISOString().slice(0, 10)
 }
 
 function buildChartOptions({ isDark, height, isIntraday = false }) {
@@ -269,6 +288,7 @@ function buildChartOptions({ isDark, height, isIntraday = false }) {
       secondsVisible: false,
       rightOffset: 4,
       barSpacing: 6,
+      minBarSpacing: 0.02,
     },
     crosshair: {
       mode: CrosshairMode.Magnet,
@@ -402,12 +422,12 @@ function normalizeLegend(price, volume, time) {
   }
 }
 
-function latestLegend(points) {
+function latestLegend(points, isIntraday = false) {
   const point = points?.[points.length - 1]
   if (!point) return null
   const close = Number(point.close ?? point.price)
   return {
-    time: toTimeValue(point.date),
+    time: toTimeValue(point.date, isIntraday),
     open: Number(point.open ?? close),
     high: Number(point.high ?? close),
     low: Number(point.low ?? close),
@@ -420,7 +440,9 @@ function formatLegendTime(time, isIntraday = false) {
   if (!time) return ''
   const date = typeof time === 'number'
     ? new Date(time * 1000)
-    : new Date(`${time.year}-${time.month}-${time.day}`)
+    : typeof time === 'string'
+      ? new Date(`${time}T00:00:00Z`)
+      : new Date(Date.UTC(time.year, time.month - 1, time.day))
   if (Number.isNaN(date.getTime())) return ''
   if (isIntraday) {
     return date.toLocaleString('vi-VN', {
@@ -435,6 +457,7 @@ function formatLegendTime(time, isIntraday = false) {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
+    timeZone: typeof time === 'number' ? undefined : 'UTC',
   })
 }
 

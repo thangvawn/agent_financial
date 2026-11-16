@@ -43,6 +43,23 @@ RUN mkdir -p src/risk_dashboard && \
 RUN --mount=type=cache,target=/root/.cache/pip \
     python -m pip install ".[auto]"
 
+# Isolated, optional Social worker. Build this target without the frontend.
+FROM deps AS social-worker
+RUN apt-get update && apt-get install -y --no-install-recommends git nodejs && \
+    rm -rf /var/lib/apt/lists/*
+COPY requirements-social.txt ./
+RUN python -m venv /opt/social-tools && \
+    /opt/social-tools/bin/python -m pip install --no-cache-dir -r requirements-social.txt
+COPY src/ ./src/
+RUN groupadd -r app && useradd -r -g app -d /app app && mkdir -p /app/data && chown app:app /app/data
+ENV PYTHONPATH=/app/src \
+    PYTHONUNBUFFERED=1 \
+    PYTHON_DOTENV_DISABLED=1 \
+    SOCIAL_REACH_PYTHON=/opt/social-tools/bin/python \
+    SOCIAL_REACH_RUNTIME=/tmp/social-reach
+USER app
+CMD ["python", "-m", "risk_dashboard.cli.social_worker"]
+
 # ── Stage 3: Final runtime ──────────────────────────────
 FROM deps AS runtime
 LABEL maintainer="thangvawn"

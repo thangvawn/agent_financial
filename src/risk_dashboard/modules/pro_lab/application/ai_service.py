@@ -27,6 +27,7 @@ from risk_dashboard.platform.ai_runtime.contracts import (
     ModelTask,
 )
 from risk_dashboard.platform.ai_runtime.provider import LLMProvider
+from risk_dashboard.platform.ai_runtime.redaction import isolate_untrusted_content
 from risk_dashboard.platform.ai_runtime.retry import with_retry
 
 
@@ -41,14 +42,17 @@ async def execute_strategy_copilot(
             ModelMessage(role="system", content=STRATEGY_SYSTEM_PROMPT),
             ModelMessage(
                 role="user",
-                content=json.dumps(
-                    {
-                        "idea": req.idea,
-                        "market": req.market,
-                        "horizon": req.horizon,
-                        "risk_budget_pct": req.risk_budget_pct,
-                    },
-                    ensure_ascii=False,
+                content=isolate_untrusted_content(
+                    json.dumps(
+                        {
+                            "idea": req.idea,
+                            "market": req.market,
+                            "horizon": req.horizon,
+                            "risk_budget_pct": req.risk_budget_pct,
+                        },
+                        ensure_ascii=False,
+                    ),
+                    tag="user_input",
                 ),
             ),
         ),
@@ -90,13 +94,16 @@ async def execute_swarm_committee(
             ModelMessage(role="system", content=SWARM_SYSTEM_PROMPT),
             ModelMessage(
                 role="user",
-                content=json.dumps(
-                    {
-                        "strategy_brief": req.strategy_brief,
-                        "review_focus": req.review_focus,
-                        "market": req.market,
-                    },
-                    ensure_ascii=False,
+                content=isolate_untrusted_content(
+                    json.dumps(
+                        {
+                            "strategy_brief": req.strategy_brief,
+                            "review_focus": req.review_focus,
+                            "market": req.market,
+                        },
+                        ensure_ascii=False,
+                    ),
+                    tag="user_input",
                 ),
             ),
         ),
@@ -123,7 +130,7 @@ async def execute_swarm_committee(
             for m in memos_raw[:4]
         ]
         return SwarmCommitteeResponse(
-            consensus=str(payload.get("consensus", "hold"))[:30],
+            consensus=str(payload.get("consensus", "needs_revision"))[:30],
             confidence=str(payload.get("confidence", "medium"))[:10],
             memos=memos,
             decision_summary=str(payload.get("decision_summary", ""))[:500],
@@ -142,7 +149,13 @@ async def execute_backtest_critique(
         system_instructions_ref="pro_lab.backtest_critique.v1",
         messages=(
             ModelMessage(role="system", content=BACKTEST_SYSTEM_PROMPT),
-            ModelMessage(role="user", content=json.dumps(req.model_dump(), ensure_ascii=False)),
+            ModelMessage(
+                role="user",
+                content=isolate_untrusted_content(
+                    json.dumps(req.model_dump(), ensure_ascii=False),
+                    tag="user_input",
+                ),
+            ),
         ),
         settings=ModelSettings(temperature=0.4, response_format="json_object"),
         correlation_id=str(uuid.uuid4()),

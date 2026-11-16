@@ -554,8 +554,12 @@ def build_company_financial_workspace(
             "periods": [item.get("period") for item in periods],
             "series": [{"key": key, "label": label, "unit": unit, "values": [{"period": item.get("period"), "value": item.get(key)} for item in periods]} for key, label, unit in (
                 ("revenue", "Doanh thu", "VND"), ("gross_profit", "Lợi nhuận gộp", "VND"),
+                ("operating_profit", "Lợi nhuận HĐKD", "VND"),
                 ("net_income", "LNST", "VND"), ("operating_cash_flow", "CFO", "VND"),
                 ("free_cash_flow", "FCF", "VND"), ("total_assets", "Tổng tài sản", "VND"),
+                ("gross_margin_pct", "Biên lợi nhuận gộp", "%"),
+                ("operating_margin_pct", "Biên lợi nhuận hoạt động", "%"),
+                ("net_margin_pct", "Biên lợi nhuận ròng", "%"),
             )],
         },
         "statements": _workspace_statements(dataset, periods, limit),

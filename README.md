@@ -68,10 +68,26 @@ môi trường local không bật API key, đặt thêm `ADMIN_SYSTEM_KEY`.
 ### 2. Build và chạy
 
 ```bash
-docker compose build
-docker compose up -d
+make up
 docker compose logs -f app frontend
 ```
+
+`make up` build lần lượt `app` và `social-worker`, rồi khởi động các service bằng
+`docker compose up -d --no-build`. Chỉ build image thì dùng `make docker-build`.
+Cách này tránh lỗi
+`x-docker-expose-session-sharedkey ... non-printable ASCII characters` khi Bake
+build nhiều service dùng chung đường dẫn có dấu, như `Dự án Agent Tài chính`.
+Nếu không dùng `make`, chạy:
+
+```bash
+docker compose build app && docker compose build social-worker && docker compose up -d --no-build
+```
+
+Đã tái hiện lỗi trên Compose v5.1.3 / Buildx v0.33.0-desktop.1; đặt
+`COMPOSE_BAKE=false` vẫn gặp lỗi trên bộ phiên bản này. Build từng service vẫn
+dùng BuildKit và cache, không cần đổi tên thư mục hoặc xóa dữ liệu. Sau khi build,
+dùng `up --no-build` thay cho `up --build` để tránh gọi lại phiên build chung.
+Tham khảo [cơ chế dùng chung session của Buildx](https://github.com/docker/buildx/blob/v0.33.0/build/build.go#L950-L1059).
 
 Đợi log không còn lỗi import / uvicorn báo **Application startup complete** và service `frontend` bắt đầu watch build. Sau lần build đầu tiên, sửa UI trong `frontend/src` sẽ tự build lại `frontend/dist`; chỉ cần refresh `http://localhost:8000/`, không cần `docker compose build` hay `docker compose up` lại.
 
@@ -284,8 +300,9 @@ make dev-frontend   # Vite dev server
 make build          # Build frontend vào frontend/dist
 make test / make test-cov
 make lint / make fmt
-make docker-build   # docker compose build
-make up / make down / make logs
+make docker-build   # build lần lượt app và social-worker
+make up             # build tuần tự rồi khởi động; tránh lỗi Bake với đường dẫn có dấu
+make down / make logs
 make clean          # Xóa output QA, cache test và coverage local
 ```
 
@@ -399,6 +416,7 @@ Chi tiết quy ước đặt file xem [docs/STRUCTURE.md](docs/STRUCTURE.md).
 | `OPENAI_API_KEY not set` | Điền vào `.env` nếu cần chat LLM |
 | `port 8000 already in use` | `lsof -i :8000` (macOS/Linux) rồi dừng process, hoặc đổi port uvicorn/Docker |
 | Docker không lên | Bật Docker Desktop; `docker compose logs app` |
+| Build lỗi `x-docker-expose-session-sharedkey ... non-printable ASCII characters` | Chạy `make up`; xem phần Docker về đường dẫn có dấu và build từng service |
 | Build lỗi `ReadTimeoutError` từ `files.pythonhosted.org` | Chạy lại `docker compose build app`; xem cấu hình timeout/retry ở phần Docker, giữ cache tải gói |
 | Frontend trắng | Với chỉ backend: cần `make build` hoặc image Docker đã build frontend |
 | `ModuleNotFoundError` | `pip install -e ".[dev,auto]"` trong đúng venv |

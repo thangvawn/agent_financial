@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
 from risk_dashboard.platform.database.social_schema import SOCIAL_SQL
+
+_MIGRATION_APPLY_LOCK = threading.RLock()
 
 _PACKAGE = Path(__file__).resolve().parent
 _SCHEMA_DIR = _PACKAGE / "schema"
@@ -664,52 +667,65 @@ def _stamp_existing_baseline_if_needed(conn) -> None:
         )
 
 
+PERF_INDEXES_SQL = """
+CREATE INDEX IF NOT EXISTS idx_news_articles_region_sort_ts ON news_articles(region, sort_ts DESC);
+CREATE INDEX IF NOT EXISTS idx_news_articles_category_sort_ts ON news_articles(category, sort_ts DESC);
+CREATE INDEX IF NOT EXISTS idx_news_articles_importance_sort_ts ON news_articles(importance_score DESC, sort_ts DESC);
+CREATE INDEX IF NOT EXISTS idx_community_posts_moderation_status ON community_posts(moderation_status);
+CREATE INDEX IF NOT EXISTS idx_community_comments_moderation_status ON community_comments(moderation_status);
+CREATE INDEX IF NOT EXISTS idx_analytics_events_timestamp ON analytics_events(timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_analytics_kpi_window_created ON analytics_kpi_snapshots(window_end DESC, created_at DESC);
+"""
+
+
 def apply_migrations(conn) -> list[str]:
     """Apply pending migrations. Returns list of newly applied ids."""
-    ensure_migrations_table(conn)
-    _stamp_existing_baseline_if_needed(conn)
-    applied = _applied_ids(conn)
-    newly: list[str] = []
+    with _MIGRATION_APPLY_LOCK:
+        ensure_migrations_table(conn)
+        _stamp_existing_baseline_if_needed(conn)
+        applied = _applied_ids(conn)
+        newly: list[str] = []
 
-    migrations = [
-        ("001_baseline", _load_baseline()),
-        ("002_ingest_runs", INGEST_RUNS_SQL),
-        ("003_commodities", COMMODITIES_SQL),
-        ("004_news_highlight_snapshots", NEWS_HIGHLIGHT_SNAPSHOTS_SQL),
-        ("005_telegram_news_deliveries", TELEGRAM_NEWS_DELIVERIES_SQL),
-        ("006_telegram_news_translations", TELEGRAM_NEWS_TRANSLATIONS_SQL),
-        ("007_telegram_market_deliveries", TELEGRAM_MARKET_DELIVERIES_SQL),
-        ("008_ai_tutor_conversations", ""),
-        ("009_learning_agent_checkpoints", LEARNING_AGENT_SQL),
-        ("010_bctc_evidence_memos", BCTC_EVIDENCE_MEMOS_SQL),
-        ("011_bctc_upload_ownership", BCTC_UPLOAD_OWNERSHIP_SQL),
-        ("012_simulation_experiment_specs", SIMULATION_SPECS_SQL),
-        ("013_simulation_action_proposals", SIMULATION_PROPOSALS_SQL),
-        ("014_simulation_action_receipts", SIMULATION_RECEIPTS_SQL),
-        ("015_home_journey", HOME_JOURNEY_SQL),
-        ("016_agentic_core", AGENTIC_CORE_SQL),
-        ("017_agentic_memory_retention", ""),
-        ("018_learning_video_agent", ""),
-        ("019_company_financials", COMPANY_FINANCIALS_SQL),
-        ("020_news_feed_snapshots", NEWS_FEED_SNAPSHOTS_SQL),
-        ("021_social_intelligence", SOCIAL_SQL),
-    ]
-    for mid, sql in migrations:
-        if mid in applied:
-            continue
-        if mid == "008_ai_tutor_conversations":
-            _apply_ai_tutor_migration(conn)
-        elif mid == "017_agentic_memory_retention":
-            _apply_retention_migration(conn)
-        elif mid == "018_learning_video_agent":
-            conn.executescript(LEARNING_AGENT_SQL)
-        else:
-            conn.executescript(sql)
-        conn.execute(
-            "INSERT INTO schema_migrations (id, applied_at) VALUES (?, ?)",
-            (mid, _now()),
-        )
-        newly.append(mid)
-        applied.add(mid)
-    conn.commit()
-    return newly
+        migrations = [
+            ("001_baseline", _load_baseline()),
+            ("002_ingest_runs", INGEST_RUNS_SQL),
+            ("003_commodities", COMMODITIES_SQL),
+            ("004_news_highlight_snapshots", NEWS_HIGHLIGHT_SNAPSHOTS_SQL),
+            ("005_telegram_news_deliveries", TELEGRAM_NEWS_DELIVERIES_SQL),
+            ("006_telegram_news_translations", TELEGRAM_NEWS_TRANSLATIONS_SQL),
+            ("007_telegram_market_deliveries", TELEGRAM_MARKET_DELIVERIES_SQL),
+            ("008_ai_tutor_conversations", ""),
+            ("009_learning_agent_checkpoints", LEARNING_AGENT_SQL),
+            ("010_bctc_evidence_memos", BCTC_EVIDENCE_MEMOS_SQL),
+            ("011_bctc_upload_ownership", BCTC_UPLOAD_OWNERSHIP_SQL),
+            ("012_simulation_experiment_specs", SIMULATION_SPECS_SQL),
+            ("013_simulation_action_proposals", SIMULATION_PROPOSALS_SQL),
+            ("014_simulation_action_receipts", SIMULATION_RECEIPTS_SQL),
+            ("015_home_journey", HOME_JOURNEY_SQL),
+            ("016_agentic_core", AGENTIC_CORE_SQL),
+            ("017_agentic_memory_retention", ""),
+            ("018_learning_video_agent", ""),
+            ("019_company_financials", COMPANY_FINANCIALS_SQL),
+            ("020_news_feed_snapshots", NEWS_FEED_SNAPSHOTS_SQL),
+            ("021_social_intelligence", SOCIAL_SQL),
+            ("022_perf_indexes", PERF_INDEXES_SQL),
+        ]
+        for mid, sql in migrations:
+            if mid in applied:
+                continue
+            if mid == "008_ai_tutor_conversations":
+                _apply_ai_tutor_migration(conn)
+            elif mid == "017_agentic_memory_retention":
+                _apply_retention_migration(conn)
+            elif mid == "018_learning_video_agent":
+                conn.executescript(LEARNING_AGENT_SQL)
+            else:
+                conn.executescript(sql)
+            conn.execute(
+                "INSERT INTO schema_migrations (id, applied_at) VALUES (?, ?)",
+                (mid, _now()),
+            )
+            newly.append(mid)
+            applied.add(mid)
+        conn.commit()
+        return newly

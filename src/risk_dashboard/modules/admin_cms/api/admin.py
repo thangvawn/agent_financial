@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 import os
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
@@ -49,7 +50,7 @@ async def verify_content_ops_admin(
     expected = os.getenv(ADMIN_ENV, "").strip()
     if not expected:
         raise HTTPException(status_code=503, detail="Content Ops CMS chua bat: dat ADMIN_CONTENT_OPS_KEY va restart backend.")
-    if not x_admin_content_ops_key or x_admin_content_ops_key.strip() != expected:
+    if not x_admin_content_ops_key or not hmac.compare_digest(x_admin_content_ops_key.strip(), expected):
         raise HTTPException(status_code=401, detail=f"Thieu hoac sai khoa {ADMIN_HEADER}.")
     return True
 

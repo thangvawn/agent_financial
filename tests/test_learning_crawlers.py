@@ -23,8 +23,8 @@ def _create_test_db() -> sqlite3.Connection:
 def test_sources_registered() -> None:
     assert "open_courses" in SOURCE_MODULES
     assert "curated_books" in SOURCE_MODULES
-    assert "mit_ocw" in SOURCE_MODULES
-    assert "archive_org" in SOURCE_MODULES
+    assert "mit_ocw" not in SOURCE_MODULES
+    assert "archive_org" not in SOURCE_MODULES
 
 
 def test_open_courses_crawl() -> None:
@@ -47,17 +47,18 @@ def test_open_courses_crawl() -> None:
 def test_curated_books_crawl() -> None:
     conn = _create_test_db()
     res = curated_books.crawl(conn, limit=5, run_id="test_curated_books")
-    assert res.inserted == 5
+    assert res.inserted == 1
     assert res.error is None
 
     cursor = conn.execute("SELECT count(*) FROM learning_books")
-    assert cursor.fetchone()[0] == 5
+    assert cursor.fetchone()[0] == 1
 
     row = conn.execute(
         "SELECT * FROM learning_books WHERE source = 'curated_books' LIMIT 1"
     ).fetchone()
     assert row["book_id"].startswith("book_")
     assert row["author"] is not None
+    assert "archive.org" not in row["url"]
     conn.close()
 
 
@@ -65,27 +66,16 @@ def test_runner_run_source() -> None:
     conn = _create_test_db()
     res = run_source(conn, "curated_books", limit=3)
     assert res.source == "curated_books"
-    assert res.inserted == 3
+    assert res.inserted == 1
     assert res.error is None
     conn.close()
 
 
-def test_curated_archive_books_do_not_invent_download_filenames():
+def test_curated_books_exclude_archive_sources():
     conn = _create_test_db()
     curated_books.crawl(conn, limit=100, run_id='sources-audit')
-    rows = conn.execute("SELECT url, download_url FROM learning_books WHERE url LIKE 'https://archive.org/details/%'").fetchall()
-    assert rows and all(not row['download_url'] for row in rows)
-    conn.close()
-
-
-def test_archive_crawler_keeps_canonical_url(monkeypatch):
-    from risk_dashboard.modules.learning.crawlers.sources import archive_org
-    monkeypatch.setattr(archive_org,'http_get_json',lambda *a,**k:{'response':{'docs':[{'identifier':'qa-book','title':'Book'}]}})
-    conn = _create_test_db()
-    archive_org.crawl(conn,limit=1,run_id='sources-audit')
-    row=conn.execute('SELECT url, download_url FROM learning_books').fetchone()
-    assert row['url']=='https://archive.org/details/qa-book'
-    assert not row['download_url']
+    rows = conn.execute("SELECT url FROM learning_books WHERE url LIKE '%archive.org%'").fetchall()
+    assert rows == []
     conn.close()
 
 

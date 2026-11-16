@@ -9,10 +9,21 @@ export async function authenticatedFetch(url, options = {}, sessionId = window.l
   if (response.status === 401 && sessionId) window.dispatchEvent(new CustomEvent(SESSION_INVALID_EVENT, {detail:{sessionId}}))
   return response
 }
+const inFlightVerify = new Map()
 export async function verifySession(sessionId, {fetchImpl = fetch} = {}) {
-  const response = await fetchImpl('/api/v1/public/auth/me', {headers:{Authorization:`Bearer ${sessionId}`}})
-  if (!response.ok) throw Object.assign(new Error(response.status===401?'Phiên đã hết hiệu lực. Vui lòng đăng nhập lại.':'Chưa xác minh được phiên. Vui lòng thử lại.'),{status:response.status})
-  const payload = await response.json()
-  if (!payload?.profile?.account_id || payload.session_id !== sessionId) throw new Error('Phản hồi xác thực không hợp lệ.')
-  return payload
+  if (fetchImpl === fetch && inFlightVerify.has(sessionId)) return inFlightVerify.get(sessionId)
+  const task = (async () => {
+    const response = await fetchImpl('/api/v1/public/auth/me', {headers:{Authorization:`Bearer ${sessionId}`}})
+    if (!response.ok) throw Object.assign(new Error(response.status===401?'Phiên đã hết hiệu lực. Vui lòng đăng nhập lại.':'Chưa xác minh được phiên. Vui lòng thử lại.'),{status:response.status})
+    const payload = await response.json()
+    if (!payload?.profile?.account_id || payload.session_id !== sessionId) throw new Error('Phản hồi xác thực không hợp lệ.')
+    return payload
+  })()
+  if (fetchImpl !== fetch) return task
+  inFlightVerify.set(sessionId, task)
+  try {
+    return await task
+  } finally {
+    inFlightVerify.delete(sessionId)
+  }
 }

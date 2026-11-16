@@ -12,6 +12,7 @@ from typing import Any
 from risk_dashboard.platform.ai_runtime.contracts import ModelMessage, ModelSettings, ModelTask
 from risk_dashboard.platform.ai_runtime.factory import get_default_provider
 from risk_dashboard.platform.ai_runtime.provider import LLMProvider
+from risk_dashboard.platform.ai_runtime.providers.google_gemini import DEFAULT_GEMINI_MODEL
 from risk_dashboard.platform.ai_runtime.structured import parse_structured
 from risk_dashboard.platform.database import open_app_state_db
 
@@ -43,7 +44,7 @@ class NewsTranslator:
             except Exception:
                 self.provider = None
         self.api_key = (api_key or "").strip()
-        self.model = (model or getattr(self.provider, "default_model", "gemini-3.5-flash")).strip()
+        self.model = (model or getattr(self.provider, "default_model", DEFAULT_GEMINI_MODEL)).strip()
 
     @property
     def enabled(self) -> bool:

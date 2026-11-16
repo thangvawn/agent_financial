@@ -34,9 +34,7 @@ def test_legacy_modules_are_marked_and_unmounted():
 
 def test_guided_investing_retired_disabled_by_default():
     assert is_legacy_module("guided_investing")
-    module = get_module_by_slug("guided_investing")
-    assert module is not None
-    assert module.enabled_by_default is False
+    assert get_module_by_slug("guided_investing") is None
     enabled_slugs = {m.slug for m in get_enabled_modules(FeatureFlagService())}
     assert "guided_investing" not in enabled_slugs
 
@@ -50,9 +48,8 @@ def test_enabled_modules_use_product_slugs():
     assert "data_hub" in enabled_slugs
     assert "pro_lab" not in enabled_slugs
     assert "home_onboarding" not in enabled_slugs
+    assert "quant_research" not in enabled_slugs
     for slug in LEGACY_MODULES:
-        if slug == "guided_investing":
-            continue
         assert slug not in enabled_slugs
 
 

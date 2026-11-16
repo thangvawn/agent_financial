@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import OrderedDict
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -11,7 +12,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from risk_dashboard.modules.agentic_core.infrastructure.repositories import AgenticRunRepository
 from risk_dashboard.modules.agentic_core.schemas.runs import AgentRun
@@ -53,6 +54,8 @@ from risk_dashboard.modules.financials_product.schemas.evidence import BCTCEvide
 from risk_dashboard.platform.database import open_app_state_db
 from risk_dashboard.platform.feature_flags.service import FeatureFlagService
 
+from risk_dashboard.platform.security.rate_limit import SlidingWindowRateLimiter
+
 logger = logging.getLogger("risk_dashboard.bctc")
 
 FEATURE_FLAG = "module.financials_product.bctc_agent.enabled"
@@ -60,26 +63,17 @@ FEATURE_FLAG = "module.financials_product.bctc_agent.enabled"
 # ------------------------------------------------------------------------------
 # Rate Limiter (T31)
 # ------------------------------------------------------------------------------
-_RUN_RATE_LIMITS: dict[str, list[float]] = {}
 RATE_LIMIT_MAX_REQUESTS = 10
 RATE_LIMIT_WINDOW_SECONDS = 60.0
+_RATE_LIMITER = SlidingWindowRateLimiter(
+    max_requests=RATE_LIMIT_MAX_REQUESTS,
+    window_seconds=RATE_LIMIT_WINDOW_SECONDS,
+)
+_RUN_RATE_LIMITS = _RATE_LIMITER.buckets
 
 
 def _check_rate_limit(account_id: str) -> None:
-    now = time.monotonic()
-    timestamps = _RUN_RATE_LIMITS.setdefault(account_id, [])
-    # Evict expired timestamps
-    valid = [t for t in timestamps if now - t < RATE_LIMIT_WINDOW_SECONDS]
-    _RUN_RATE_LIMITS[account_id] = valid
-    if len(valid) >= RATE_LIMIT_MAX_REQUESTS:
-        oldest = valid[0]
-        retry_after = int(RATE_LIMIT_WINDOW_SECONDS - (now - oldest)) + 1
-        raise HTTPException(
-            status_code=429,
-            detail="Rate limit exceeded. Maximum 10 runs per minute.",
-            headers={"Retry-After": str(max(1, retry_after))},
-        )
-    _RUN_RATE_LIMITS[account_id].append(now)
+    _RATE_LIMITER.enforce(account_id)
 
 
 # ------------------------------------------------------------------------------
@@ -118,8 +112,9 @@ CANONICAL_TOOLS = {
     "bctc.build_evidence_table": (BctcBuildEvidenceTableTool, BuildEvidenceTableInput),
 }
 
-# Idempotent Memo Cache (T32)
-_IDEMPOTENT_MEMOS: dict[str, dict[str, Any]] = {}
+# Idempotent Memo Cache (T32) — bounded LRU to prevent unbounded RAM growth
+_MAX_IDEMPOTENT_MEMOS = 512
+_IDEMPOTENT_MEMOS: OrderedDict[str, dict[str, Any]] = OrderedDict()
 
 
 # ==============================================================================
@@ -159,7 +154,15 @@ def invoke_bctc_tool(
 
     tool = tool_cls()
     start_t = time.perf_counter()
-    output = tool.execute(parsed_input)
+    try:
+        output = tool.execute(parsed_input)
+    except (ValueError, KeyError) as exc:
+        BCTC_TOOL_CALLS_TOTAL.labels(tool_id=tool_id, status="error").inc()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        BCTC_TOOL_CALLS_TOTAL.labels(tool_id=tool_id, status="error").inc()
+        logger.warning("bctc.tool.failed tool_id=%s err=%s", tool_id, exc)
+        raise HTTPException(status_code=503, detail="BCTC tool execution failed.") from exc
     duration_ms = round((time.perf_counter() - start_t) * 1000, 2)
     output_dict = output.model_dump(mode="json") if hasattr(output, "model_dump") else output
 
@@ -391,9 +394,29 @@ def create_bctc_run(
             tool_output_dict = {"status": "ok", "message": f"Kỹ năng {request.skill_id} đã thực thi thành công."}
             explanation_text = f"Kỹ năng {request.skill_id} hoàn tất cho {request.ticker}."
     except Exception as exc:
-        logger.warning(f"Error executing tool for skill {request.skill_id}: {exc}")
-        tool_output_dict = {"status": "partial", "error": str(exc)}
-        explanation_text = f"Thực thi kỹ năng {request.skill_id} với dữ liệu khả dụng: {exc}"
+        logger.warning("Error executing tool for skill %s: %s", request.skill_id, exc)
+        with open_app_state_db() as conn:
+            repo = AgenticRunRepository()
+            repo.save(
+                conn,
+                AgentRun(
+                    run_id=run_id,
+                    account_id=principal.account_id,
+                    surface="bctc_workspace",
+                    status="failed",
+                    correlation_id=run_id,
+                    idempotency_key=run_id,
+                    capability_id=request.skill_id,
+                    task_input=request.model_dump(mode="json"),
+                    result_payload={"status": "failed", "error": str(exc)},
+                    usage={"tokens": 0, "tool_calls": 1},
+                    created_at=now_iso,
+                    updated_at=now_iso,
+                ),
+            )
+        if isinstance(exc, (ValueError, KeyError)):
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(status_code=503, detail="Không thể thực thi công cụ BCTC lúc này.") from exc
 
     if not citations:
         citations = [
@@ -497,74 +520,80 @@ def create_bctc_memo(
     if idempotency_key:
         cache_key = f"{principal.account_id}:{idempotency_key}"
         if cache_key in _IDEMPOTENT_MEMOS:
+            _IDEMPOTENT_MEMOS.move_to_end(cache_key)
             response.headers["Cache-Control"] = "no-store"
             return _IDEMPOTENT_MEMOS[cache_key]
 
     subject = payload.subject or payload.title or "BCTC evidence memo"
-    parsed_refs = [ProvenanceRef.model_validate(r) for r in payload.report_refs]
-    parsed_rows: list[EvidenceRow] = []
-    for r in payload.evidence_rows:
-        if isinstance(r, EvidenceRow):
-            parsed_rows.append(r)
-        elif isinstance(r, dict):
-            if "claim" not in r and "claim_ref" in r:
-                amt_data = r.get("amount") or {}
-                if isinstance(amt_data, dict):
-                    prov = ProvenanceRef.model_validate(amt_data.get("provenance") or {})
-                    val = NumericValue(
-                        value=float(amt_data.get("value", 0.0)),
-                        unit=amt_data.get("unit", "VND"),
-                        calculation_status="ok",
-                        provenance=prov,
-                    )
-                    cit = prov
-                else:
-                    prov = parsed_refs[0] if parsed_refs else ProvenanceRef(report_id="report", revision_id="rev", period="2024Q3", source="vndirect", fetched_at="2026-09-01T00:00:00Z")
-                    val = NumericValue(
-                        value=float(amt_data) if amt_data else 0.0,
-                        unit="VND",
-                        calculation_status="ok",
-                        provenance=prov,
-                    )
-                    cit = prov
-                parsed_rows.append(
-                    EvidenceRow(
-                        claim=str(r["claim_ref"]),
-                        kind=r.get("kind", "fact"),
-                        value=val,
-                        citation=cit,
-                    )
-                )
-            else:
-                # Accept the compact workspace row shape while normalizing it
-                # to the typed provenance contract before persistence.
-                raw_value = r.get("value") if isinstance(r, dict) else None
-                if isinstance(raw_value, dict) and "raw" in raw_value:
-                    citation = r.get("citation") or {}
-                    unit = str(raw_value.get("unit") or "VND")
-                    unit = {"ty_vnd": "VND_bn", "tỷ_vnd": "VND_bn"}.get(unit.lower(), unit)
-                    provenance = ProvenanceRef(
-                        report_id=str(citation.get("document_id") or "workspace-report"),
-                        revision_id=str(citation.get("revision_id") or "workspace-revision"),
-                        period=str(payload.period or "unknown"),
-                        source=str(citation.get("source") or "user_upload"),
-                        fetched_at=str(citation.get("fetched_at") or "1970-01-01T00:00:00Z"),
-                    )
+    try:
+        parsed_refs = [ProvenanceRef.model_validate(r) for r in payload.report_refs]
+        parsed_rows: list[EvidenceRow] = []
+        for r in payload.evidence_rows:
+            if isinstance(r, EvidenceRow):
+                parsed_rows.append(r)
+            elif isinstance(r, dict):
+                if "claim" not in r and "claim_ref" in r:
+                    amt_data = r.get("amount") or {}
+                    if isinstance(amt_data, dict):
+                        prov = ProvenanceRef.model_validate(amt_data.get("provenance") or {})
+                        val = NumericValue(
+                            value=float(amt_data.get("value", 0.0)),
+                            unit=amt_data.get("unit", "VND"),
+                            calculation_status="ok",
+                            provenance=prov,
+                        )
+                        cit = prov
+                    else:
+                        prov = parsed_refs[0] if parsed_refs else ProvenanceRef(report_id="report", revision_id="rev", period="2024Q3", source="vndirect", fetched_at="2026-09-01T00:00:00Z")
+                        val = NumericValue(
+                            value=float(amt_data) if amt_data else 0.0,
+                            unit="VND",
+                            calculation_status="ok",
+                            provenance=prov,
+                        )
+                        cit = prov
                     parsed_rows.append(
                         EvidenceRow(
-                            claim=str(r.get("claim") or "BCTC claim"),
+                            claim=str(r["claim_ref"]),
                             kind=r.get("kind", "fact"),
-                            value=NumericValue(
-                                value=float(raw_value.get("raw") or 0),
-                                unit=unit,
-                                calculation_status="ok",
-                                provenance=provenance,
-                            ),
-                            citation=provenance,
+                            value=val,
+                            citation=cit,
                         )
                     )
                 else:
-                    parsed_rows.append(EvidenceRow.model_validate(r))
+                    # Accept the compact workspace row shape while normalizing it
+                    # to the typed provenance contract before persistence.
+                    raw_value = r.get("value") if isinstance(r, dict) else None
+                    if isinstance(raw_value, dict) and "raw" in raw_value:
+                        citation = r.get("citation") or {}
+                        unit = str(raw_value.get("unit") or "VND")
+                        unit = {"ty_vnd": "VND_bn", "tỷ_vnd": "VND_bn"}.get(unit.lower(), unit)
+                        provenance = ProvenanceRef(
+                            report_id=str(citation.get("document_id") or "workspace-report"),
+                            revision_id=str(citation.get("revision_id") or "workspace-revision"),
+                            period=str(payload.period or "unknown"),
+                            source=str(citation.get("source") or "user_upload"),
+                            fetched_at=str(citation.get("fetched_at") or "1970-01-01T00:00:00Z"),
+                        )
+                        parsed_rows.append(
+                            EvidenceRow(
+                                claim=str(r.get("claim") or "BCTC claim"),
+                                kind=r.get("kind", "fact"),
+                                value=NumericValue(
+                                    value=float(raw_value.get("raw") or 0),
+                                    unit=unit,
+                                    calculation_status="ok",
+                                    provenance=provenance,
+                                ),
+                                citation=provenance,
+                            )
+                        )
+                    else:
+                        parsed_rows.append(EvidenceRow.model_validate(r))
+            else:
+                parsed_rows.append(EvidenceRow.model_validate(r))
+    except (ValidationError, ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=f"Invalid memo payload: {exc}") from exc
 
     service = MemoService()
     memo = service.create_memo(
@@ -581,9 +610,13 @@ def create_bctc_memo(
 
     memo_dict = memo.model_dump(mode="json")
 
-    # Cache for idempotency
+    # Cache for idempotency with bounded LRU eviction
     if idempotency_key:
-        _IDEMPOTENT_MEMOS[f"{principal.account_id}:{idempotency_key}"] = memo_dict
+        cache_key = f"{principal.account_id}:{idempotency_key}"
+        _IDEMPOTENT_MEMOS[cache_key] = memo_dict
+        _IDEMPOTENT_MEMOS.move_to_end(cache_key)
+        while len(_IDEMPOTENT_MEMOS) > _MAX_IDEMPOTENT_MEMOS:
+            _IDEMPOTENT_MEMOS.popitem(last=False)
 
     # Emit event (T40: payload MUST NOT contain numeric amounts)
     account_id_hash = hashlib.sha256(principal.account_id.encode("utf-8")).hexdigest()[:12]
@@ -681,7 +714,8 @@ def bctc_agent_health() -> dict[str, Any]:
         with open_app_state_db() as conn:
             conn.execute("SELECT 1")
     except Exception as exc:
-        db_status = f"error: {exc}"
+        logger.warning("bctc_agent_health database check failed: %s", exc)
+        db_status = "error"
 
     return {
         "status": "healthy" if len(bctc_tools) == 6 and db_status == "ok" else "degraded",

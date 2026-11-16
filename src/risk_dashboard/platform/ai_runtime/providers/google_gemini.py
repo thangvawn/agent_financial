@@ -12,7 +12,8 @@ from risk_dashboard.platform.ai_runtime.redaction import redact_for_provider
 from risk_dashboard.platform.ai_runtime.structured import parse_structured
 from risk_dashboard.platform.ai_runtime.telemetry import calculate_cost_usd
 
-MODEL_NAME = os.getenv("AI_MODEL", "gemini-2.5-flash")
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash"
+MODEL_NAME = os.getenv("AI_MODEL", DEFAULT_GEMINI_MODEL)
 
 
 def create_gemini_provider(api_key: str | None = None) -> GeminiAdapter:

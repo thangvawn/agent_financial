@@ -170,7 +170,7 @@ button.button-ghost:hover {
 }
 
 /* Form controls */
-input,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
 select,
 textarea {
   width: 100%;
@@ -187,6 +187,16 @@ textarea {
     border-color var(--t-base) var(--ease),
     box-shadow var(--t-base) var(--ease),
     background var(--t-base) var(--ease);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  width: 1rem;
+  height: 1rem;
+  padding: 0;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
 }
 
 textarea {

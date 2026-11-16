@@ -75,6 +75,20 @@ def resolve_principal_relaxed(
     )
 
 
+def validate_guest_session_id(session_id: str) -> str:
+    """Validate an unauthenticated guest/onboarding session_id against account spoofing."""
+    if not session_id or session_id != session_id.strip() or len(session_id) > 128:
+        raise HTTPException(status_code=401, detail="Thông tin xác thực không hợp lệ.")
+    lowered = session_id.lower()
+    if (
+        lowered.startswith(("acc_", "sess_"))
+        or SqliteAccountSessionRepository().get(session_id=session_id) is not None
+        or SqliteAccountRepository().get_by_id(account_id=session_id) is not None
+    ):
+        raise HTTPException(status_code=401, detail="Thông tin xác thực không hợp lệ.")
+    return session_id
+
+
 def resolve_surface_principal(
     authorization: str | None = Header(default=None),
     session_id: str | None = Query(default=None),
@@ -83,13 +97,18 @@ def resolve_surface_principal(
         return resolve_principal(authorization=authorization)
 
     if session_id:
+        if session_id != session_id.strip() or len(session_id) > 128:
+            raise HTTPException(status_code=401, detail="Thông tin xác thực không hợp lệ.")
+
         sessions_repo = SqliteAccountSessionRepository()
         session = sessions_repo.get(session_id=session_id)
-        if session is not None or session_id.startswith("sess_"):
+        if session is not None or session_id.lower().startswith("sess_"):
             # All account credentials share expiry, revocation and account checks.
             return resolve_principal(authorization=f"Bearer {session_id}")
 
-        # Legacy test session or anonymous
+        validate_guest_session_id(session_id)
+
+        # Legacy test session or anonymous onboarding session
         return AuthPrincipal(
             account_id=session_id,
             session_id=session_id,

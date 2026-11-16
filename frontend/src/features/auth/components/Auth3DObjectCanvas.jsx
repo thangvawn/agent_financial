@@ -240,10 +240,14 @@ export default function Auth3DObjectCanvas({ activeTab = 'market_terminal' }) {
     container.addEventListener('mousemove', handleMouseMove)
 
     // Animation Loop
-    let animationFrameId
+    let animationFrameId = null
     const clock = new THREE.Clock()
 
     function animateLoop() {
+      if (document.hidden) {
+        animationFrameId = null
+        return
+      }
       animationFrameId = requestAnimationFrame(animateLoop)
       const elapsedTime = clock.getElapsedTime()
       const currentTab = activeTabRef.current
@@ -285,13 +289,28 @@ export default function Auth3DObjectCanvas({ activeTab = 'market_terminal' }) {
       renderer.render(scene, camera)
     }
 
-    animateLoop()
+    function handleVisibilityChange() {
+      if (document.hidden) {
+        if (animationFrameId !== null) {
+          cancelAnimationFrame(animationFrameId)
+          animationFrameId = null
+        }
+      } else if (animationFrameId === null) {
+        animateLoop()
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+
+    if (!document.hidden) {
+      animateLoop()
+    }
 
     // Resize listener
     function handleResize() {
       if (!container) return
       const w = container.clientWidth
       const h = container.clientHeight
+      if (!w || !h) return
       camera.aspect = w / h
       camera.updateProjectionMatrix()
       renderer.setSize(w, h)
@@ -299,13 +318,27 @@ export default function Auth3DObjectCanvas({ activeTab = 'market_terminal' }) {
     window.addEventListener('resize', handleResize)
 
     return () => {
-      cancelAnimationFrame(animationFrameId)
+      if (animationFrameId !== null) cancelAnimationFrame(animationFrameId)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
       container.removeEventListener('mousemove', handleMouseMove)
       window.removeEventListener('resize', handleResize)
+      const geometries = new Set()
+      const materials = new Set()
+      scene.traverse((obj) => {
+        if (obj.geometry) geometries.add(obj.geometry)
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach((mat) => materials.add(mat))
+          else materials.add(obj.material)
+        }
+      })
+      geometries.forEach((geo) => geo.dispose())
+      materials.forEach((mat) => mat.dispose())
+      groupsRef.current = {}
       if (renderer.domElement && container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement)
       }
       renderer.dispose()
+      renderer.forceContextLoss()
     }
   }, [])
 

@@ -23,6 +23,7 @@ from risk_dashboard.platform.database.config import clear_db_path_cache
 
 def _setup_account(tmp_path: Path, monkeypatch):
     db_path = str(tmp_path / "app_state.db")
+    monkeypatch.setenv("RISK_DASHBOARD_DB_PATH", db_path)
     monkeypatch.setenv("RISK_DASHBOARD_APP_STATE_DB", db_path)
     clear_db_path_cache()
     accounts = SqliteAccountRepository()
@@ -92,6 +93,9 @@ def test_feedback_cross_account_and_duplicate(tmp_path, monkeypatch):
         "RISK_FLAG__MODULE__HOME_ONBOARDING__HOME_JOURNEY__V1__ENABLED", "true"
     )
 
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone.utc)
     card_repo = SqliteHomeCardRepository(db_path)
     card = NextBestActionCardV1(
         card_id="card_target_1",
@@ -109,8 +113,8 @@ def test_feedback_cross_account_and_duplicate(tmp_path, monkeypatch):
         source_summary_ids=("sum_1",),
         cta_label="Start",
         cta_path="/learn?lesson=101",
-        created_at="2026-09-01T00:00:00Z",
-        expires_at="2026-10-01T00:00:00Z",
+        created_at=now.isoformat().replace("+00:00", "Z"),
+        expires_at=(now + timedelta(days=30)).isoformat().replace("+00:00", "Z"),
     )
     card_repo.save_selected_card(card=card, account_id=account.account_id)
 

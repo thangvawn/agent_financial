@@ -56,6 +56,7 @@ export default function QuantaParamSliders({ code, onChangeCode, onReset }) {
                 <span className="slider-bound">{p.min}</span>
                 <input
                   type="range"
+                  aria-label={`Tham số ${p.name}`}
                   min={p.min}
                   max={p.max}
                   step={step}

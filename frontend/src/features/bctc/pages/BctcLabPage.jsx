@@ -17,6 +17,7 @@ import {
   uploadFinancialStatement,
 } from '../services/financialsApi'
 import { findRowWithAliases } from '../utils/statementMapper'
+import { sourceLabel } from '../earnings-quality/model'
 import './bctc-lab.css'
 
 const WORKBOOK_TABS = [
@@ -167,11 +168,19 @@ function linePoints(values, width = 380, height = 120) {
   const min = Math.min(...finite)
   const max = Math.max(...finite)
   const span = max - min || 1
-  return values.map((value, index) => {
+  const commands = []
+  let hasStarted = false
+  values.forEach((value, index) => {
+    if (!Number.isFinite(value)) {
+      hasStarted = false
+      return
+    }
     const x = values.length === 1 ? width / 2 : (index / (values.length - 1)) * width
     const y = height - ((value - min) / span) * (height - 16) - 8
-    return `${x.toFixed(1)},${y.toFixed(1)}`
-  }).join(' ')
+    commands.push(`${hasStarted ? 'L' : 'M'} ${x.toFixed(1)},${y.toFixed(1)}`)
+    hasStarted = true
+  })
+  return commands.join(' ')
 }
 
 function MiniBarChart({ workspace }) {
@@ -190,14 +199,39 @@ function MiniBarChart({ workspace }) {
 }
 
 function MiniMarginChart({ workspace }) {
-  const periods = [...(workspace?.trend?.periods || [])]
+  const periods = workspace?.trend?.periods?.length
+    ? [...workspace.trend.periods]
+    : displayPeriods(workspace?.statements?.income, workspace)
   const series = new Map((workspace?.trend?.series || []).map((item) => [item.key, item]))
-  const metricValues = (key) => periods.map((period) => numeric(series.get(key)?.values?.find((item) => item.period === period)?.value)).filter((item) => item !== null)
-  const gross = metricValues('gross_margin_pct')
-  const operating = metricValues('operating_margin_pct')
-  const net = metricValues('net_margin_pct')
+  const ratios = ratioMap(workspace)
+  const income = sourceMap(workspace?.statements?.income)
+  const revenueMap = mergedPeriodValues(series.get('revenue')?.values, income.get('revenue')?.values)
+  const metricValues = (key, profitKey) => {
+    const direct = mergedPeriodValues(ratios.get(key)?.series, income.get(key)?.values, series.get(key)?.values)
+    const profit = profitKey ? mergedPeriodValues(series.get(profitKey)?.values, income.get(profitKey)?.values) : new Map()
+    return periods.map((period) => {
+      const k = periodKey(period)
+      const val = direct.get(k)
+      if (Number.isFinite(val)) return val
+      const rev = revenueMap.get(k)
+      const prof = profit.get(k)
+      return Number.isFinite(rev) && rev !== 0 && Number.isFinite(prof) ? (prof / rev) * 100 : null
+    })
+  }
+  const grossPath = linePoints(metricValues('gross_margin_pct', 'gross_profit'), 380, 120)
+  const operatingPath = linePoints(metricValues('operating_margin_pct', 'operating_profit'), 380, 120)
+  const netPath = linePoints(metricValues('net_margin_pct', 'net_income'), 380, 120)
+  const hasAny = Boolean(grossPath || operatingPath || netPath)
   return <div className="bcl-line-chart" role="img" aria-label="Biên lợi nhuận theo kỳ">
-    <svg viewBox="0 0 380 140" preserveAspectRatio="none"><path className="is-gross" d={`M ${linePoints(gross, 380, 120)}`} /><path className="is-operating" d={`M ${linePoints(operating, 380, 120)}`} /><path className="is-net" d={`M ${linePoints(net, 380, 120)}`} /></svg>
+    {hasAny ? (
+      <svg viewBox="0 0 380 140" preserveAspectRatio="none">
+        {grossPath ? <path className="is-gross" d={grossPath} /> : null}
+        {operatingPath ? <path className="is-operating" d={operatingPath} /> : null}
+        {netPath ? <path className="is-net" d={netPath} /> : null}
+      </svg>
+    ) : (
+      <div className="bcl-line-chart-empty">Chưa có dữ liệu biên lợi nhuận theo kỳ.</div>
+    )}
     <div className="bcl-line-labels">{periods.map((period) => <span key={period}>{String(period).replace(/.*?(\d{4})/, '$1')}</span>)}</div>
   </div>
 }
@@ -319,12 +353,17 @@ function WhatIfPanel({ ticker, period, scenario, setScenario, result, status, on
   return <section className="bcl-whatif"><div className="bcl-panel-heading"><div><span className="bcl-eyebrow">WHAT-IF ANALYSIS · GIẢ ĐỊNH</span><h2>Thử một kịch bản</h2><p>Chọn kỳ {period || 'mới nhất'} của {ticker}. Kết quả là mô phỏng giáo dục.</p></div><SlidersHorizontal size={18} /></div><div className="bcl-whatif-grid"><div className="bcl-whatif-inputs">{field('revenueGrowthPct', 'Tăng trưởng doanh thu')}{field('grossMarginPct', 'Biên lợi nhuận gộp')}{field('taxRatePct', 'Thuế suất')}{field('operatingExpenseGrowthPct', 'Tăng trưởng chi phí HĐ')}<button type="button" onClick={onRun} disabled={status === 'loading'}>{status === 'loading' ? 'Đang tính…' : 'Áp dụng giả định'}</button></div><div className="bcl-scenario-result">{result ? <><strong>Kết quả dự phóng</strong><small>{result.scenario.period}</small><div><span>Doanh thu</span><b>{formatNumber(result.scenario.revenue, 'billion', 'VND')}</b><em>{result.delta_pct.revenue === null ? '—' : `${result.delta_pct.revenue > 0 ? '+' : ''}${result.delta_pct.revenue.toFixed(1)}%`}</em></div><div><span>Lợi nhuận gộp</span><b>{formatNumber(result.scenario.gross_profit, 'billion', 'VND')}</b><em>{result.delta_pct.gross_profit === null ? '—' : `${result.delta_pct.gross_profit > 0 ? '+' : ''}${result.delta_pct.gross_profit.toFixed(1)}%`}</em></div><div><span>Lợi nhuận ròng</span><b>{formatNumber(result.scenario.net_income, 'billion', 'VND')}</b><em>{result.scenario.net_margin_pct === null ? '—' : `${result.scenario.net_margin_pct.toFixed(1)}%`}</em></div>{result.warnings?.length ? <p className="bcl-scenario-warning">{result.warnings[0]}</p> : null}</> : <div className="bcl-scenario-empty"><Calculator size={22} /><span>Nhập giả định rồi chạy để xem kết quả.</span></div>}</div></div></section>
 }
 
-export default function BctcLabPage({ initialTicker = 'HPG', onBack, sessionId }) {
-  const accountId = useAccountId()
+export default function BctcLabPage(props) {
   const workflow = useFinancialWorkflow()
-  const effectiveInitial = (workflow.activeTicker || initialTicker).toUpperCase()
-  const [tickerInput, setTickerInput] = useState(effectiveInitial)
-  const [ticker, setTicker] = useState(effectiveInitial)
+  const effectiveInitial = (workflow.activeTicker || props.initialTicker || 'HPG').toUpperCase()
+  const scopeKey = `${props.sessionId || ''}:${effectiveInitial}`
+  return <BctcLabWorkspace key={scopeKey} {...props} effectiveInitial={effectiveInitial} />
+}
+
+function BctcLabWorkspace({ initialTicker = 'HPG', effectiveInitial, onBack, sessionId }) {
+  const accountId = useAccountId()
+  const [tickerInput, setTickerInput] = useState(effectiveInitial || initialTicker)
+  const [ticker, setTicker] = useState(effectiveInitial || initialTicker)
   const [periodMode, setPeriodMode] = useState('year')
   const [unit, setUnit] = useState('billion')
   const [workspace, setWorkspace] = useState(null)
@@ -333,7 +372,7 @@ export default function BctcLabPage({ initialTicker = 'HPG', onBack, sessionId }
   const [error, setError] = useState('')
   const [activeView, setActiveView] = useState('workbook')
   const [rightTab, setRightTab] = useState('assistant')
-  const [selectedCell, setSelectedCell] = useState('net_margin_pct:2025')
+  const [selectedCell, setSelectedCell] = useState('')
   const [selected, setSelected] = useState({ key: 'net_margin_pct', label: 'Net Margin', period: '', value: null, unit: '%' })
   const [mode, setMode] = useState('actual')
   const [scenarioResult, setScenarioResult] = useState(null)
@@ -345,15 +384,6 @@ export default function BctcLabPage({ initialTicker = 'HPG', onBack, sessionId }
   const uploadRef = useRef(null)
   const analyticsRef = useRef(null)
 
-  const [lastWorkflowTicker, setLastWorkflowTicker] = useState(workflow.activeTicker)
-  if (workflow.activeTicker !== lastWorkflowTicker) {
-    setLastWorkflowTicker(workflow.activeTicker)
-    if (workflow.activeTicker) {
-      setTicker(workflow.activeTicker.toUpperCase())
-      setTickerInput(workflow.activeTicker.toUpperCase())
-    }
-  }
-
   useEffect(() => {
     let cancelled = false
     fetchCompanyFinancialWorkspace(ticker, { periodMode, limit: 20 })
@@ -361,16 +391,6 @@ export default function BctcLabPage({ initialTicker = 'HPG', onBack, sessionId }
       .catch((reason) => { if (!cancelled) { setStatus('error'); setError(reason.message || 'Không tải được dữ liệu BCTC.') } })
     return () => { cancelled = true }
   }, [ticker, periodMode, loadNonce])
-
-  const scope = `${sessionId}:${ticker}`
-  const [lastScope, setLastScope] = useState(scope)
-  if (lastScope !== scope) {
-    setLastScope(scope)
-    setSelectedCell('')
-    setSelected({ key: 'net_margin_pct', label: 'Net Margin', period: '', value: null, unit: '%' })
-    setScenarioResult(null)
-    setNotice('')
-  }
 
   const period = selected.period || latestPeriod(workspace)
 
@@ -384,7 +404,14 @@ export default function BctcLabPage({ initialTicker = 'HPG', onBack, sessionId }
   function submitTicker(event) {
     event.preventDefault()
     const symbol = tickerInput.trim().toUpperCase()
-    if (/^[A-Z0-9][A-Z0-9._-]{0,19}$/.test(symbol)) { setStatus('loading'); setTicker(symbol) }
+    if (/^[A-Z0-9][A-Z0-9._-]{0,19}$/.test(symbol)) {
+      setStatus('loading')
+      setSelectedCell('')
+      setSelected({ key: 'net_margin_pct', label: 'Net Margin', period: '', value: null, unit: '%' })
+      setScenarioResult(null)
+      setNotice('')
+      setTicker(symbol)
+    }
     else setError('Mã doanh nghiệp chỉ gồm chữ, số, dấu chấm, gạch ngang hoặc gạch dưới.')
   }
 
@@ -460,7 +487,7 @@ export default function BctcLabPage({ initialTicker = 'HPG', onBack, sessionId }
         {status === 'error' && <div className="bcl-error" role="alert">Không tải được dữ liệu {ticker}. {error}</div>}
         {status === 'ready' && <>
           <div className="bcl-sheet-toolbar"><div className="bcl-cell-ref">{selectedCell.split(':')[0].toUpperCase()}</div><span className="bcl-fx">fx</span><input value={formula} aria-label="Thanh công thức" onChange={(event) => setFormula(event.target.value)} /><button type="button" aria-label="Hoàn tác"><ChevronLeft size={16} /></button><button type="button" aria-label="Làm lại"><ChevronRight size={16} /></button><button type="button" className="bcl-function-btn">Hàm <ChevronDown size={13} /></button></div>
-          <div className="bcl-sheet-meta"><div><strong>{workspace?.company?.name || ticker}</strong><span>{workspace?.company?.industry || 'Chưa phân loại ngành'} · {mode === 'actual' ? 'Số liệu báo cáo' : mode === 'forecast' ? 'Dự phóng theo giả định' : 'Kịch bản đang chọn'}</span></div><div><span className="bcl-status-dot" /> {workspace?.data_provenance?.provider || 'Nguồn chuẩn hóa'} <span className="bcl-missing-legend">— không có dữ liệu ≠ 0</span><button type="button" onClick={() => setTicker((value) => value)}>↻</button></div></div>
+          <div className="bcl-sheet-meta"><div><strong>{workspace?.company?.name || ticker}</strong><span>{workspace?.company?.industry || 'Chưa phân loại ngành'} · {mode === 'actual' ? 'Số liệu báo cáo' : mode === 'forecast' ? 'Dự phóng theo giả định' : 'Kịch bản đang chọn'}</span></div><div><span className="bcl-status-dot" /> {sourceLabel(workspace?.data_provenance?.provider)} <span className="bcl-missing-legend">— không có dữ liệu ≠ 0</span><button type="button" aria-label="Làm mới dữ liệu" onClick={() => { setStatus('loading'); setLoadNonce((value) => value + 1) }}>↻</button></div></div>
           <div className="bcl-sheet"><WorkbookTable workspace={workspace} tab={activeTab} unit={unit} mode={mode} scenarioResult={scenarioResult} selectedCell={selectedCell} onSelectCell={selectCell} notes={notes} onNotesChange={setNotes} /></div>
           <div ref={analyticsRef} className="bcl-analytics-grid"><section className="bcl-chart-card"><div className="bcl-panel-heading"><div><h2>Doanh thu và Lợi nhuận ròng</h2><span><i className="legend-revenue" /> Revenue <i className="legend-income" /> Net Income</span></div><select aria-label="Kiểu biểu đồ"><option>Biểu đồ cột</option></select></div><MiniBarChart workspace={workspace} /></section><section className="bcl-chart-card"><div className="bcl-panel-heading"><div><h2>Biên lợi nhuận</h2><span><i className="legend-gross" /> Gross Margin <i className="legend-operating" /> Operating Margin <i className="legend-net" /> Net Margin</span></div><select aria-label="Kiểu biểu đồ"><option>Biểu đồ đường</option></select></div><MiniMarginChart workspace={workspace} /></section><WhatIfPanel ticker={ticker} period={period} scenario={scenario} setScenario={setScenario} result={scenarioResult} status={scenarioStatus} onRun={runScenario} /></div>
         </>}

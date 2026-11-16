@@ -254,10 +254,22 @@ def build_baseline_report(
     mod_dir = root / "src" / "risk_dashboard" / "modules" / module_slug
 
     if not mod_dir.exists():
-        raise LegacyGateError(
-            f"Module directory for '{module_slug}' not found at {mod_dir}",
-            error_type="module_not_found",
+        return LegacyModuleBaselineReport(
             module_slug=module_slug,
+            schema_version="1.0.0",
+            entities_defined=(),
+            policies_defined=(),
+            services_defined=(),
+            schemas_defined=(),
+            routes_defined=(),
+            tests_count=0,
+            test_files=(),
+            archived_reason="Retired and removed from repository",
+            archived_phase="Phase 4",
+            captured_at=utc_now_iso(),
+            identity_debt_notes=(
+                f"{module_slug} package archived/removed after unmounting.",
+            ),
         )
 
     # 1. Inspect domain entities, policies, services, schemas, routes

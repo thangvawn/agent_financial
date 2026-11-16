@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import AbstractContextManager
 from typing import Any
 
 from risk_dashboard.modules.news_intelligence.domain.ports import BriefRepositoryPort
@@ -9,7 +10,7 @@ from risk_dashboard.modules.news_intelligence.schemas.agent_tools import (
     EvidenceRow,
     NewsEvidenceBriefArtifact,
 )
-from risk_dashboard.platform.database import open_app_state_db
+from risk_dashboard.platform.database import open_app_state_db, open_db
 
 
 class SqliteBriefRepository(BriefRepositoryPort):
@@ -17,11 +18,9 @@ class SqliteBriefRepository(BriefRepositoryPort):
         self._db_path = db_path
         self._init_db()
 
-    def _get_connection(self) -> sqlite3.Connection:
+    def _get_connection(self) -> AbstractContextManager[sqlite3.Connection]:
         if self._db_path:
-            conn = sqlite3.connect(self._db_path)
-            conn.row_factory = sqlite3.Row
-            return conn
+            return open_db(self._db_path)
         return open_app_state_db()
 
     def _init_db(self) -> None:

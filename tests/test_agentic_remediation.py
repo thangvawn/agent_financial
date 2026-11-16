@@ -50,7 +50,10 @@ from risk_dashboard.platform.feature_flags.decorator import FlagRegistry, featur
 @pytest.fixture
 def test_db(tmp_path, monkeypatch):
     db_file = tmp_path / "remediation_test.db"
-    monkeypatch.setenv("RISK_DASHBOARD_APP_STATE_DB", str(db_file))
+    db_str = str(db_file)
+    monkeypatch.setenv("RISK_DASHBOARD_DB_PATH", db_str)
+    monkeypatch.setenv("RISK_DASHBOARD_APP_STATE_DB", db_str)
+    monkeypatch.setenv("RISK_DASHBOARD_SQLITE", db_str)
     clear_db_path_cache()
     with open_app_state_db(db_file) as conn:
         apply_migrations(conn)

@@ -49,10 +49,32 @@
 .auth-page :is(.text-teal-300, .text-teal-400, .text-emerald-400) { color: var(--accent); }
 .auth-page input::placeholder { color: var(--ink-subtle); }
 .auth-page button[type="submit"] { background: var(--accent); color: var(--accent-ink); }
-.app-shell[data-theme="light"] .auth-page [class*="from-[#050811]"] { background: color-mix(in srgb, var(--bg) 90%, transparent); }
+.app-shell[data-theme="light"] .auth-page [class*="from-[#050811]"] { background: color-mix(in srgb, var(--bg) 52%, transparent); }
 
 .auth-page [class*="bg-[#050811]"] { background-color: var(--bg); }
 .app-shell .auth-page { width: 100%; max-width: none; margin: 0; padding: 0; }
 .app-shell .surface-panel > .auth-page { max-width: none !important; width: 100%; margin: 0; }
 .app-shell .surface-panel > .auth-theme-tools { width: max-content !important; max-width: none !important; padding: 0 !important; margin: 0 !important; }
 .app-shell .auth-page button[type="submit"], .app-shell .auth-page button[type="submit"] span { color: var(--accent-ink); }
+.app-shell .auth-page button:is(.auth-brand-btn, .auth-eye-btn, .auth-text-btn, .auth-slide-dot) {
+  min-height: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.app-shell .auth-page button.auth-brand-btn { padding: 0; }
+.app-shell .auth-page button.auth-eye-btn { padding: 4px; color: var(--ink-muted); }
+.app-shell .auth-page button.auth-eye-btn:hover { background: transparent; color: var(--ink); }
+.app-shell .auth-page button.auth-text-btn { padding: 2px 4px; color: var(--ink-muted); font-weight: 500; }
+.app-shell .auth-page button.auth-text-btn:hover { background: transparent; color: var(--ink); }
+.app-shell .auth-page button.auth-text-btn--accent { color: var(--accent); font-weight: 600; }
+.app-shell .auth-page button.auth-slide-dot {
+  width: 10px;
+  height: 6px;
+  padding: 0;
+  border-radius: 9999px;
+  background: var(--line-strong);
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+.app-shell .auth-page button.auth-slide-dot:hover { background: var(--ink-subtle); }
+.app-shell .auth-page button.auth-slide-dot.is-active { width: 28px; background: var(--accent); }

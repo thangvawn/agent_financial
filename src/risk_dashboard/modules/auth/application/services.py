@@ -150,26 +150,27 @@ class LogoutAccount:
         self.sessions.revoke(session_id=session_id)
 
 
+def _validate_active_session(sessions: SqliteAccountSessionRepository, session_id: str) -> AccountSession:
+    session = sessions.get(session_id=session_id)
+    if session is None or session.status != "active":
+        raise SessionInvalid("Phiên không hợp lệ hoặc đã hết hạn.")
+    try:
+        expires_at = datetime.fromisoformat(session.expires_at.replace("Z", "+00:00"))
+    except ValueError as exc:  # pragma: no cover - defensive
+        raise SessionInvalid("Phiên không hợp lệ.") from exc
+    if datetime.now(timezone.utc) >= expires_at:
+        sessions.revoke(session_id=session_id)
+        raise SessionInvalid("Phiên đã hết hạn.")
+    return session
+
+
 class ResolveSession:
-    def __init__(
-        self,
-        accounts: SqliteAccountRepository,
-        sessions: SqliteAccountSessionRepository,
-    ) -> None:
+    def __init__(self, accounts: SqliteAccountRepository, sessions: SqliteAccountSessionRepository) -> None:
         self.accounts = accounts
         self.sessions = sessions
 
     def execute(self, *, session_id: str) -> tuple[Account, AccountSession]:
-        session = self.sessions.get(session_id=session_id)
-        if session is None or session.status != "active":
-            raise SessionInvalid("Phiên không hợp lệ hoặc đã hết hạn.")
-        try:
-            expires_at = datetime.fromisoformat(session.expires_at.replace("Z", "+00:00"))
-        except ValueError as exc:  # pragma: no cover - defensive
-            raise SessionInvalid("Phiên không hợp lệ.") from exc
-        if datetime.now(timezone.utc) >= expires_at:
-            self.sessions.revoke(session_id=session_id)
-            raise SessionInvalid("Phiên đã hết hạn.")
+        session = _validate_active_session(self.sessions, session_id)
         account = self.accounts.get_by_id(account_id=session.account_id)
         if account is None:
             raise SessionInvalid("Tài khoản đã bị xoá.")
@@ -182,17 +183,12 @@ class RotateSession:
         self.sessions = sessions
 
     def execute(self, *, session_id: str) -> AccountSession:
-        old_session = self.sessions.get(session_id=session_id)
-        if old_session is None or old_session.status != "active":
-            raise SessionInvalid("Phiên không hợp lệ hoặc đã hết hạn.")
+        old_session = _validate_active_session(self.sessions, session_id)
         self.sessions.revoke(session_id=session_id)
+        now = utc_now_iso()
         new_session = AccountSession(
-            session_id=new_session_id(),
-            account_id=old_session.account_id,
-            status="active",
-            created_at=utc_now_iso(),
-            last_seen_at=utc_now_iso(),
-            expires_at=session_expiry_iso(),
+            session_id=new_session_id(), account_id=old_session.account_id,
+            status="active", created_at=now, last_seen_at=now, expires_at=session_expiry_iso(),
         )
         self.sessions.save(new_session)
         return new_session

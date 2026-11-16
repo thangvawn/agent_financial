@@ -1,20 +1,19 @@
 from __future__ import annotations
 
 import argparse
-import pickle
-from datetime import date
 from pathlib import Path
 
 import pandas as pd
 
+from risk_dashboard.engines.quant.model_artifact import save_model_artifact
 from risk_dashboard.engines.quant.model_benchmark import resolve_benchmark_training_config
 from risk_dashboard.engines.quant.xgb_engine import train_risk_model
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="Chạy Offline Training và lưu model ra dạng pkl.")
+    p = argparse.ArgumentParser(description="Chạy Offline Training và lưu model dạng joblib + manifest JSON.")
     p.add_argument("--panel", type=Path, required=True, help="Đường dẫn parquet training panel (vd: data/cache/panel_*.parquet)")
-    p.add_argument("--out", type=Path, default=Path("data/models/latest_model.pkl"), help="Đường dẫn lưu file model .pkl")
+    p.add_argument("--out", type=Path, default=Path("data/models/latest_model.joblib"), help="Đường dẫn lưu file model .joblib")
     p.add_argument("--version", default="skhgb-v4-hybrid")
     p.add_argument("--benchmark-dir", type=Path, default=Path("data/models"))
     
@@ -40,11 +39,8 @@ def main() -> None:
         estimator_params_by_horizon=benchmark_cfg.estimator_params_by_horizon if benchmark_cfg else None,
     )
     
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    with open(args.out, "wb") as f:
-        pickle.dump({"model": trained, "metrics": metrics}, f)
-        
-    print(f"Thành công! Đã Serialize/Lưu model tại {args.out}")
+    manifest_path = save_model_artifact(trained, metrics, args.out)
+    print(f"Thành công! Đã lưu model tại {args.out} (manifest: {manifest_path})")
     print("Metrics Evaluation:")
     for k, v in metrics.items():
         if v is not None:

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from risk_dashboard.modules.auth.application.dependencies import (
     resolve_principal_relaxed,
     resolve_surface_principal,
+    validate_guest_session_id,
 )
 from risk_dashboard.modules.auth.schemas.principal import AuthPrincipal
 
@@ -47,6 +48,12 @@ def _learning_repo() -> SqliteLearningHomeRepository:
     return SqliteLearningHomeRepository()
 
 
+def _onboarding_session_id(principal: AuthPrincipal, candidate: str | None) -> str:
+    if candidate:
+        return validate_guest_session_id(candidate)
+    return principal.session_id
+
+
 @router.post("/onboarding/start", response_model=OnboardingSessionResponse)
 def onboarding_start() -> OnboardingSessionResponse:
     return StartOnboarding(_session_repo()).execute()
@@ -57,7 +64,7 @@ def onboarding_answer(
     req: OnboardingAnswerRequest,
     principal: AuthPrincipal = Depends(resolve_surface_principal),
 ) -> OnboardingSessionResponse:
-    sess_id = req.session_id or principal.session_id
+    sess_id = _onboarding_session_id(principal, req.session_id)
     try:
         return AnswerOnboardingQuestion(_session_repo()).execute(
             session_id=sess_id,
@@ -72,7 +79,7 @@ def onboarding_complete(
     req: OnboardingAnswerRequest,
     principal: AuthPrincipal = Depends(resolve_surface_principal),
 ) -> OnboardingCompleteResponse:
-    sess_id = req.session_id or principal.session_id
+    sess_id = _onboarding_session_id(principal, req.session_id)
     try:
         if req.answers:
             AnswerOnboardingQuestion(_session_repo()).execute(
@@ -110,7 +117,7 @@ def personalized_home(
     session_id: str,
     principal: AuthPrincipal = Depends(resolve_principal_relaxed),
 ) -> HomeResponse:
-    target_id = principal.session_id if not principal.is_anonymous else session_id
+    target_id = principal.session_id if not principal.is_anonymous else validate_guest_session_id(session_id)
     try:
         return GetHomeState(
             profiles=_profile_repo(),

@@ -101,15 +101,15 @@ def _cache_path_for_ticker(ticker: str) -> Path:
 def load_cached_financial_dataset(ticker: str) -> FinancialDataset | None:
     ticker_norm = ticker.upper().strip()
     try:
-        from risk_dashboard.platform.database.connection import connect_db
+        from risk_dashboard.platform.database.connection import open_db
 
-        conn = connect_db()
-        row = conn.execute(
-            "SELECT dataset_json FROM company_financial_datasets WHERE ticker = ?",
-            (ticker_norm,),
-        ).fetchone()
-        if row and row[0]:
-            return FinancialDataset.model_validate_json(row[0])
+        with open_db() as conn:
+            row = conn.execute(
+                "SELECT dataset_json FROM company_financial_datasets WHERE ticker = ?",
+                (ticker_norm,),
+            ).fetchone()
+            if row and row[0]:
+                return FinancialDataset.model_validate_json(row[0])
     except Exception:
         pass
 
@@ -129,86 +129,88 @@ def save_financial_dataset(dataset: FinancialDataset) -> Path:
 def _persist_dataset_to_db(dataset: FinancialDataset) -> None:
     """Store financial dataset summary and period line items into SQLite."""
     try:
-        from risk_dashboard.platform.database.connection import connect_db
+        from risk_dashboard.platform.database.connection import open_db
 
-        conn = connect_db()
         now_iso = datetime.now(timezone.utc).isoformat()
         latest = dataset.periods[-1] if dataset.periods else None
 
-        conn.execute(
-            """
-            INSERT INTO company_financial_datasets (
-              ticker, periods_count, latest_period, latest_revenue, latest_net_income, dataset_json, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(ticker) DO UPDATE SET
-              periods_count = excluded.periods_count,
-              latest_period = excluded.latest_period,
-              latest_revenue = excluded.latest_revenue,
-              latest_net_income = excluded.latest_net_income,
-              dataset_json = excluded.dataset_json,
-              updated_at = excluded.updated_at
-            """,
-            (
-                dataset.ticker,
-                len(dataset.periods),
-                latest.period if latest else None,
-                latest.revenue if latest else None,
-                latest.net_income if latest else None,
-                dataset.model_dump_json(),
-                now_iso,
-            ),
-        )
-
-        for p in dataset.periods:
+        with open_db() as conn:
             conn.execute(
                 """
-                INSERT INTO company_financial_periods (
-                  ticker, period, year, quarter, revenue, gross_profit, operating_profit, net_income,
-                  total_assets, total_liabilities, equity, cash, short_term_debt, long_term_debt,
-                  operating_cash_flow, investing_cash_flow, financing_cash_flow, raw_json, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(ticker, period) DO UPDATE SET
-                  year = excluded.year,
-                  quarter = excluded.quarter,
-                  revenue = excluded.revenue,
-                  gross_profit = excluded.gross_profit,
-                  operating_profit = excluded.operating_profit,
-                  net_income = excluded.net_income,
-                  total_assets = excluded.total_assets,
-                  total_liabilities = excluded.total_liabilities,
-                  equity = excluded.equity,
-                  cash = excluded.cash,
-                  short_term_debt = excluded.short_term_debt,
-                  long_term_debt = excluded.long_term_debt,
-                  operating_cash_flow = excluded.operating_cash_flow,
-                  investing_cash_flow = excluded.investing_cash_flow,
-                  financing_cash_flow = excluded.financing_cash_flow,
-                  raw_json = excluded.raw_json,
+                INSERT INTO company_financial_datasets (
+                  ticker, periods_count, latest_period, latest_revenue, latest_net_income, dataset_json, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(ticker) DO UPDATE SET
+                  periods_count = excluded.periods_count,
+                  latest_period = excluded.latest_period,
+                  latest_revenue = excluded.latest_revenue,
+                  latest_net_income = excluded.latest_net_income,
+                  dataset_json = excluded.dataset_json,
                   updated_at = excluded.updated_at
                 """,
                 (
                     dataset.ticker,
-                    p.period,
-                    p.year,
-                    p.quarter,
-                    p.revenue,
-                    p.gross_profit,
-                    p.operating_profit,
-                    p.net_income,
-                    p.total_assets,
-                    p.total_liabilities,
-                    p.equity,
-                    p.cash,
-                    p.short_term_debt,
-                    p.long_term_debt,
-                    p.operating_cash_flow,
-                    p.investing_cash_flow,
-                    p.financing_cash_flow,
-                    p.model_dump_json(),
+                    len(dataset.periods),
+                    latest.period if latest else None,
+                    latest.revenue if latest else None,
+                    latest.net_income if latest else None,
+                    dataset.model_dump_json(),
                     now_iso,
                 ),
             )
-        conn.commit()
+
+            if dataset.periods:
+                conn.executemany(
+                    """
+                    INSERT INTO company_financial_periods (
+                      ticker, period, year, quarter, revenue, gross_profit, operating_profit, net_income,
+                      total_assets, total_liabilities, equity, cash, short_term_debt, long_term_debt,
+                      operating_cash_flow, investing_cash_flow, financing_cash_flow, raw_json, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(ticker, period) DO UPDATE SET
+                      year = excluded.year,
+                      quarter = excluded.quarter,
+                      revenue = excluded.revenue,
+                      gross_profit = excluded.gross_profit,
+                      operating_profit = excluded.operating_profit,
+                      net_income = excluded.net_income,
+                      total_assets = excluded.total_assets,
+                      total_liabilities = excluded.total_liabilities,
+                      equity = excluded.equity,
+                      cash = excluded.cash,
+                      short_term_debt = excluded.short_term_debt,
+                      long_term_debt = excluded.long_term_debt,
+                      operating_cash_flow = excluded.operating_cash_flow,
+                      investing_cash_flow = excluded.investing_cash_flow,
+                      financing_cash_flow = excluded.financing_cash_flow,
+                      raw_json = excluded.raw_json,
+                      updated_at = excluded.updated_at
+                    """,
+                    [
+                        (
+                            dataset.ticker,
+                            p.period,
+                            p.year,
+                            p.quarter,
+                            p.revenue,
+                            p.gross_profit,
+                            p.operating_profit,
+                            p.net_income,
+                            p.total_assets,
+                            p.total_liabilities,
+                            p.equity,
+                            p.cash,
+                            p.short_term_debt,
+                            p.long_term_debt,
+                            p.operating_cash_flow,
+                            p.investing_cash_flow,
+                            p.financing_cash_flow,
+                            p.model_dump_json(),
+                            now_iso,
+                        )
+                        for p in dataset.periods
+                    ],
+                )
     except Exception as exc:
         import logging
         logging.getLogger(__name__).warning("Lỗi lưu dataset vào SQLite: %s", exc)
@@ -456,6 +458,14 @@ def _fetch_direct_statements(ticker: str) -> FinancialDataset:
     - Cash Flow (Lưu chuyển tiền tệ)
     - Financial statement metrics metadata
     """
+    from risk_dashboard.platform.security.commercial_guard import non_commercial_feed_disabled
+
+    if non_commercial_feed_disabled():
+        raise FinancialDataError(
+            "Nguồn dữ liệu trực tiếp đang bị tắt ở chế độ thương mại.",
+            hint="Sử dụng dữ liệu BCTC đã lưu trong cache/DB hoặc tải lên file BCTC.",
+        )
+
     import urllib.request
     from concurrent.futures import ThreadPoolExecutor
 
@@ -526,6 +536,14 @@ def _fetch_direct_statements(ticker: str) -> FinancialDataset:
 
 
 def _attempt_vnstock_fetch(ticker: str) -> FinancialDataset:
+    from risk_dashboard.platform.security.commercial_guard import non_commercial_feed_disabled
+
+    if non_commercial_feed_disabled():
+        raise FinancialDataError(
+            "Nguồn dữ liệu vnstock đang bị tắt ở chế độ thương mại.",
+            hint="Sử dụng dữ liệu BCTC đã lưu trong cache/DB hoặc tải lên file BCTC.",
+        )
+
     attempts: list[str] = []
 
     _prepare_vnstock_runtime()

@@ -1,4 +1,4 @@
-.PHONY: install dev test lint fmt build build-backend build-frontend up down logs clean
+.PHONY: install dev test lint fmt build build-backend build-frontend docker-build up down logs clean backup-db
 
 install:
 	pip install -e ".[dev,auto]"
@@ -33,10 +33,12 @@ build-frontend:
 	cd frontend && npm run build
 
 docker-build:
-	docker compose build
+	# Separate Bake sessions avoid non-ASCII shared-key errors in Unicode paths.
+	docker compose build app
+	docker compose build social-worker
 
-up:
-	docker compose up -d
+up: docker-build
+	docker compose up -d --no-build
 
 down:
 	docker compose down
@@ -48,3 +50,6 @@ clean:
 	find src tests scripts -type d -name __pycache__ -prune -exec rm -rf {} +
 	rm -rf output frontend/output build htmlcov .coverage coverage test-results playwright-report
 	rm -rf .local-dev/.pytest_cache .local-dev/.ruff_cache .local-dev/.pycache_tmp .local-dev/pycache
+
+backup-db:
+	./scripts/ops/backup_sqlite.sh data/db/northstar.db data/backups

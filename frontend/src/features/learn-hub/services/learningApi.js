@@ -72,14 +72,23 @@ export async function askVideoAgent(sessionId, lessonId, { question, sourceUrl, 
   return expectJson(response)
 }
 
+const inFlightCatalog = new Map()
+
 export async function fetchLearningCatalog(kind = 'video', { topic, tier, language, limit } = {}) {
   const params = new URLSearchParams({ kind })
   if (topic) params.set('topic', topic)
   if (tier) params.set('tier', tier)
   if (language) params.set('language', language)
   if (limit) params.set('limit', String(limit))
-  const response = await fetch(`/api/v1/public/learning/catalog?${params.toString()}`)
-  return expectJson(response)
+  const key = params.toString()
+  if (inFlightCatalog.has(key)) return inFlightCatalog.get(key)
+  const task = fetch(`/api/v1/public/learning/catalog?${key}`).then(expectJson)
+  inFlightCatalog.set(key, task)
+  try {
+    return await task
+  } finally {
+    inFlightCatalog.delete(key)
+  }
 }
 
 export async function fetchCheckpoint(sessionIdOrLessonOrOptions, lessonIdOrOptions, maybeDifficulty) {

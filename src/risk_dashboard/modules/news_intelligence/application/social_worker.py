@@ -89,11 +89,8 @@ def _loop() -> None:
 
 def start_social_worker() -> None:
     global _thread
-    if os.getenv("PYTEST_CURRENT_TEST") or os.getenv("ENABLE_SOCIAL_WORKER", "1").lower() in {
-        "0",
-        "false",
-        "off",
-    }:
+    enabled = os.getenv("ENABLE_SOCIAL_WORKER", "0").strip().lower()
+    if os.getenv("PYTEST_CURRENT_TEST") or enabled not in {"1", "true", "yes", "on"}:
         return
     if not AgentReachAdapter().available():
         return

@@ -1,0 +1,184 @@
+
+/* REFERENCE / THAM CHIẾU: VÀNG */
+.gt-priceboard__table tbody td.gt-px-tc,
+.gt-priceboard__table tbody td.is-ref,
+.gt-indices-board__table tbody td.gt-px-tc,
+.gt-indices-board__table tbody td.is-ref,
+.gt-priceboard__table tbody td .is-ref,
+.gt-priceboard__table tbody td .gt-px-tc,
+.gt-overview-sym-row strong.is-ref,
+.gt-overview-sym-row strong.gt-px-tc,
+.gt-priceboard__sym strong.is-ref,
+.gt-priceboard__sym strong.gt-px-tc,
+.gt-indices-board__symbol strong.is-ref,
+.gt-indices-board__symbol strong.gt-px-tc,
+.gt-indices-board__table .strong.is-ref,
+.gt-indices-board__table .strong.gt-px-tc,
+.gt-watchlist__sym strong.is-ref,
+.gt-watchlist__row .is-ref,
+.gt-hero-meta h2.is-ref,
+.global-terminal td.gt-px-tc,
+.global-terminal td.is-ref,
+.global-terminal .is-ref,
+.global-terminal .gt-px-tc,
+.mp-desk .is-ref,
+.mp-desk .gt-px-tc {
+  color: var(--warn, #eab308) !important;
+}
+
+/* CEILING / TRẦN: TÍM */
+.gt-priceboard__table tbody td.gt-px-ce,
+.gt-priceboard__table tbody td.is-ceiling,
+.gt-overview-sym-row strong.is-ceiling,
+.gt-overview-sym-row strong.gt-px-ce,
+.gt-priceboard__sym strong.is-ceiling,
+.gt-priceboard__sym strong.gt-px-ce,
+.global-terminal td.gt-px-ce,
+.global-terminal td.is-ceiling,
+.global-terminal .is-ceiling,
+.global-terminal .gt-px-ce,
+.mp-desk .is-ceiling,
+.mp-desk .gt-px-ce {
+  color: var(--ceiling) !important;
+}
+
+/* FLOOR / SÀN: XANH LƠ */
+.gt-priceboard__table tbody td.gt-px-fl,
+.gt-priceboard__table tbody td.is-floor,
+.gt-overview-sym-row strong.is-floor,
+.gt-overview-sym-row strong.gt-px-fl,
+.gt-priceboard__sym strong.is-floor,
+.gt-priceboard__sym strong.gt-px-fl,
+.global-terminal td.gt-px-fl,
+.global-terminal td.is-floor,
+.global-terminal .is-floor,
+.global-terminal .gt-px-fl,
+.mp-desk .is-floor,
+.mp-desk .gt-px-fl {
+  color: var(--floor) !important;
+}
+
+.gt-mini-chart__area.is-up { fill: var(--gt-board-green-area); }
+.gt-mini-chart__area.is-down { fill: var(--gt-board-red-area); }
+.gt-mini-chart__line.is-up { stroke: var(--gt-board-green); }
+.gt-mini-chart__line.is-down { stroke: var(--gt-board-red); }
+.gt-mini-chart__dot.is-up { fill: var(--gt-board-green); stroke: var(--gt-board-bg); }
+.gt-mini-chart__dot.is-down { fill: var(--gt-board-red); stroke: var(--gt-board-bg); }
+
+.global-terminal button:focus-visible,
+.global-terminal input:focus-visible,
+.gt-priceboard__row:focus-visible {
+  outline: 2px solid var(--gt-board-cyan);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1180px) {
+  .gt-market-stats-card { grid-column: auto; }
+  .gt-filter-bar__market-row { align-items: flex-start; flex-wrap: wrap; }
+  .gt-filter-bar__exchanges { margin-left: 0; }
+  .gt-filter-bar__page-size { margin-left: auto; }
+}
+
+@media (max-width: 760px) {
+  .gt-market-stats-card { min-height: 80px; margin-inline: 0; }
+  .gt-filter-bar { position: relative; padding-inline: 12px; }
+  .gt-filter-bar__sort-sector { width: 100%; flex-wrap: wrap; }
+  .gt-filter-bar__sort,
+  .gt-filter-bar__exchanges { width: 100%; flex-wrap: nowrap; overflow-x: auto; }
+  .gt-filter-bar__sector {
+    width: 100%;
+    margin: 2px 0 0;
+    padding: 3px 8px 0;
+    border-left: 0;
+    border-top: 1px solid var(--gt-board-line);
+  }
+  .gt-filter-bar__sector .gt-select-custom { flex: 1; width: auto; }
+  .gt-filter-bar__page-size { width: auto; margin-left: 0; }
+  .gt-filter-bar__utility-row { flex-wrap: wrap; }
+  .gt-filter-bar__search-wrap { width: 100%; }
+  .gt-filter-bar__status { order: 3; width: 100%; margin-left: 0; }
+  .gt-priceboard { margin-inline: 0; border-inline: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .global-terminal *,
+  .global-terminal *::before,
+  .global-terminal *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ===================================================================
+   Sidebar Full Order Book (DOM) — Compact & High Readability
+   =================================================================== */
+.gt-sidebar-dom {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  user-select: none;
+}
+
+.gt-dom-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.gt-dom-header-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gt-dom-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gt-accent, #38bdf8);
+  box-shadow: 0 0 8px var(--gt-accent, #38bdf8);
+  animation: gtDomPulse 2s infinite ease-in-out;
+}
+
+@keyframes gtDomPulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+.gt-dom-title {
+  margin: 0 !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  color: var(--ink, #f3f4f6) !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+}
+
+.gt-dom-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gt-dom-view-toggle {
+  display: flex;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  border-radius: 4px;
+  padding: 1px;
+}
+
+.gt-dom-toggle-btn {
+  background: transparent;
+  border: 0;
+  color: var(--ink-muted, #94a3b8);
+  font-size: 9.5px;
+  padding: 2px 6px;
+  cursor: pointer;
+  border-radius: 3px;
+  font-family: inherit;
+  transition: all 120ms ease;
+}

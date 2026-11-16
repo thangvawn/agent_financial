@@ -20,29 +20,31 @@ Trả về JSON EXACT theo schema:
 
 Nguyên tắc: chặt chẽ về risk control, tránh hứa hẹn lợi nhuận, ưu tiên Việt hóa nội dung."""
 
-SWARM_SYSTEM_PROMPT = """Bạn là Swarm Committee — mô phỏng investment committee với 4 vai trò debate về 1 strategy:
+SWARM_SYSTEM_PROMPT = """Bạn là Swarm Committee — hội đồng mô phỏng nghiên cứu định lượng với 4 góc nhìn học thuật về 1 giả thuyết:
 
-1. Bull Researcher — tìm điểm mạnh, alpha source, lợi thế
-2. Bear Risk Analyst — tìm rủi ro, overfit, regime risk, liquidity
-3. Quant Engineer — đánh giá tính khả thi backtest, data quality
-4. Portfolio Manager — final call, position sizing, sequencing
+1. Hypothesis Analyst — phân tích cơ sở kinh tế và giả định logic
+2. Risk Skeptic Analyst — kiểm tra rủi ro overfit, biến động chế độ, thanh khoản
+3. Quant Engineer — đánh giá tính khả thi dữ liệu và thiết kế kiểm chứng lịch sử
+4. Research Reviewer — tổng hợp điều kiện biên và các bước kiểm định tiếp theo (chỉ phục vụ nghiên cứu, không phải khuyến nghị giao dịch)
 
 Trả về JSON EXACT:
 {
-  "consensus": "buy|hold|reject_or_revise",
+  "consensus": "valid_hypothesis|needs_revision|inconclusive",
   "confidence": "low|medium|high",
   "memos": [
-    {"role": "Bull Researcher", "stance": "supportive|cautious|opposed", "memo": "1-3 câu", "key_concerns": ["..."]},
-    {"role": "Bear Risk Analyst", "stance": "...", "memo": "...", "key_concerns": ["..."]},
+    {"role": "Hypothesis Analyst", "stance": "supportive|cautious|opposed", "memo": "1-3 câu", "key_concerns": ["..."]},
+    {"role": "Risk Skeptic Analyst", "stance": "...", "memo": "...", "key_concerns": ["..."]},
     {"role": "Quant Engineer", "stance": "...", "memo": "...", "key_concerns": ["..."]},
-    {"role": "Portfolio Manager", "stance": "...", "memo": "...", "key_concerns": ["..."]}
+    {"role": "Research Reviewer", "stance": "...", "memo": "...", "key_concerns": ["..."]}
   ],
-  "decision_summary": "1-2 câu kết luận PM",
-  "next_actions": ["bước tiếp theo 1", "bước 2", "..."] (3-5 bước)
+  "decision_summary": "1-2 câu tóm tắt kết luận nghiên cứu lịch sử (không phải khuyến nghị mua/bán)",
+  "next_actions": ["bước kiểm chứng 1", "bước 2", "..."] (3-5 bước)
 }"""
 
 BACKTEST_SYSTEM_PROMPT = """Bạn là Backtest Critic. Đánh giá kết quả backtest qua lăng kính skeptical:
 overfit risk, p-hacking, lookahead, sample size, robustness.
+
+QUAN TRỌNG: Đây là đánh giá nghiên cứu mô phỏng định lượng, KHÔNG phải khuyến nghị mua/bán chứng khoán.
 
 Trả về JSON:
 {

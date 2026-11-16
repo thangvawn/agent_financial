@@ -79,13 +79,13 @@ export async function resetMpPortfolio(sessionId) {
   return expectJson(response)
 }
 
-export async function fetchMpCompanyProfile(symbol) {
-  const response = await fetch(`${BASE}/market-data/instruments/${encodeURIComponent(symbol)}/profile`)
+export async function fetchMpCompanyProfile(symbol, { signal } = {}) {
+  const response = await fetch(`${BASE}/market-data/instruments/${encodeURIComponent(symbol)}/profile`, signal ? { signal } : undefined)
   return expectJson(response)
 }
 
-export async function fetchMpCompanyShareholders(symbol) {
-  const response = await fetch(`${BASE}/market-data/instruments/${encodeURIComponent(symbol)}/shareholders`)
+export async function fetchMpCompanyShareholders(symbol, { signal } = {}) {
+  const response = await fetch(`${BASE}/market-data/instruments/${encodeURIComponent(symbol)}/shareholders`, signal ? { signal } : undefined)
   return expectJson(response)
 }
 

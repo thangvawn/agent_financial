@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 import logging
-import pickle
+import threading
 import uuid
 from datetime import date, datetime, timezone
 from pathlib import Path
 
 import pandas as pd
 
+from risk_dashboard.engines.quant.model_artifact import (
+    load_model_artifact,
+    save_model_artifact,
+)
 from risk_dashboard.engines.quant.model_benchmark import resolve_benchmark_training_config
 from risk_dashboard.engines.quant.shap_explain import contributions_from_tree_model
 from risk_dashboard.engines.quant.var_engine import fit_var_summary, var_impulse_note
@@ -19,6 +23,7 @@ from risk_dashboard.engines.quant.xgb_engine import (
     row_at_date,
     train_risk_model,
 )
+from risk_dashboard.platform.database.config import project_root
 from risk_dashboard.schemas.snapshots import (
     BacktestSummary,
     HorizonBacktestMetrics,
@@ -30,8 +35,9 @@ from risk_dashboard.schemas.snapshots import (
 
 logger = logging.getLogger(__name__)
 
+_MODEL_LOCK = threading.Lock()
 _LOADED_MODEL: tuple[TrainedRiskModel, dict] | None = None
-_DEFAULT_MODEL_PATH = Path("data/models/latest_model.pkl")
+_DEFAULT_MODEL_PATH = project_root() / "data" / "models" / "latest_model.joblib"
 
 
 def _get_cached_trained_model(
@@ -56,35 +62,32 @@ def _get_cached_trained_model(
             estimator_params_by_horizon=estimator_params_by_horizon,
         )
 
-    if _LOADED_MODEL is not None:
+    with _MODEL_LOCK:
+        if _LOADED_MODEL is not None:
+            return _LOADED_MODEL
+
+        if _DEFAULT_MODEL_PATH.exists():
+            _LOADED_MODEL = load_model_artifact(_DEFAULT_MODEL_PATH)
+            logger.info("Loaded pre-trained model from %s", _DEFAULT_MODEL_PATH)
+            return _LOADED_MODEL
+
+        logger.warning("No pre-trained model at %s — falling back to dynamic training", _DEFAULT_MODEL_PATH)
+        res = train_risk_model(
+            panel,
+            version=cache_version,
+            vn30_panel=vn30_panel,
+            feature_cols_by_horizon=feature_cols_by_horizon,
+            estimator_params_by_horizon=estimator_params_by_horizon,
+        )
+        _LOADED_MODEL = res
+
+        try:
+            save_model_artifact(res[0], res[1], _DEFAULT_MODEL_PATH)
+            logger.info("Auto-saved trained model to %s", _DEFAULT_MODEL_PATH)
+        except OSError as exc:
+            logger.error("Failed to persist model: %s", exc)
+
         return _LOADED_MODEL
-
-    if _DEFAULT_MODEL_PATH.exists():
-        with open(_DEFAULT_MODEL_PATH, "rb") as f:
-            data = pickle.load(f)  # noqa: S301
-            _LOADED_MODEL = (data["model"], data["metrics"])
-        logger.info("Loaded pre-trained model from %s", _DEFAULT_MODEL_PATH)
-        return _LOADED_MODEL
-
-    logger.warning("No pre-trained model at %s — falling back to dynamic training", _DEFAULT_MODEL_PATH)
-    res = train_risk_model(
-        panel,
-        version=cache_version,
-        vn30_panel=vn30_panel,
-        feature_cols_by_horizon=feature_cols_by_horizon,
-        estimator_params_by_horizon=estimator_params_by_horizon,
-    )
-    _LOADED_MODEL = res
-
-    try:
-        _DEFAULT_MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
-        with open(_DEFAULT_MODEL_PATH, "wb") as f:
-            pickle.dump({"model": res[0], "metrics": res[1]}, f)
-        logger.info("Auto-saved trained model to %s", _DEFAULT_MODEL_PATH)
-    except OSError as exc:
-        logger.error("Failed to persist model: %s", exc)
-
-    return _LOADED_MODEL
 
 
 
@@ -111,7 +114,11 @@ def run_quant_eod(
     if benchmark_dir is not None:
         benchmark_cfg = resolve_benchmark_training_config(benchmark_dir)
 
-    use_model_cache = model_version == "skhgb-v4-hybrid" and str(benchmark_dir) == "data/models"
+    base_version = model_version.replace("-scenario", "")
+    use_model_cache = base_version == "skhgb-v4-hybrid" and str(benchmark_dir) in {
+        "data/models",
+        str(project_root() / "data" / "models"),
+    }
     trained, metrics = _get_cached_trained_model(
         df,
         as_of,

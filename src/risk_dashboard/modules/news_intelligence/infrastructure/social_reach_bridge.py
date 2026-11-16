@@ -21,8 +21,10 @@ def main() -> int:
 
     from agent_reach.channels import youtube
     from agent_reach.channels.reddit import RedditChannel
+    from agent_reach.channels.web import WebChannel
     from agent_reach.channels.youtube import YouTubeChannel
     from agent_reach.runtime.dispatch import run_action
+    from social_public_search import DOMAINS, search_public_posts
 
     original_argv = youtube._ytdlp_argv
     youtube._ytdlp_argv = lambda *args: original_argv(
@@ -30,15 +32,26 @@ def main() -> int:
     )
     platform, action = request["platform"], request["action"]
     allowed = {"youtube": {"search", "read", "subtitle"}, "reddit": {"search", "read"}}
+    allowed.update({name: {"search", "read"} for name in DOMAINS})
     if platform not in allowed or action not in allowed[platform]:
         raise ValueError("Unsupported public action")
-    channel = YouTubeChannel() if platform == "youtube" else RedditChannel()
+
+    class PublicSocialChannel(WebChannel):
+        def _exa_search(self, *, query: str, limit: int, timeout: float) -> list:
+            return search_public_posts(platform, query, limit, timeout)
+
+    if platform in DOMAINS:
+        channel = PublicSocialChannel()
+        backend = "exa" if action == "search" else "jina"
+    else:
+        channel = YouTubeChannel() if platform == "youtube" else RedditChannel()
+        backend = "yt-dlp" if platform == "youtube" else "public-web"
     result = run_action(
         channel,
         action,
         request["params"],
         timeout=30,
-        only_backend="yt-dlp" if platform == "youtube" else "public-web",
+        only_backend=backend,
     )
     print(json.dumps(result, ensure_ascii=False))
     return 0 if result.get("ok") else 1

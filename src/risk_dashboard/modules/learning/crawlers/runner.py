@@ -16,9 +16,7 @@ from .common import utc_now_iso
 SOURCE_MODULES: dict[str, str] = {
     "arxiv": "risk_dashboard.modules.learning.crawlers.sources.arxiv_qfin",
     "gutendex": "risk_dashboard.modules.learning.crawlers.sources.gutendex",
-    "archive_org": "risk_dashboard.modules.learning.crawlers.sources.archive_org",
     "fed_imf_wb": "risk_dashboard.modules.learning.crawlers.sources.policy_papers",
-    "mit_ocw": "risk_dashboard.modules.learning.crawlers.sources.mit_ocw",
     "open_courses": "risk_dashboard.modules.learning.crawlers.sources.open_courses",
     "curated_books": "risk_dashboard.modules.learning.crawlers.sources.curated_books",
     "youtube": "risk_dashboard.modules.learning.crawlers.sources.youtube_curated",

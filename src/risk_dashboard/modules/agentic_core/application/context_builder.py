@@ -7,6 +7,7 @@ from typing import Any
 from risk_dashboard.modules.agentic_core.application.memory_service import MemoryService
 from risk_dashboard.modules.agentic_core.domain.memory import MemoryItem
 from risk_dashboard.modules.agentic_core.schemas.envelope import ResourceRef, TrustedExecutionEnvelope
+from risk_dashboard.platform.ai_runtime.redaction import redact_text
 
 SECRET_STRIP_REGEX = re.compile(
     r"(?:api_key|api_secret)(?:\s*[:=]\s*\S+|\S*)|sk-[a-zA-Z0-9_\-]+[^\s,;]*",
@@ -16,8 +17,9 @@ UNTRUSTED_DELIMITER_REGEX = re.compile(r"<\s*(/?)\s*untrusted_context\s*>", re.I
 
 
 def _sanitize_untrusted_text(text: str) -> str:
-    """Sanitize secrets and escape boundary delimiters from untrusted context."""
+    """Sanitize secrets, PII, and escape boundary delimiters from untrusted context."""
     text = SECRET_STRIP_REGEX.sub("[REDACTED_SECRET]", text)
+    text = redact_text(text)
     text = UNTRUSTED_DELIMITER_REGEX.sub(lambda m: f"&lt;{m.group(1)}untrusted_context&gt;", text)
     return text
 

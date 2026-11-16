@@ -7,6 +7,7 @@ from risk_dashboard.modules.internal_ops.domain.contracts import (
     Hypothesis,
     InvestigationRequest,
     OpsActionRecommendation,
+    OpsInvestigationReport,
     VerifiedFinding,
 )
 
@@ -63,7 +64,6 @@ def build_blocked_report(
     exp: str,
     now_iso: str,
 ) -> OpsInvestigationReport:
-    from risk_dashboard.modules.internal_ops.domain.contracts import OpsInvestigationReport
     return OpsInvestigationReport(
         report_id=rep_id,
         investigation_id=inv_id,

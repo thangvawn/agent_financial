@@ -284,45 +284,66 @@ class SqliteLearningCatalog(LearningCatalogReader):
 
 
 def ensure_learning_catalog_seeded(repo: SqliteAdminCmsRepository) -> None:
+    list_items_fn = getattr(repo, "list_items", None)
+    existing_published_keys: set[tuple[str, str]] | None = None
+    existing_ids: set[str] | None = None
+    if callable(list_items_fn):
+        existing_items = list_items_fn()
+        existing_published_keys = {
+            (item.content_type, item.slug)
+            for item in existing_items
+            if item.workflow_state == "published" and item.published_version is not None
+        }
+        existing_ids = {item.content_id for item in existing_items}
+
+    def _already_seeded(content_type: str, slug: str) -> bool:
+        if existing_published_keys is None or existing_ids is None:
+            return False
+        return (content_type, slug) in existing_published_keys or f"seed_learning_{content_type}_{slug}" in existing_ids
+
     for lesson in LESSONS.values():
-        _seed_published_content(
-            repo=repo,
-            content_type="lesson",
-            slug=lesson.lesson_id,
-            title=lesson.title,
-            payload=serialize_lesson(lesson),
-        )
+        if not _already_seeded("lesson", lesson.lesson_id):
+            _seed_published_content(
+                repo=repo,
+                content_type="lesson",
+                slug=lesson.lesson_id,
+                title=lesson.title,
+                payload=serialize_lesson(lesson),
+            )
     for course in COURSES.values():
-        _seed_published_content(
-            repo=repo,
-            content_type="course",
-            slug=course.course_id,
-            title=course.title,
-            payload=serialize_course(course),
-        )
+        if not _already_seeded("course", course.course_id):
+            _seed_published_content(
+                repo=repo,
+                content_type="course",
+                slug=course.course_id,
+                title=course.title,
+                payload=serialize_course(course),
+            )
     for path in PATHS.values():
-        _seed_published_content(
-            repo=repo,
-            content_type="path",
-            slug=path.path_id,
-            title=path.title,
-            payload=serialize_path(path),
-        )
+        if not _already_seeded("path", path.path_id):
+            _seed_published_content(
+                repo=repo,
+                content_type="path",
+                slug=path.path_id,
+                title=path.title,
+                payload=serialize_path(path),
+            )
     for trigger, lesson_id in CONTEXT_TRIGGER_TO_LESSON.items():
-        lesson = LESSONS.get(lesson_id)
-        _seed_published_content(
-            repo=repo,
-            content_type="contextual_explainer",
-            slug=trigger,
-            title=f"{trigger.replace('_', ' ').title()} explainer",
-            payload={
-                "surface": "learning",
-                "title": f"{trigger.replace('_', ' ').title()} explainer",
-                "body": [lesson.summary if lesson is not None else "Contextual learning explainer."],
-                "linked_lesson_ids": [lesson_id],
-                "guardrail_note": "Educational context only; not individualized financial advice.",
-            },
-        )
+        if not _already_seeded("contextual_explainer", trigger):
+            lesson = LESSONS.get(lesson_id)
+            _seed_published_content(
+                repo=repo,
+                content_type="contextual_explainer",
+                slug=trigger,
+                title=f"{trigger.replace('_', ' ').title()} explainer",
+                payload={
+                    "surface": "learning",
+                    "title": f"{trigger.replace('_', ' ').title()} explainer",
+                    "body": [lesson.summary if lesson is not None else "Contextual learning explainer."],
+                    "linked_lesson_ids": [lesson_id],
+                    "guardrail_note": "Educational context only; not individualized financial advice.",
+                },
+            )
 
 
 def _seed_published_content(

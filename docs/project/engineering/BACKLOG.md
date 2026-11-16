@@ -3,6 +3,14 @@
 Ngày: 31/10/2026. Chỉ mục đầu việc local, không đồng bộ issue bên ngoài.
 `proposed` = đề xuất; `ready` = đủ yêu cầu/quyền thực hiện; `in_progress` = đang làm; `blocked` = cần gỡ phụ thuộc; `done` = có bằng chứng nghiệm thu.
 
+## Hoàn thiện phản hồi/UI — 12/11/2026
+
+- **SOC-RESP-01 — blocked ở bước kiểm chứng:** đã sửa delay Social để chỉ debounce
+  thao tác nhập từ khóa; thêm kiểm thử Chromium/API fixture cho request tức thời,
+  gõ liên tiếp, hủy timer khi đổi filter và retry. Chưa chạy test/lint/build/browser
+  do permission mode Auto không hoạt động. Không coi UI/UX hoặc tốc độ toàn app đã
+  hoàn tất. [Phạm vi, tiêu chí và bước tiếp tục](../memory/sessions/2026-11-12-social-response.md).
+
 ## Dọn bản bàn giao — 04/11/2026
 
 **done trong phạm vi cleanup**, theo yêu cầu người dùng. Đã loại mã không còn caller,
@@ -11,10 +19,17 @@ trong Git/build. 180 frontend +128 backend +5 runner, lint/CSS/build/wheel và b
 đạt; giữ dữ liệu runtime, shim model pickle và chức năng hiện hành. Không push/deploy.
 [Phạm vi, bằng chứng và giới hạn](../memory/sessions/2026-11-04-release-cleanup.md).
 
-## Social — cập nhật 02/11/2026
+## Social — cập nhật 04/11/2026
 
+- Kết nối tìm bài công khai: **done theo phạm vi miễn phí** cho Facebook/TikTok/Threads
+  và worker Docker; UI/API hỗ trợ thêm X nhưng **live X còn bị giới hạn bởi chỉ mục**.
+  [Bằng chứng](../memory/sessions/2026-11-04-social-connections.md).
+
+- Hoàn thiện reader theo bộ lọc/snapshot, bookmark, quản lý nguồn, lịch sử thu thập,
+  import và mobile: **done / verified theo phạm vi**. 33 backend, 183 frontend,
+  18 nhóm Chromium; [bằng chứng](../memory/sessions/2026-11-04-social-completion.md).
 - S0/S1 và S2 mức trích đoạn: **done trên workspace/QA**; [vận hành và scope](SOCIAL.md), [bằng chứng](../qa/results/SOCIAL_IMPLEMENTATION_2026_11_02.md).
-- Dịch/LLM, nguồn kênh đầy đủ, X/Facebook và định lượng S3/S4: **proposed**, phụ thuộc capability/coverage/provider đã xác nhận; không tự mở bằng điểm giả trên search sample.
+- Dịch/LLM, nguồn/API có đăng nhập đầy đủ và định lượng S3/S4: **proposed**, phụ thuộc capability/coverage/provider đã xác nhận; không tự mở bằng điểm giả trên search sample.
 
 ## Bộ lọc định lượng — cập nhật 01/11/2026
 

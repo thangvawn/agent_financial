@@ -15,6 +15,7 @@ from risk_dashboard.modules.agentic_core.schemas.claim import Claim, ReviewedArt
 from risk_dashboard.modules.agentic_core.schemas.envelope import TrustedExecutionEnvelope
 from risk_dashboard.platform.ai_runtime.contracts import ModelError, ModelMessage, ModelTask
 from risk_dashboard.platform.ai_runtime.provider import LLMProvider
+from risk_dashboard.platform.ai_runtime.providers.google_gemini import DEFAULT_GEMINI_MODEL
 from risk_dashboard.platform.ai_runtime.redaction import isolate_untrusted_content
 from risk_dashboard.platform.ai_runtime.telemetry import calculate_cost_usd
 
@@ -94,7 +95,7 @@ def _guard(state: _GraphState) -> dict[str, object]:
     if envelope.budget.max_tokens > 0 and prompt_tokens >= envelope.budget.max_tokens:
         return _recovery(state, "token_budget_exhausted")
 
-    model_name = getattr(state["provider"], "default_model", "gemini-3.5-flash")
+    model_name = getattr(state["provider"], "default_model", DEFAULT_GEMINI_MODEL)
     if envelope.budget.max_cost_usd > 0:
         est_cost = calculate_cost_usd(model_name, prompt_tokens, 0)
         if est_cost >= envelope.budget.max_cost_usd:
@@ -200,7 +201,7 @@ async def _reviewer(state: _GraphState) -> dict[str, object]:
             )
         }
     )
-    model_name = getattr(provider, "default_model", "gemini-3.5-flash")
+    model_name = getattr(provider, "default_model", DEFAULT_GEMINI_MODEL)
 
     cumulative_tokens = state.get("tokens_used", 0)
     cumulative_cost = state.get("cost_used", 0.0)
