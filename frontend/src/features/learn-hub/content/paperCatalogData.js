@@ -4,8 +4,8 @@
 
 export const DOCUMENT_TYPES = [
   { id: 'all', label: 'Tất cả tài liệu', icon: 'Library' },
-  { id: 'book', label: 'Sách & Giáo trình', icon: 'BookOpen' },
-  { id: 'paper', label: 'Paper Nghiên cứu', icon: 'FileText' },
+  { id: 'book', label: 'Sách và giáo trình', icon: 'BookOpen' },
+  { id: 'paper', label: 'Bài nghiên cứu', icon: 'FileText' },
 ]
 
 export const DOCUMENT_FOLDERS = [

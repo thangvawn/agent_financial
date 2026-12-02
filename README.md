@@ -327,6 +327,12 @@ make fmt
 - **API đầy đủ:** khi server chạy, mở Swagger tại `/docs`.
 - **CLI chính:** `risk-fetch-universe`, `risk-eod-ingest`, `risk-train-model`, `risk-fetch-financials`, … (khai báo trong `pyproject.toml` → `[project.scripts]`).
 
+### Simulation Lab — phiên bản, backtest và chạy giấy
+
+Mở [Thiết kế backtest](http://localhost:8000/backtest-studio) hoặc bấm **Thiết kế backtest** trên thanh công cụ Paper Trading hay Quanta Studio. Chọn mô hình, nhập quy tắc, mã cổ phiếu, khoảng ngày, vốn và trượt giá rồi bấm **Chạy backtest**. Kết quả nến ngày được lưu theo phiên bản tài khoản. Ở Quanta Studio, nút **Chạy backtest** chạy trực tiếp cấu hình hiện tại và mở báo cáo; khung giờ và tuần dùng phép mô phỏng trên dữ liệu biểu đồ. Từ kết quả đã lưu, **Chạy paper phiên bản này** mở một tài khoản giấy độc lập. Mục **Theo dõi** hiển thị tài sản, vị thế, tín hiệu/lệnh, giá và phí, cùng các thao tác tạm dừng, tiếp tục và kết thúc. Bản lưu cũ của trình duyệt vẫn mở được qua **Bản lưu trên thiết bị**.
+
+Worker chạy trong API khi module Simulation Lab được bật, kiểm tra nến cổ phiếu Việt Nam theo phút. Tín hiệu dùng nến ngày đã đóng theo giờ Việt Nam; lệnh giấy dùng giá mở cửa của phiên đủ điều kiện khi nguồn đã cung cấp giá. Khi chỉ nhận dữ liệu cuối ngày, giờ ghi nhận có thể muộn hơn giờ mở cửa. Tắt worker trong môi trường thử bằng `ENABLE_QUANTA_PAPER_WORKER=0`. Chạy backend ngoài Docker cần Node.js 20+ trong PATH để dùng cùng bộ thực thi Quanta với frontend; image Docker đã cài runtime. [Phạm vi kiểm chứng V1](docs/project/memory/sessions/2026-11-26-quanta-workspace-v1.md)
+
 ### BCTC Practice Lab
 
 Tab **Thực hành chỉ số** mô phỏng đường đi có thể kiểm chứng từ khoản mục raw

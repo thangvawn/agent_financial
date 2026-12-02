@@ -1,0 +1,76 @@
+/* Vela-style Quant AI Agent left panel shared across Simulation Lab */
+.pt-quant {
+  width: clamp(272px, 24vw, 352px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--pt-panel);
+  border-right: 1px solid var(--pt-rule);
+}
+
+.pt-quant-head-actions { display: flex; align-items: center; gap: 4px; }
+.pt-quant-source {
+  padding: 1px 6px; border-radius: 4px; border: 1px solid var(--pt-rule);
+  background: var(--pt-chart); color: var(--pt-muted); font-size: 10px; font-weight: 600;
+}
+
+.pt-quant-thread {
+  flex: 1; min-height: 0; overflow-y: auto; padding: 14px 14px 10px;
+  display: flex; flex-direction: column; gap: 12px; scrollbar-width: thin;
+}
+
+.pt-quant-welcome { margin: auto 0; text-align: center; display: grid; gap: 14px; }
+.pt-quant-welcome h2 { margin: 0; font-size: 19px; font-weight: 560; letter-spacing: -0.03em; color: var(--pt-ink); }
+.pt-quant-msg { display: grid; gap: 6px; font-size: 12.5px; line-height: 1.5; }
+.pt-quant-msg.is-user {
+  align-self: flex-end; max-width: 90%; padding: 8px 11px; border-radius: 10px;
+  background: var(--pt-control); border: 1px solid var(--pt-rule); color: var(--pt-ink);
+}
+.pt-quant-msg.is-assistant { color: var(--pt-ink); padding: 2px 0; }
+.pt-quant-msg p { margin: 0; }
+.pt-quant-bullets { margin: 0; padding-left: 16px; color: var(--pt-muted); font-size: 11.5px; display: grid; gap: 3px; }
+
+.pt-quant-code {
+  margin: 2px 0 0; padding: 8px 9px; border-radius: 6px; border: 1px solid var(--pt-rule);
+  background: var(--pt-chart); color: var(--pt-ink); font-family: var(--font-mono, monospace);
+  font-size: 10.5px; line-height: 1.45; max-height: 128px; overflow: auto; white-space: pre;
+}
+
+.pt-quant-cta {
+  justify-self: start; display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 10px; border-radius: 5px; background: var(--pt-active); color: var(--pt-active-ink);
+  font-size: 11.5px; font-weight: 620; border: 0; cursor: pointer;
+}
+.pt-quant-cta:hover { opacity: 0.88; }
+
+.pt-quant-composer {
+  padding: 10px 12px 12px; border-top: 1px solid var(--pt-rule);
+  display: grid; gap: 8px; background: var(--pt-panel);
+}
+.pt-quant-composer form {
+  background: var(--pt-chart); border: 1px solid var(--pt-rule); border-radius: 12px;
+  padding: 8px 10px; display: grid; gap: 6px;
+}
+.pt-quant-composer form:focus-within { border-color: var(--pt-muted); }
+.pt-quant-composer textarea {
+  width: 100%; border: 0; background: transparent; color: var(--pt-ink);
+  font: inherit; font-size: 12.5px; resize: none; outline: none; min-height: 36px; max-height: 92px;
+}
+.pt-quant-compose-foot { display: flex; align-items: center; justify-content: space-between; }
+.pt-quant-model-tag {
+  font-size: 10.5px; color: var(--pt-muted); padding: 2px 7px;
+  border-radius: 999px; border: 1px solid var(--pt-rule); background: var(--pt-panel);
+}
+.pt-quant-send {
+  width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--pt-active); color: var(--pt-active-ink); border: 0; padding: 0; cursor: pointer;
+}
+.pt-quant-send:disabled { opacity: 0.35; cursor: default; }
+
+.pt-prompts { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+.pt-prompts button {
+  color: var(--pt-muted); border: 1px solid var(--pt-rule); border-radius: 999px;
+  background: var(--pt-chart); font-size: 11px; padding: 4px 9px; cursor: pointer;
+}
+.pt-prompts button:hover { color: var(--pt-ink); background: var(--pt-control); }
+.pt-quant-foot { color: var(--pt-muted); font-size: 10px; text-align: center; line-height: 1.35; }

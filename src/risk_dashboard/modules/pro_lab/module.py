@@ -7,7 +7,13 @@ from risk_dashboard.modules.pro_lab.api.admin import router as admin_router
 from risk_dashboard.modules.pro_lab.api.ai import router as ai_router
 from risk_dashboard.modules.pro_lab.api.agent_router import router as agent_router
 
+from risk_dashboard.modules.pro_lab.api.quanta_workspace import router as quanta_router
+
+from risk_dashboard.modules.pro_lab.api.trading_office import router as office_router
+
 public_router = APIRouter()
+public_router.include_router(office_router)
+public_router.include_router(quanta_router)
 public_router.include_router(base_public_router)
 public_router.include_router(agent_router, prefix="/simulation/agent")
 public_router.include_router(agent_router, prefix="/api/v1/public/simulation/agent")

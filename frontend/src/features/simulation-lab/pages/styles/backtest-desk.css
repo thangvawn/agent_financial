@@ -1,0 +1,106 @@
+/* The designer and the report share the chart, text and control tokens of Paper Trading. */
+.quanta-simulation-lab .bt-desk {
+  --bt-space:clamp(16px,2.1vw,28px);
+  width:min(1016px,calc(100vw - 40px)); max-width:none; max-height:min(920px,calc(100dvh - 40px));
+  box-sizing:border-box; border:1px solid var(--pt-rule); border-radius:14px;
+  background:var(--pt-panel); box-shadow:0 20px 90px #0005;
+  font:13px/1.45 var(--font-sans,Inter,sans-serif); font-variant-numeric:tabular-nums; color-scheme:dark;
+}
+[data-theme=light] .quanta-simulation-lab .bt-desk {color-scheme:light}
+.bt-desk::backdrop {background:rgb(10 13 20 / 64%);backdrop-filter:blur(3px)}
+.bt-desk *, .bt-desk *::before, .bt-desk *::after {box-sizing:border-box}
+.bt-desk .pt-modal-head {padding:15px var(--bt-space) 9px;height:auto;flex:none;border:0}
+.bt-desk-title,.bt-desk .strategy-tabs button,.bt-desk :is(.pt-btn-primary,.pt-btn-ghost,.strategy-legacy),.bt-section-title {display:inline-flex;align-items:center;gap:8px}
+.bt-desk-title {gap:12px}
+.bt-desk-icon {display:grid;place-items:center;width:42px;height:42px;background:color-mix(in srgb,var(--pt-up) 12%,var(--pt-chart));color:var(--pt-up);border:1px solid color-mix(in srgb,var(--pt-up) 30%,var(--pt-rule));border-radius:10px}
+.bt-context,.bt-ticker {font-size:11px;font-weight:600;letter-spacing:.035em;color:var(--pt-muted)}
+.bt-desk .pt-modal-head h3 {font-size:22px;line-height:1.22;letter-spacing:-.035em;font-weight:650}
+.bt-desk .pt-modal-close {width:36px;height:36px}
+.bt-desk .strategy-tabs {gap:18px;padding:0 var(--bt-space);flex:none}
+.bt-desk .strategy-tabs button {position:relative;padding:11px 1px 12px;border:0;border-radius:0;background:transparent;font:600 12px/1.4 var(--font-sans,sans-serif)}
+.bt-desk .strategy-tabs button[aria-pressed=true] {background:transparent;color:var(--pt-ink)}
+.bt-desk .strategy-tabs button[aria-pressed=true]::after {position:absolute;content:'';inset:auto 0 -1px;height:2px;background:var(--pt-up)}
+.bt-desk .pt-modal-body {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0}
+.bt-desk .bt-setup {display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:0;margin:0}
+.bt-setup fieldset {display:grid;align-content:start;gap:13px;margin:0;padding:20px var(--bt-space) 23px;min-width:0;border:0;}
+.bt-setup .bt-market-column {border-left:1px solid var(--pt-rule);background:var(--pt-chart)}
+.bt-section-title,.bt-rule-heading {color:var(--pt-ink);margin:0;font-size:15px;line-height:1.35;font-weight:630;letter-spacing:-.012em}
+.bt-section-title {margin-bottom:2px}.bt-section-title svg {color:var(--pt-muted)}
+.bt-section-title small {margin-left:auto;font:500 11px var(--font-sans,sans-serif);color:var(--pt-muted)}
+.bt-desk .strategy-form label {font:550 12px/1.4 var(--font-sans,sans-serif);color:var(--pt-muted);gap:5px}
+.bt-desk .strategy-form :is(input:not([type=checkbox]),select,textarea) {background:var(--pt-panel);border:1px solid var(--pt-rule);color:var(--pt-ink);border-radius:6px;min-width:0;width:100%;height:36px;padding:6px 10px;font:500 14px/1.35 var(--font-sans,sans-serif);box-shadow:none}
+.bt-desk .bt-config-column :is(input:not([type=checkbox]),select,textarea) {background:var(--pt-chart)}
+.bt-desk .strategy-form textarea {height:220px;font:12px/1.6 var(--font-mono,monospace);resize:vertical}
+.bt-desk :is(button,summary,input,textarea,select):focus-visible {outline:2px solid var(--pt-up);outline-offset:2px}
+.bt-desk button:disabled {opacity:.5;cursor:wait}
+.bt-desk .backtest-rules {padding:0;border:0;gap:12px;display:grid}
+.bt-desk .backtest-rule-fields,.bt-desk .strategy-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;align-items:end}
+.bt-desk .strategy-pair>label {min-width:0}
+.bt-desk .bt-model-note {color:var(--pt-muted);margin:-4px 0 0;font-size:12px;line-height:1.55}
+.bt-rule-heading {border-top:1px solid var(--pt-rule);padding-top:15px;margin-top:3px;font-size:14px}
+.bt-market-preview {min-width:0;margin:0;border-block:1px solid var(--pt-rule);padding:9px 0 7px}
+.bt-market-preview figcaption,.bt-price-range {display:flex;gap:8px;align-items:center;justify-content:space-between;color:var(--pt-muted);font-size:11px}
+.bt-price {display:flex;align-items:baseline;gap:10px}.bt-price strong {color:var(--pt-ink);font-size:22px;letter-spacing:-.03em}
+.bt-price>span {font-size:12px;font-weight:600}.bt-price .negative {color:var(--pt-down)}.bt-price .positive {color:var(--pt-up)}
+.bt-price-chart {height:76px;min-width:0}.bt-chart-status {display:grid;place-items:center;min-height:65px;color:var(--pt-muted);font-size:12px}
+.bt-desk-footer {flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px var(--bt-space);border-top:1px solid var(--pt-rule);background:var(--pt-panel)}
+.bt-order-summary {display:grid;gap:1px;color:var(--pt-muted);font-size:11px}
+.bt-order-summary strong {font-size:16px;font-weight:650;color:var(--pt-ink)}
+.bt-footer-actions {display:flex;gap:8px}
+.bt-desk :is(.pt-btn-ghost,.pt-btn-primary) {justify-content:center;min-height:36px;padding:7px 13px;font-size:12px;font-weight:600}
+.bt-desk .pt-btn-ghost:hover {background:var(--pt-rule)}
+.bt-desk .pt-btn-primary:hover {filter:brightness(.9)}
+.bt-form-error {width:100%;margin:0;color:var(--pt-down);font-size:13px}
+.bt-desk.strategy-results .pt-modal-body {padding:18px var(--bt-space)}
+.bt-result-title {display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px}
+.bt-result-title h3 {font-size:21px;line-height:1.35;margin:3px 0;letter-spacing:-.025em}
+.bt-result-title h3 small {font-size:12px;font-weight:500;color:var(--pt-muted);vertical-align:middle}
+.bt-desk .bt-result-title p {margin:0;font-size:12px}
+.bt-desk .paper-ledger-tabs {display:flex;gap:4px;flex-wrap:wrap;margin:0 0 9px}
+.bt-desk .paper-ledger-tabs button,.bt-desk .filter-pills button {background:transparent;color:var(--pt-muted);border:0;border-radius:5px;padding:6px 10px;cursor:pointer;font-size:12px}
+.bt-desk .paper-ledger-tabs [aria-pressed=true],.bt-desk .filter-pills .active {background:var(--pt-control);color:var(--pt-ink)}
+.bt-desk .backtest-performance {border:1px solid var(--pt-rule);border-radius:8px;overflow:hidden}
+.bt-desk .tearsheet-trades-section {min-width:0}.bt-desk .trades-table-wrap {max-width:100%;overflow:auto}
+.bt-desk .trades-table {border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}
+.bt-desk .trades-table :is(th,td) {padding:8px;text-align:right;border-bottom:1px solid var(--pt-rule)}
+.bt-desk .trades-table th {color:var(--pt-muted);font-weight:550}
+.bt-desk .bt-paper-form {display:flex;align-items:end;flex-wrap:wrap;border-top:1px solid var(--pt-rule);padding-top:13px}
+.bt-desk .strategy-version,.bt-desk .strategy-legacy {margin:6px var(--bt-space)}
+.bt-library-empty {padding:38px var(--bt-space);display:grid;justify-items:center;color:var(--pt-muted);gap:10px}
+.bt-library-empty h4 {margin:0;color:var(--pt-ink)}
+@media(max-width:700px) {
+ .quanta-simulation-lab .bt-desk {width:100vw;height:100dvh;max-height:100dvh;max-width:100vw;margin:0;border:0;border-radius:0}
+ .bt-desk .bt-setup {grid-template-columns:1fr}
+ .bt-desk .bt-market-column {border-left:0;border-top:1px solid var(--pt-rule)}
+ .bt-desk .pt-modal-body {flex:1;min-height:0}
+ .bt-desk .pt-modal-head {padding-block:12px 6px}
+ .bt-desk-footer {padding:9px var(--bt-space) max(10px,env(safe-area-inset-bottom))}
+ .bt-setup fieldset {padding-block:17px;gap:12px}
+ .bt-desk .bt-result-title {align-items:start;flex-wrap:wrap}
+ .bt-desk .strategy-form :is(input:not([type=checkbox]),select,textarea) {font-size:16px;min-height:40px}
+ .bt-desk :is(.pt-btn-primary,.pt-btn-ghost,.pt-modal-close,.strategy-tabs button) {min-height:40px}
+ .bt-desk .bt-footer-actions {flex:1;justify-content:flex-end}
+ .bt-order-summary {width:100%;display:flex;justify-content:space-between;align-items:baseline}
+ .bt-order-summary strong {font-size:14px}
+ .bt-footer-actions button {flex:1}
+}
+@media(prefers-reduced-motion:no-preference) {
+ .bt-desk[open] {animation:bt-open 140ms ease-out}
+ @keyframes bt-open {from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+}
+.bt-desk .bt-section-head {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bt-desk .bt-section-title {background:transparent;box-shadow:none;padding:0}
+.bt-desk .bt-market-jump {display:none}
+.bt-strategy-name {border-top:1px solid var(--pt-rule);padding-top:12px}
+.bt-periods {display:flex;align-items:center;gap:5px}
+.bt-periods>span {margin-right:auto;font-size:12px;font-weight:600;color:var(--pt-ink)}
+.bt-periods button,.bt-desk .bt-market-jump {background:var(--pt-control);border:1px solid var(--pt-rule);color:var(--pt-ink);padding:3px 7px;border-radius:4px;font-size:11px;cursor:pointer}
+.bt-periods button:hover,.bt-desk .bt-market-jump:hover {border-color:var(--pt-muted)}
+.bt-desk .filter-pills {flex-wrap:wrap}
+@media(min-width:701px) {.bt-price-chart {height:98px}}
+@media(max-width:700px) {
+ .bt-desk .bt-market-jump {display:inline-block;min-height:32px}
+ .bt-periods button {min-height:32px}
+ .bt-desk .pt-modal-body {padding-inline:0}
+ .bt-desk.strategy-results .pt-modal-body {padding-inline:var(--bt-space)}
+}

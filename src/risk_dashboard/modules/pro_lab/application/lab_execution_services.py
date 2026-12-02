@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from risk_dashboard.engines.quant.backtest_validation import validate_backtest_window
 from risk_dashboard.modules.analytics_monitoring.application.emitter import emit_product_event
 from risk_dashboard.modules.pro_lab.application.service_mappers import (
     _build_offline_backtest_result,
@@ -56,6 +57,7 @@ class RunBacktestLab:
             raise ValueError("Không tìm thấy blueprint cho user này.")
         start_day = _parse_iso_date(start_date, field_name="start_date")
         end_day = _parse_iso_date(end_date, field_name="end_date")
+        timeframe = validate_backtest_window(start_day, end_day, timeframe)
         from risk_dashboard.modules.pro_lab.application import services as _services_facade
 
         try:

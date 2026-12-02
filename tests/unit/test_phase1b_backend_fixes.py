@@ -54,7 +54,7 @@ def test_derivatives_feed_reports_realtime_when_discovery_and_1m_bars_succeed(
         if url == derivatives_feed._CONTRACTS_URL:
             return _Resp([{"type": "VN30F1M", "symbol": "VN30F2611", "marketPrice": 1350.0}])
         assert url == derivatives_feed._INTRADAY_URL
-        return _Resp([{"t": 1, "o": 1348, "h": 1352, "l": 1347, "c": 1351, "v": 500}])
+        return _Resp([{"t": int(derivatives_feed.time.time()), "o": 1348, "h": 1352, "l": 1347, "c": 1351, "v": 500}])
 
     monkeypatch.setattr(derivatives_feed.requests, "get", fake_get)
     payload = derivatives_feed.fetch_derivatives_snapshot(vn30_price=1345.0)

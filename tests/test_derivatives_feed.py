@@ -22,7 +22,7 @@ def test_derivatives_feed_returns_all_standard_contracts_without_synthetic_value
             raise RuntimeError("contracts discovery unavailable")
         assert url == derivatives_feed._INTRADAY_URL
         assert params["symbol"] in {"VN30F1M", "VN30F2M", "VN30F1Q", "VN30F2Q"}
-        return _Response([{"t": 1, "o": 1320, "h": 1325, "l": 1318, "c": 1322, "v": 1200}])
+        return _Response([{"t": int(derivatives_feed.time.time()), "o": 1320, "h": 1325, "l": 1318, "c": 1322, "v": 1200}])
 
     monkeypatch.setattr(derivatives_feed.requests, "get", fake_get)
     payload = derivatives_feed.fetch_derivatives_snapshot(vn30_price=1320)
@@ -34,3 +34,26 @@ def test_derivatives_feed_returns_all_standard_contracts_without_synthetic_value
     }
     assert all(item["price"] == 1322 for item in payload["items"])
     assert all(item["basis"] == 2 for item in payload["items"])
+
+
+def test_directory_and_no_bar_do_not_claim_realtime(monkeypatch, tmp_path):
+    monkeypatch.setattr(derivatives_feed, "_CACHE_PATH", tmp_path / "snapshot.json")
+    monkeypatch.setattr(derivatives_feed, "_discover_contracts", lambda: {
+        name: {"symbol": name + "-NOV", "marketPrice": 1000, "modifiedDate": "2026-10-01T01:00:00"}
+        for name, _ in derivatives_feed.CONTRACTS
+    })
+    monkeypatch.setattr(derivatives_feed, "_latest_bar", lambda *args, **kwargs: None)
+    result = derivatives_feed.fetch_derivatives_snapshot()
+    assert result["stale"] and result["freshness"] == "stale"
+    assert all(row["price"] == 1000 and row["source"] == "entrade_derivatives" for row in result["items"])
+
+
+def test_columnar_minute_bars_use_quote_time_and_keep_volume(monkeypatch, tmp_path):
+    monkeypatch.setattr(derivatives_feed, "_CACHE_PATH", tmp_path / "snapshot.json")
+    monkeypatch.setattr(derivatives_feed, "_discover_contracts", lambda: {})
+    stamp = int(derivatives_feed.time.time()) - 3600
+    monkeypatch.setattr(derivatives_feed.requests, "get", lambda *args, **kwargs:
+                        _Response({"c": [1200, 1205], "v": [7, 3], "t": [stamp - 60, stamp]}))
+    result = derivatives_feed.fetch_derivatives_snapshot()
+    assert result["freshness"] == "stale"
+    assert all(x["price"] == 1205 and x["volume"] == 3 and x["quote_time"] == stamp for x in result["items"])

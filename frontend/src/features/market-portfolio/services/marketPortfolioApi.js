@@ -40,7 +40,7 @@ export async function fetchMpOrders(sessionId) {
   return expectJson(response)
 }
 
-export async function placeMpOrder(sessionId, { symbol, side, orderType, quantity, limitPrice }) {
+export async function placeMpOrder(sessionId, { symbol, side, orderType, quantity, limitPrice, clientOrderId }) {
   const response = await authenticatedFetch(`${BASE}/orders`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -49,6 +49,7 @@ export async function placeMpOrder(sessionId, { symbol, side, orderType, quantit
       symbol,
       side,
       order_type: orderType,
+      ...(clientOrderId ? { client_order_id: clientOrderId } : {}),
       quantity: Number(quantity),
       limit_price: orderType === 'LO' ? Number(limitPrice) : null,
     }),
@@ -90,7 +91,7 @@ export async function fetchMpCompanyShareholders(symbol, { signal } = {}) {
 }
 
 export async function fetchMpDerivativesSnapshot() {
-  const response = await fetch(`${BASE}/market-data/derivatives/snapshot`)
+  const response = await fetch(`${BASE}/market-data/derivatives/snapshot`, { signal: AbortSignal.timeout(15000) })
   return expectJson(response)
 }
 
@@ -106,4 +107,16 @@ export async function fetchMpCryptoSnapshot({ signal } = {}) {
 export async function fetchMpCommoditiesSnapshot({ signal, refresh = false } = {}) {
   const response = await fetch(`${BASE}/market-data/commodities/snapshot${refresh ? '?refresh=true' : ''}`, { signal, cache: 'no-store' })
   return expectJson(response)
+}
+
+export async function fetchPaperDesk(sessionId, symbol, signal) {
+  return expectJson(await authenticatedFetch(`${BASE}/paper-desk/${encodeURIComponent(symbol)}`, { signal, cache: 'no-store' }, sessionId))
+}
+
+export async function recheckMpOrder(sessionId, orderId) {
+  return expectJson(await authenticatedFetch(`${BASE}/orders/${encodeURIComponent(orderId)}/recheck`, { method: 'POST' }, sessionId))
+}
+
+export async function checkPaperLimits(sessionId, symbol, signal) {
+  return expectJson(await authenticatedFetch(`${BASE}/paper-desk/${encodeURIComponent(symbol)}/check`, { method: 'POST', signal }, sessionId))
 }

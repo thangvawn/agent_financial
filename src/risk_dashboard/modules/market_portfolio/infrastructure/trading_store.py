@@ -37,11 +37,28 @@ class TradingStoreMixin:
                 SELECT order_id, user_id, symbol, side, order_type, quantity, limit_price,
                        status, filled_qty, filled_price, created_at, updated_at, filled_at
                 FROM mp_orders WHERE user_id = ?
-                ORDER BY created_at DESC LIMIT ?
+                ORDER BY created_at DESC, rowid DESC LIMIT ?
                 """,
                 (user_id, limit),
             ).fetchall()
         return [_order_from_row(row) for row in rows]
+
+    def open_orders(self, user_id: str) -> list[PaperOrder]:
+        with open_app_state_db() as conn:
+            rows = conn.execute(
+                "SELECT * FROM mp_orders WHERE user_id = ? AND status = 'OPEN' ORDER BY created_at, rowid",
+                (user_id,),
+            ).fetchall()
+        return [_order_from_row(row) for row in rows]
+
+    def cancel_open_order(self, user_id: str, order_id: str, now: str) -> bool:
+        with open_app_state_db() as conn:
+            changed = conn.execute(
+                "UPDATE mp_orders SET status = 'CANCELLED', updated_at = ? WHERE user_id = ? AND order_id = ? AND status = 'OPEN'",
+                (now, user_id, order_id),
+            ).rowcount
+            conn.commit()
+        return changed == 1
 
     def get_order(self, user_id: str, order_id: str) -> PaperOrder | None:
         with open_app_state_db() as conn:
@@ -55,7 +72,11 @@ class TradingStoreMixin:
             ).fetchone()
         return _order_from_row(row) if row else None
 
-    def save_order(self, order: PaperOrder) -> PaperOrder:
+    def save_order(self, order: PaperOrder, *, insert_only: bool = False) -> PaperOrder:
+        on_conflict = "DO NOTHING" if insert_only else """DO UPDATE SET
+            status = excluded.status, filled_qty = excluded.filled_qty,
+            filled_price = excluded.filled_price, updated_at = excluded.updated_at,
+            filled_at = excluded.filled_at"""
         with open_app_state_db() as conn:
             conn.execute(
                 """
@@ -63,11 +84,7 @@ class TradingStoreMixin:
                     order_id, user_id, symbol, side, order_type, quantity, limit_price,
                     status, filled_qty, filled_price, created_at, updated_at, filled_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(order_id) DO UPDATE SET
-                    status = excluded.status, filled_qty = excluded.filled_qty,
-                    filled_price = excluded.filled_price, updated_at = excluded.updated_at,
-                    filled_at = excluded.filled_at
-                """,
+                ON CONFLICT(order_id) """ + on_conflict,
                 (
                     order.order_id, order.user_id, order.symbol, order.side, order.order_type,
                     order.quantity, order.limit_price, order.status, order.filled_qty,

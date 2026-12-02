@@ -1,18 +1,19 @@
 import {bookSourceKey,mergeBookCatalog,cachedBookCheck,matchesBookFormat} from '../services/bookAvailability'
 import {useLibrarySourceChecks} from '../hooks/useBookAvailability'
 import { useEffect, useMemo, useState } from 'react'
-import { BookOpen, FileText, Layers, Search, Sparkles } from 'lucide-react'
 
 import { FULL_PDF_BOOKS } from '../content/fullPdfBooks'
 import { DEMO_BOOKS, normalizeDbBook } from '../content/courseCatalogData'
-import { DOCUMENT_FOLDERS, DOCUMENT_TYPES, matchesFolder, normalizeDbPaper } from '../content/paperCatalogData'
+import { DOCUMENT_FOLDERS, matchesFolder, normalizeDbPaper } from '../content/paperCatalogData'
 import { fetchLearningCatalog } from '../services/learningApi'
+import LearnSectionHeader from './LearnSectionHeader'
+import { DocumentToolbar } from './DocumentToolbar'
 import BookCardItem from './BookCardItem'
 import BookTakeawaysModal from './BookTakeawaysModal'
-import DocumentFolderNav from './DocumentFolderNav'
 import PaperCard from './PaperCard'
 import PaperDetailModal from './PaperDetailModal'
 import './document-library.css'
+import './document-redesign.css'
 
 export default function DocumentLibrary({ onOpenBook, onUpload, library, onShowShelf }) {
   const [books, setBooks] = useState([])
@@ -41,7 +42,7 @@ export default function DocumentLibrary({ onOpenBook, onUpload, library, onShowS
         ? resBooks.items.map(normalizeDbBook).filter(Boolean)
         : []
       const combinedBooks = mergeBookCatalog([...FULL_PDF_BOOKS, ...rawBooks, ...DEMO_BOOKS])
-      if(resBooks.warning || resPapers.warning) setCatalogNotice('Chưa tải được đầy đủ catalog. Các tài liệu có sẵn vẫn được hiển thị và kiểm tra nguồn.')
+      if(resBooks.warning || resPapers.warning) setCatalogNotice('Chưa tải được toàn bộ danh mục. Bạn vẫn có thể mở các tài liệu có sẵn.')
       setBooks(combinedBooks.map((b) => ({ ...b, type: 'book' })))
 
       const rawPapers = Array.isArray(resPapers?.items) && resPapers.items.length > 0
@@ -68,7 +69,7 @@ export default function DocumentLibrary({ onOpenBook, onUpload, library, onShowS
   const filteredItems = useMemo(() => {
     const formatBooks = books.filter(book => matchesBookFormat(book, bookFormat, displayChecks[bookSourceKey(book)] || cachedBookCheck(bookSourceKey(book))))
     let pool = docType === 'book' ? formatBooks : docType === 'paper' ? papers : [...formatBooks, ...papers]
-    if(sourceFilter!=='all') pool=pool.filter(item=>item.type==='book' && (displayChecks[bookSourceKey(item)]?.status || cachedBookCheck(bookSourceKey(item))?.status || 'unchecked')===sourceFilter)
+    if(docType !== 'paper' && sourceFilter !== 'all') pool=pool.filter(item=>item.type==='book' && (displayChecks[bookSourceKey(item)]?.status || cachedBookCheck(bookSourceKey(item))?.status || 'unchecked')===sourceFilter)
     if (activeFolderId !== 'all') {
       pool = pool.filter((it) => matchesFolder(it, activeFolderId))
     }
@@ -78,7 +79,12 @@ export default function DocumentLibrary({ onOpenBook, onUpload, library, onShowS
         `${it.title || ''} ${it.author || ''} ${it.summary || ''} ${it.abstract || ''}`.toLowerCase().includes(q)
       )
     }
-    return pool
+    const rank = (item) => {
+      if (item.type !== 'book') return 1
+      const st = displayChecks[bookSourceKey(item)]?.status || cachedBookCheck(bookSourceKey(item))?.status || 'unchecked'
+      return st === 'ready' ? 0 : st === 'missing' || st === 'invalid' ? 2 : 1
+    }
+    return [...pool].sort((a, b) => rank(a) - rank(b))
   }, [books, papers, docType, activeFolderId, search, sourceFilter, displayChecks, bookFormat])
 
   const filterScope = `${docType}:${activeFolderId}:${search}:${sourceFilter}:${bookFormat}`
@@ -102,85 +108,35 @@ export default function DocumentLibrary({ onOpenBook, onUpload, library, onShowS
 
   return (
     <div className="lh-doc-library">
-      {/* Header with high-level metrics */}
-      <div className="lh-doc-library__header">
-        <div>
-          <h2 className="lh-section__title" style={{ margin: 0 }}>
-            Thư viện Tri thức & Nghiên cứu Tài chính
-            <span className="lh-section__count">{filteredItems.length}</span>
-          </h2>
-          <p className="lh-section__subtitle" style={{ marginTop: '0.25rem' }}>
-            Mở sách PDF toàn văn, đọc và tải về. Chọn loại bản đọc để xem thêm tài liệu khác.
-          </p>
-        </div>
-        <div className="lh-doc-library__stats">
-          <button type="button" className="lhc-btn lhc-btn--primary" onClick={onUpload}>Thêm tài liệu</button>
-          <button type="button" className="lhc-btn lhc-btn--outline" onClick={onShowShelf}>Kệ sách của tôi</button>
-          <span className="lh-doc-stat-pill">
-            <BookOpen size={14} /> Sách: <strong>{books.length}</strong>
-          </span>
-          <span className="lh-doc-stat-pill">
-            <FileText size={14} /> Paper: <strong>{papers.length}</strong>
-          </span>
-          <span className="lh-doc-stat-pill">
-            <Sparkles size={14} /> Thư mục: <strong>{DOCUMENT_FOLDERS.length - 1}</strong>
-          </span>
-        </div>
-      </div>
-
-      {/* Controls Bar: Type switcher + Search box */}
-      <div className="lh-doc-controls-bar">
-        <div className="lh-doc-type-tabs" role="tablist" aria-label="Loại học liệu">
-          {DOCUMENT_TYPES.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={docType === t.id}
-              className={`lh-doc-type-tab ${docType === t.id ? 'is-active' : ''}`}
-              onClick={() => setDocType(t.id)}
-            >
-              {t.id === 'all' && <Layers size={14} />}
-              {t.id === 'book' && <BookOpen size={14} />}
-              {t.id === 'paper' && <FileText size={14} />}
-              <span>{t.label}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="lhc-search-box" style={{ maxWidth: '320px', marginLeft: 'auto' }}>
-          <Search size={15} className="lhc-search-box__icon" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label="Tìm sách và tài liệu"
-            placeholder="Tìm theo tên sách, tác giả, abstract..."
-            className="lhc-search-box__input"
-          />
-        </div>
-      </div>
-
-      <div className="lh-source-toolbar">
-        <div><strong>{readable} PDF toàn văn đọc được</strong><span> · Đã kiểm tra {checked}/{books.length} nguồn sách</span><p>Đang xác định bản PDF trong danh mục. Trạng thái phản ánh lần kiểm tra gần nhất.</p></div>
-        {docType!=='paper' && <label>Loại bản đọc <select value={bookFormat} onChange={event=>setBookFormat(event.target.value)} aria-label="Loại bản đọc">
-          <option value="pdf">PDF toàn văn</option><option value="notes">Ghi chú & tài liệu mẫu</option><option value="all">Tất cả định dạng</option>
-        </select></label>}
-        <label>Trạng thái sách <select value={sourceFilter} onChange={event=>setSourceFilter(event.target.value)} aria-label="Lọc trạng thái nguồn sách">
-          <option value="all">Tất cả</option><option value="ready">Đã kiểm tra · đọc được</option><option value="missing">Không còn tại nguồn</option><option value="restricted">Hạn chế truy cập</option><option value="unavailable">Tạm chưa kết nối</option><option value="invalid">Nguồn không hợp lệ</option><option value="load_failed">Chưa mở được tài liệu</option><option value="external">Xem tại nguồn</option><option value="too_large">Trên 40 MB · mở tại nguồn</option><option value="unchecked">Chưa kiểm tra</option>
-        </select></label>
-        <button type="button" className="lhc-btn lhc-btn--outline" onClick={()=>setScan(scanning?{all:false,startedAt:0}:{all:true,startedAt:Date.now()})}>{scanning?`Dừng kiểm tra (${completed}/${books.length})`:'Kiểm tra lại toàn bộ sách'}</button>
-      </div>
+      <LearnSectionHeader title="Sách & Tài liệu" count={isLoading ? null : filteredItems.length}
+        description="Tìm sách và bài nghiên cứu theo chủ đề, mở để đọc hoặc lưu vào kệ cá nhân.">
+        <button type="button" className="lhc-btn lhc-btn--outline" onClick={onShowShelf}>Kệ sách của tôi</button>
+        <button type="button" className="lhc-btn lhc-btn--primary" onClick={onUpload}>Thêm tài liệu</button>
+      </LearnSectionHeader>
+      <DocumentToolbar
+        docType={docType}
+        onDocTypeChange={setDocType}
+        search={search}
+        onSearchChange={setSearch}
+        activeFolderId={activeFolderId}
+        onFolderChange={setActiveFolderId}
+        folderCounts={folderCounts}
+        bookFormat={bookFormat}
+        onBookFormatChange={setBookFormat}
+        sourceFilter={sourceFilter}
+        onSourceFilterChange={setSourceFilter}
+        checked={checked}
+        readable={readable}
+        booksCount={books.length}
+        scanning={scanning}
+        completed={completed}
+        onToggleScan={() => setScan(scanning ? { all: false, startedAt: 0 } : { all: true, startedAt: Date.now() })}
+      />
+      {docType === 'book' && bookFormat === 'pdf' && books.length > 0 && checked === books.length && !readable &&
+        <p className="lh-library-notice" role="status">Chưa có bản PDF xác nhận mở được. <button type="button" onClick={() => setBookFormat('all')}>Xem các định dạng khác</button></p>}
       {catalogNotice && <p role="status">{catalogNotice}</p>}
       {/* Main Workspace: Sidebar folder nav + Content grid */}
       <div className="lh-doc-workspace">
-        <DocumentFolderNav
-          folders={DOCUMENT_FOLDERS}
-          activeFolderId={activeFolderId}
-          onSelectFolder={setActiveFolderId}
-          counts={folderCounts}
-        />
-
         <div className="lh-doc-content-area">
           {isLoading && books.length === 0 && papers.length === 0 ? (
             <div className="lh-empty-state"><p>Đang đồng bộ dữ liệu thư viện...</p></div>

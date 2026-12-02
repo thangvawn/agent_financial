@@ -6,7 +6,7 @@
 export const QUANTA_SECTIONS = [
   {
     id: 'v2-foundation',
-    title: 'Cơ sở Quanta & Bắt đầu',
+    title: 'Làm quen với Quanta',
     subtitle: 'Cú pháp Story, Tham số, Kiểu dữ liệu',
     icon: 'Sparkles',
     accent: 'cyan',
@@ -21,7 +21,7 @@ export const QUANTA_SECTIONS = [
   },
   {
     id: 'v2-indicators',
-    title: 'Indicators',
+    title: 'Chỉ báo kỹ thuật',
     subtitle: 'Trend, Momentum, Volatility, OHLCV',
     icon: 'BarChart3',
     accent: 'cyan',
@@ -34,7 +34,7 @@ export const QUANTA_SECTIONS = [
   },
   {
     id: 'v2-render',
-    title: 'Khối Render',
+    title: 'Vẽ biểu đồ với render',
     subtitle: 'Plot Story, Band, Anchored, Profile',
     icon: 'Layers',
     accent: 'cyan',
@@ -47,7 +47,7 @@ export const QUANTA_SECTIONS = [
   },
   {
     id: 'v2-act-risk',
-    title: 'Khối Act & Risk',
+    title: 'Lệnh giao dịch và rủi ro',
     subtitle: 'Enter/Close Story, Signal, Position',
     icon: 'Zap',
     accent: 'cyan',
@@ -59,7 +59,7 @@ export const QUANTA_SECTIONS = [
   },
   {
     id: 'v2-advanced-ai',
-    title: 'Nâng cao & AI Tooling',
+    title: 'Công cụ nâng cao',
     subtitle: 'Bẫy thường gặp (Pitfalls) và AI Codegen',
     icon: 'GraduationCap',
     accent: 'cyan',

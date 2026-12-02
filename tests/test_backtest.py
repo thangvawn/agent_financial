@@ -88,14 +88,18 @@ def test_compute_buy_and_hold_phase1_metrics_no_benchmark():
     assert out["metrics"]["concentration_herfindahl"] == pytest.approx(0.5)
 
 
-def test_volume_btc_stoploss_strategy_hits_stop_loss():
+@pytest.mark.parametrize("exit_open,exit_high,exit_low,exit_close,expected_return", [
+    (100, 101, 95, 96, -4.0),
+    (90, 92, 89, 91, -10.0),
+])
+def test_volume_btc_stoploss_strategy_hits_stop_loss(exit_open, exit_high, exit_low, exit_close, expected_return):
     idx = pd.date_range("2024-01-01", periods=6, freq="B")
     stock = pd.DataFrame(
         {
-            "open": [100, 100, 100, 100, 99, 99],
-            "high": [101, 102, 101, 101, 100, 100],
-            "low": [99, 99, 99, 95, 98, 98],
-            "close": [100, 101, 100, 96, 99, 100],
+            "open": [100, 100, 100, exit_open, 99, 99],
+            "high": [101, 102, 101, exit_high, 100, 100],
+            "low": [99, 99, 99, exit_low, 98, 98],
+            "close": [100, 101, 100, exit_close, 99, 100],
             "volume": [100, 250, 150, 120, 110, 100],
         },
         index=idx,
@@ -119,7 +123,7 @@ def test_volume_btc_stoploss_strategy_hits_stop_loss():
     trade = out["strategy"]["trades"][0]
     assert trade["exit_reason"] == "stop_loss"
     assert trade["entry_date"] == str(idx[2].date())
-    assert trade["return_pct"] == pytest.approx(-4.0)
+    assert trade["return_pct"] == pytest.approx(expected_return)
 
 
 def test_sma_trend_strategy_emits_entry_and_exit_trades():
@@ -147,3 +151,12 @@ def test_sma_trend_strategy_emits_entry_and_exit_trades():
     assert {"open", "high", "low", "close", "sma"}.issubset(candle)
     assert out["portfolio_snapshot"]["total_value"] > 0
     assert out["portfolio_snapshot"]["sleeves"][0]["ticker"] == "AAA"
+
+
+def test_buy_and_hold_keeps_entry_quantities_and_includes_initial_drawdown():
+    dates = pd.bdate_range("2025-01-01", periods=22)
+    prices = pd.DataFrame({"A": [100, 80] + [100] * 20, "B": [100] * 22}, index=dates)
+    result = compute_buy_and_hold(prices, {"A": .5, "B": .5}, 1000000)
+    assert [p["value"] for p in result["series"]["portfolio"][:3]] == [1000000, 900000, 1000000]
+    assert result["metrics"]["total_return_pct"] == 0
+    assert result["metrics"]["max_drawdown_pct"] == -10

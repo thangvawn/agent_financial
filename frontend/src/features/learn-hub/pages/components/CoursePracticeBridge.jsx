@@ -42,7 +42,7 @@ export default function CoursePracticeBridge({ course, activeLesson, compact = f
         <button
           type="button"
           className={`lhc-btn ${plan.primaryLab === 'simulation' ? 'lhc-btn--primary' : 'lhc-btn--outline'}`}
-          onClick={() => navigateToSimulationLab({ ticker: primaryTicker, period: '1y', interval: '1d' })}
+          onClick={() => navigateToSimulationLab({ ticker: primaryTicker, period: '1y', interval: '1d', openBacktest: true })}
         >
           <FlaskConical size={15} />
           <span>Mô phỏng Backtest ({primaryTicker})</span>

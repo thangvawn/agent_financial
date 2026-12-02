@@ -87,6 +87,7 @@ def main(argv=None) -> int:
             "PYTEST_ADDOPTS": "",
             "ENABLE_TELEGRAM_NEWS_SCHEDULER": "0",
             "ENABLE_VN_MARKET_SCHEDULER": "0",
+            "ENABLE_QUANTA_PAPER_WORKER": "0",
             "ENABLE_SOCIAL_WORKER": "0",
             "AI_ASSISTANT_AGENT_ENABLED": "0",
             "API_SECRET_KEY": "",

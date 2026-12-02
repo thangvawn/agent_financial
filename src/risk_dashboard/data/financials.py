@@ -11,7 +11,12 @@ from typing import Any
 
 import pandas as pd
 
-from risk_dashboard.schemas.financials import FinancialDataset, FinancialPeriodData
+from risk_dashboard.schemas.financials import (
+    FinancialDataset,
+    FinancialPeriodData,
+    is_net_sales_label,
+    normalize_financial_period,
+)
 
 
 class FinancialDataError(RuntimeError):
@@ -226,32 +231,6 @@ def _normalize_label(value: Any) -> str:
     return raw
 
 
-def _normalize_period_info(value: Any) -> tuple[str, int | None, int | None]:
-    raw = str(value or "").strip()
-
-    match = re.search(r"Q([1-4])[-/\s]?(\d{4})", raw, re.IGNORECASE)
-    if match:
-        quarter = int(match.group(1))
-        year = int(match.group(2))
-        return f"{year}-Q{quarter}", year, quarter
-
-    match = re.search(r"(\d{4})[-/\s]?Q([1-4])", raw, re.IGNORECASE)
-    if match:
-        year = int(match.group(1))
-        quarter = int(match.group(2))
-        return f"{year}-Q{quarter}", year, quarter
-
-    year_match = re.search(r"(20\d{2})", raw)
-    if year_match:
-        year = int(year_match.group(1))
-        quarter_match = re.search(r"quý\s*([1-4])", raw, re.IGNORECASE)
-        quarter = int(quarter_match.group(1)) if quarter_match else None
-        period = f"{year}-Q{quarter}" if quarter else str(year)
-        return period, year, quarter
-
-    return raw or "unknown", None, None
-
-
 def _to_float(value: Any) -> float | None:
     if value is None or (isinstance(value, float) and pd.isna(value)):
         return None
@@ -274,6 +253,8 @@ def _canonical_metric(metric_name: str) -> str | None:
     label = _normalize_label(metric_name)
     if any(pattern in label for pattern in _IGNORED_LABEL_PATTERNS):
         return None
+    if is_net_sales_label(label):
+        return "net_sales"
     for canonical_name, patterns in _METRIC_PATTERNS:
         if any(pattern in label for pattern in patterns):
             return canonical_name
@@ -281,6 +262,9 @@ def _canonical_metric(metric_name: str) -> str | None:
 
 
 def _assign_metric(bucket: dict[str, Any], metric_name: str, value: float) -> None:
+    if metric_name == "net_sales":
+        bucket["revenue"] = value
+        return
     if metric_name == "debt":
         bucket[metric_name] = float(bucket.get(metric_name, 0.0) + value)
         return
@@ -356,7 +340,7 @@ def _merge_statement_into_periods(period_map: dict[str, dict[str, Any]], stateme
             continue
 
         for period_column in period_columns:
-            period, year, quarter = _normalize_period_info(period_column)
+            period, year, quarter = normalize_financial_period(period_column)
             bucket = period_map.setdefault(period, {"period": period, "year": year, "quarter": quarter})
             value = _to_float(row.get(period_column))
             if value is not None:

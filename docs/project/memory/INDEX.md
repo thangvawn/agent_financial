@@ -1,5 +1,77 @@
 # Project memory
 
+- [Lịch sử chat BCTC, Tin tức và Quant đã chạy trên web, kiểm tra truy cập và ngữ cảnh gửi cho model](sessions/2026-11-29-specialist-chat-history.md)
+
+- [Quyết định thiết kế — lịch sử hội thoại độc lập cho trợ lý BCTC, Tin tức và Quant](sessions/2026-11-29-lich-su-tro-ly-theo-muc.md)
+
+- [AI Simulation Lab — nguồn trả lời Copilot, Sentiment chạy thật và kiểm định nhận định từ Office](sessions/2026-11-29-simulation-ai.md)
+
+- [Đánh giá UI/UX Simulation Lab ngày 29/11 — thứ tự kết quả, quay lại nghiên cứu, chạy giấy, Office và màn hình hẹp](sessions/2026-11-29-simulation-ux.md)
+
+- [Gợi ý mã tài sản và xóa phiên riêng theo tài khoản trong Trading Office và AutoQuant](sessions/2026-11-28-session-assets.md)
+
+- [AutoQuant tự sinh quy tắc từ nến ngày, kiểm định ngoài mẫu và chuyển sang giao dịch giấy trên FPT và HPG](sessions/2026-11-28-autoquant-discovery.md)
+
+- [Sentiment dùng Hacker News và chỉ số BTC Alternative.me, kiểm chứng nguồn thật trong LangGraph](sessions/2026-11-28-office-public-sentiment.md)
+
+- [Công cụ Office: nguồn tin dự phòng theo ngày, kết nối xã hội và lỗi tham số để agent gọi lại](sessions/2026-11-28-office-tool-calls.md)
+
+- [Chat phân tích trên web — bắt đầu phiên bằng nút bấm, xem tin nhắn của agent và báo cáo cuối ngay trong hội thoại](sessions/2026-11-27-office-chat.md)
+
+- [Bản Console trước khi chuyển sang Chat — trao đổi theo từng lượt, lệnh làm việc và báo cáo cuối](sessions/2026-11-27-office-console.md)
+
+- [Bảng phiên và đội ngũ Office — đổi phiên tại chỗ, tìm agent, nhóm thu gọn và một vùng cuộn](sessions/2026-11-27-office-sidebar.md)
+
+- [Trading Office dùng giao diện Paper Trading, ba subtab phân tích và một phiên 3D xuyên suốt](sessions/2026-11-27-office-terminal.md)
+
+- [Điều hướng Simulation Lab theo ba nhóm tác vụ, kiểm chứng liên kết, backtest và chạy giấy trên cổng 8000](sessions/2026-11-27-simulation-navigation.md)
+
+- [Trading Office 3D nguyên bản, phiên phân tích riêng theo tài khoản và OpenAI trực tiếp, đã chạy live trên localhost:8000](sessions/2026-11-27-trading-office.md)
+
+- [Tích hợp AgentTrading AutoQuant vào Simulation Lab, FPT/HPG ngoài mẫu và chạy giấy theo phiên bản, đã phục hồi DB chính và kiểm chứng trên localhost:8000](sessions/2026-11-27-autoquant-integration.md)
+
+- [Khôi phục panel rủi ro, hồ sơ FPT/VCB, reader và lịch Fed, tối ưu tải lịch sử, tình trạng quyền SSI/FHSC](sessions/2026-11-27-data-recovery.md)
+
+- [Nguồn dữ liệu toàn dự án — 33 API local, sổ lỗi theo màn hình, khôi phục backend và sửa nhận diện lỗi Finnhub/phái sinh](../../research/project-data-loading-2026-11-27.md)
+
+- [Nguồn và tốc độ tải nến Simulation Lab — đo API, Chromium và đối chứng 499 phiên FPT, đề xuất theo phạm vi dữ liệu](../../research/simulation-lab-data-2026-11-27.md)
+
+- [Giao diện thiết kế và đọc backtest đồng bộ Paper Trading, đã thử ba kích thước màn hình và API local](sessions/2026-11-27-backtest-desk.md)
+
+- [Nghiên cứu 7 hệ thống backtest và phản hồi cộng đồng, hai ca đối chứng T+2 và khối lượng 0, hướng phát triển Simulation Lab (đề xuất)](../../research/simulation-lab-backtest-2026-11-27.md)
+
+- [Báo cáo backtest trực quan — đường vốn, drawdown, Sharpe và lệnh chốt lời, đã kiểm chứng trên FPT](sessions/2026-11-26-backtest-performance.md)
+
+- [Sửa điểm vào Thiết kế backtest và nút Chạy trong Quanta Studio — đã thử desktop/mobile với API local](sessions/2026-11-26-backtest-entry.md)
+
+- [Simulation Lab V1 — phiên bản theo tài khoản, backtest cố định, worker giao dịch giấy và Theo dõi, đã kiểm chứng trên localhost](sessions/2026-11-26-quanta-workspace-v1.md)
+
+- [Quanta Studio đồng bộ giao diện Paper Trading — biểu đồ, ngăn chỉnh mã và báo cáo đã thử trên desktop/mobile](sessions/2026-11-26-quanta-studio-ui.md)
+
+- [Định hướng và phạm vi V1 Simulation Lab — phân tích, tạo chiến lược, backtest, chạy giấy và theo dõi theo phiên bản, 26/11/2026](sessions/2026-11-26-chien-luoc-simulation-lab.md)
+
+- [Tầm nhìn chiến lược Northstar ngày 26/11/2026 — ca FPT trên hai cơ sở so sánh, hiện trạng dữ liệu và đề xuất thử với lớp học](sessions/2026-11-26-tam-nhin-chien-luoc.md)
+
+- [Simulation Lab mở thẳng biểu đồ Paper Trading — ảnh đối chiếu Vela và kiểm chứng trên localhost](sessions/2026-11-18-simlab-paper.md)
+
+- [Điều hướng Learn còn bốn mục sau khi gỡ Quanta Docs và Gia sư AI, đã thử desktop/mobile](sessions/2026-11-18-learn-subtabs.md)
+
+- [Learn Hub đã khôi phục giao diện cũ — trải nghiệm khóa học và thư viện trên localhost, các vấn đề cần sửa](sessions/2026-11-18-learn-restored-audit.md)
+
+- [Lịch sử thử thiết kế khóa học và thư viện — đã hoàn tác theo yêu cầu](sessions/2026-11-18-learning-experience.md)
+
+- [Thiết kế lại workbook BCTC trên /guided-investing — 18/11/2026, đã thử desktop/mobile trên localhost:8000](sessions/2026-11-18-guided-investing-ui.md)
+
+- [Global Terminal — 18/11/2026, đã sửa đường tải và xác nhận SSI tự cập nhật 1.520 mã trên localhost:8000](sessions/2026-11-18-global-terminal-refresh.md)
+
+- [Sửa 9 lỗi logic BCTC, backtest, gói Pro và ghi chú — 18/11/2026, đã kiểm chứng ở API, engine và Chromium](sessions/2026-11-18-logic-fixes.md)
+
+- [Review logic ngày 18/11/2026 — 9 lỗi tái hiện ở BCTC, backtest, gói Pro và ghi chú bài học](sessions/2026-11-18-logic-review.md)
+
+- [Nghiên cứu BCTC và đối thủ — 18/11/2026, đối chiếu FPT kiểm toán, đã thử workbook cô lập, hướng sản phẩm ở mức đề xuất](sessions/2026-11-18-bctc-competitive-research.md)
+
+- [Trang chủ LuxAlgo, 3D, thẻ nổi và GSAP — 17/11/2026, verified qua Docker :8080; tắt :4187/:4188](sessions/2026-11-17-home-luxalgo.md)
+
 - [Phản hồi Social — 12/11/2026, đã sửa source; blocked ở bước chạy kiểm chứng](sessions/2026-11-12-social-response.md)
 
 - [Docker: `make up` build tuần tự và chạy local — cập nhật 12/11/2026, verified; quant thiếu panel](sessions/2026-11-07-compose-unicode.md)

@@ -42,8 +42,8 @@ export default function DerivativesPanel() {
 
   function getPriceClass(price, ref, ceil, floor) {
     if (!price || !ref) return ''
-    if (price >= ceil) return 'is-ceil'
-    if (price <= floor) return 'is-floor'
+    if (ceil != null && price >= ceil) return 'is-ceil'
+    if (floor != null && price <= floor) return 'is-floor'
     if (price > ref) return 'is-pos'
     if (price < ref) return 'is-neg'
     return 'is-ref'
@@ -57,18 +57,19 @@ export default function DerivativesPanel() {
           <span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: 'var(--accent-soft)', color: 'var(--accent)', fontWeight: '600' }}>VN30 FUTURES</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: 'var(--ink-subtle)' }}>
-          <span className={`gt-status-dot ${data?.freshness === 'stale' ? '' : 'is-live'}`} />
-          <span>{data?.freshness === 'realtime' ? 'REALTIME' : data?.freshness === 'near_realtime' ? 'NEAR REALTIME' : data?.freshness === 'unavailable' ? 'UNAVAILABLE' : 'STALE'}</span>
+          <span className={`gt-status-dot ${!error && ['near_realtime', 'realtime'].includes(data?.freshness) ? 'is-live' : ''}`} />
+          <span>{error ? 'LỖI CẬP NHẬT' : data?.freshness === 'realtime' ? 'REALTIME' : data?.freshness === 'near_realtime' ? 'NEAR REALTIME' : data?.freshness === 'unavailable' ? 'CHƯA CÓ GIÁ' : data ? 'GIÁ THAM KHẢO' : 'ĐANG TẢI'}</span>
           <span>•</span>
-          <span>{data?.source || 'Đang tải...'}</span>
+          <span>{data?.source || (loading ? 'Đang tải…' : '—')}</span>
           <span>•</span>
-          <span>Cập nhật: {data?.as_of ? new Date(data.as_of).toLocaleTimeString('vi-VN') : 'Đang tải...'}</span>
+          <span>Lần kiểm tra: {data?.as_of ? new Date(data.as_of).toLocaleTimeString('vi-VN') : '—'}</span>
         </div>
       </div>
 
+      {error && data && <p role="status">Chưa cập nhật được nguồn. Đang hiển thị bản gần nhất.</p>}
       {loading && !data ? (
         <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--ink-muted)' }}>Đang tải dữ liệu phái sinh...</div>
-      ) : error ? (
+      ) : error && !data ? (
         <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--neg)' }}>Lỗi: {error}</div>
       ) : data?.freshness === 'unavailable' ? (
         <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--ink-muted)' }}>

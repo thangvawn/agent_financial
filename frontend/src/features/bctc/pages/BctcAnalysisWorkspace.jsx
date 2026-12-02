@@ -1,3 +1,4 @@
+import SpecialistChat from '../../../shared/agentic/SpecialistChat'
 import { useEffect, useMemo, useState } from 'react'
 import { Activity, BarChart3, Building2, CalendarRange, ChevronDown, ChevronLeft, ChevronRight, Database, Download, FileSpreadsheet, FileText, GraduationCap, Info, MoreHorizontal, PieChart, RefreshCw, Search, Star, TrendingUp } from 'lucide-react'
 import '../../market-portfolio/pages/market-portfolio-panels.css'
@@ -108,6 +109,7 @@ function ReportTable({ statement, unit, collapsedGroups, onToggleGroup }) {
 }
 
 export default function BctcAnalysisWorkspace({
+  sessionId,
   initialTicker = 'HPG',
   onBack,
   runId,
@@ -184,7 +186,10 @@ export default function BctcAnalysisWorkspace({
   }
   const [activeTab, setActiveTab] = useState('practice')
 
+  const chatButton = <SpecialistChat agent="bctc" sessionId={sessionId}
+    context={{ticker,period_mode:periodMode,period:status==='ready' ? statement?.periods?.at(-1) || '' : ''}} caption={ticker}/>
   return <main className="bctc-workspace">
+    {activeTab !== 'copilot' && chatButton}
     <header className="bctc-company-bar">
       <div className="bctc-symbol-block">
         {onBack && <button type="button" className="bctc-back" onClick={onBack}>←</button>}
@@ -264,7 +269,7 @@ export default function BctcAnalysisWorkspace({
       {activeTab === 'analysis' && status === 'ready' && <AnalysisView workspace={workspace} />}
       {activeTab === 'governance' && <GovernanceView marketContext={marketContext.data} loading={marketContext.loading} />}
       {activeTab === 'documents' && status === 'ready' && <DocumentsView ticker={ticker} workspace={workspace} onImported={() => { setStatus('loading'); setRefreshToken((value) => value + 1) }} />}
-      {activeTab === 'copilot' && <BctcAgentPanel ticker={ticker} activePeriod={statement?.periods?.at(-1) || '2024Q3'} onOpenEvidenceDrawer={(memo) => setSelectedEvidenceMemo(memo)} />}
+      {activeTab === 'copilot' && <BctcAgentPanel chatButton={chatButton} ticker={ticker} activePeriod={status==='ready' ? statement?.periods?.at(-1) || '' : ''} onOpenEvidenceDrawer={(memo) => setSelectedEvidenceMemo(memo)} />}
       {activeTab !== 'financials' && status === 'loading' && <LoadingState />}
       {activeTab !== 'financials' && status === 'error' && <div className="bctc-error"><strong>Không tải được dữ liệu {ticker}</strong><span>{error}</span><button type="button" onClick={() => { setStatus('loading'); setRefreshToken((value) => value + 1) }}>Thử lại nguồn</button></div>}
       {activeTab === 'financials' && <div className="bctc-report-window">

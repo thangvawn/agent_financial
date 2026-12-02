@@ -187,6 +187,11 @@ def get_finnhub_macro_desk(
         calendar_days=calendar_days,
         include_quotes=include_quotes,
     )
+    if not payload.get("calendar") and (not payload.get("enabled") or payload.get("calendar_error")):
+        from risk_dashboard.modules.news_intelligence.application.fomc_calendar import get_fomc_window
+        fallback = get_fomc_window(calendar_days)
+        if fallback is not None:
+            payload.update(calendar=fallback, calendar_updated_at=fallback["updated_at"])
     payload["safety"] = build_safety_block()
     return payload
 

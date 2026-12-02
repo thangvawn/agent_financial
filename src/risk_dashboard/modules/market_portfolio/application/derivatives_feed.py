@@ -12,6 +12,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
+import math
 from pathlib import Path
 import threading
 import time
@@ -40,7 +41,8 @@ def _number(value: Any) -> float | None:
     try:
         if value is None or value == "":
             return None
-        return float(value)
+        n = float(value)
+        return n if math.isfinite(n) else None
     except (TypeError, ValueError):
         return None
 
@@ -67,10 +69,19 @@ def _latest_bar(symbol: str, *, intraday: bool) -> dict[str, Any] | None:
 
     response = requests.get(url, params=params, timeout=3, headers={"Accept": "application/json"})
     response.raise_for_status()
-    rows = _items(response.json())
-    if not rows:
+    data = response.json()
+    rows = _items(data)
+    if rows:
+        row = rows[-1]
+    elif isinstance(data, dict) and isinstance(data.get("c"), list) and data["c"]:
+        # Chart API may return aligned t/o/h/l/c/v arrays.
+        n = len(data["c"])
+        row = {k: data[k][-1] for k in ("t", "o", "h", "l", "c", "v")
+               if isinstance(data.get(k), list) and len(data[k]) == n}
+    else:
         return None
-    row = rows[-1]
+    if _number(row.get("close", row.get("c"))) is None:
+        return None
     # DNSE uses o/h/l/c/v/t; TCBS uses open/high/low/close/volume.
     return {
         "open": _number(row.get("open", row.get("o"))),
@@ -80,6 +91,20 @@ def _latest_bar(symbol: str, *, intraday: bool) -> dict[str, Any] | None:
         "volume": _number(row.get("volume", row.get("v"))),
         "timestamp": row.get("t") or row.get("time") or row.get("tradingDate"),
     }
+
+
+def _recent_minute_bar(stamp: Any, now: datetime) -> bool:
+    try:
+        number = _number(stamp)
+        if number is not None:
+            at = datetime.fromtimestamp(number / 1000 if number > 1e12 else number, timezone.utc)
+        else:
+            at = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+            if at.tzinfo is None:
+                return False
+        return 0 <= (now - at).total_seconds() <= 180
+    except (ValueError, OverflowError, OSError):
+        return False
 
 
 def _discover_contracts() -> dict[str, dict[str, Any]]:
@@ -159,6 +184,10 @@ def fetch_derivatives_snapshot(vn30_price: float | None = None) -> dict[str, Any
                     "stale": True,
                     "freshness": "stale",
                     "source": f"cache:{previous.get('source', 'unknown')}",
+                    "items": [
+                        {**row, "freshness": "stale" if row.get("price") is not None else "unavailable"}
+                        for row in previous.get("items", [])
+                    ],
                 },
                 vn30_price,
             )
@@ -198,15 +227,13 @@ def fetch_derivatives_snapshot(vn30_price: float | None = None) -> dict[str, Any
         cached_entry = _MEM_CACHE.get(cache_key)
         if cached_entry and (now_mono - cached_entry[0]) < _MEM_TTL_SEC:
             return _with_basis(cached_entry[1], vn30_price)
-    source = "dnse_1m"
-    stale = False
+    now = datetime.now(timezone.utc)
     errors: list[str] = []
     items: list[dict[str, Any]] = []
 
     discovered: dict[str, dict[str, Any]] = {}
     try:
         discovered = _discover_contracts()
-        source = "entrade_derivatives"
     except Exception as exc:
         errors.append(f"contracts: {type(exc).__name__}")
 
@@ -217,16 +244,11 @@ def fetch_derivatives_snapshot(vn30_price: float | None = None) -> dict[str, Any
         ]
         results = [future.result() for future in futures]
 
-    saw_dnse_1m = False
-    saw_tcbs = False
     for contract_type, name, contract, symbol, bar, bar_source, bar_errors in results:
         errors.extend(bar_errors)
-        if bar_source == "dnse_1m":
-            saw_dnse_1m = True
-        elif bar_source == "tcbs_latest_bar":
-            saw_tcbs = True
-
-        old = next((x for x in (previous or {}).get("items", []) if x.get("type") == contract_type or x.get("symbol") == symbol), None)
+        # A rolling alias may refer to a different contract after expiry.
+        old = next((x for x in (previous or {}).get("items", [])
+                    if x.get("type") == contract_type and x.get("exchange_symbol") == symbol), None)
         base_quote = {
             "price": contract.get("marketPrice"),
             "ref": contract.get("basicPrice"),
@@ -234,7 +256,13 @@ def fetch_derivatives_snapshot(vn30_price: float | None = None) -> dict[str, Any
             "floor": contract.get("floorPrice"),
             "timestamp": contract.get("modifiedDate"),
         }
-        quote = bar or (base_quote if any(value is not None for value in base_quote.values()) else old) or {}
+        if bar is not None:
+            quote, source = bar, bar_source
+        elif _number(base_quote["price"]) is not None:
+            quote, source = base_quote, "entrade_derivatives"
+        else:
+            quote, source = old or {}, "cache" if old else "unavailable"
+        stamp = quote.get("timestamp") or quote.get("quote_time")
         price = _number(quote.get("price"))
         previous_close = _number(quote.get("previous_close", quote.get("ref")))
         change = _number(quote.get("change"))
@@ -260,31 +288,28 @@ def fetch_derivatives_snapshot(vn30_price: float | None = None) -> dict[str, Any
             "open": _number(quote.get("open")),
             "high": _number(quote.get("high")),
             "low": _number(quote.get("low")),
-            "quote_time": quote.get("timestamp"),
+            "quote_time": stamp,
+            "source": source,
+            "freshness": ("unavailable" if price is None else
+                          "realtime" if source == "dnse_1m" and _recent_minute_bar(stamp, now)
+                          else "stale"),
         })
 
-    if saw_tcbs:
-        source = "tcbs_latest_bar"
-    elif saw_dnse_1m:
-        source = "dnse_1m"
-
-    has_quotes = any(item.get("price") is not None for item in items)
-    if not has_quotes:
-        if previous:
-            stale = True
-            source = f"cache:{previous.get('source', 'unknown')}"
-        else:
-            source = "unavailable"
+    has_quotes = any(item["price"] is not None for item in items)
+    sources = {item["source"] for item in items if item["price"] is not None}
+    source = next(iter(sources)) if len(sources) == 1 else "mixed" if sources else "unavailable"
+    freshness = ("unavailable" if not has_quotes else
+                 "realtime" if all(item["freshness"] == "realtime" for item in items) else "stale")
     payload = {
-        "as_of": datetime.now(timezone.utc).isoformat(),
+        "as_of": now.isoformat(),
         "total": len(items),
         "source": source,
-        "freshness": "unavailable" if not has_quotes else ("stale" if stale else ("realtime" if source == "dnse_1m" else "near_realtime")),
-        "stale": stale,
+        "freshness": freshness,
+        "stale": freshness != "realtime",
         "errors": errors[:8],
         "items": items,
     }
-    if any(item.get("price") is not None for item in items):
+    if sources - {"cache"}:
         _save_cache(payload)
     with _MEM_LOCK:
         _MEM_CACHE[cache_key] = (time.monotonic(), payload)

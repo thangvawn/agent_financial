@@ -75,44 +75,35 @@ class VnstockScreenerProvider:
                 "provider_capability_missing: "
                 "vnstock Market.trade_history chưa có trong bản cài đặt."
             ) from exc
-        self.market = Market()
-        if not callable(getattr(self.market.equity("FPT"), "trade_history", None)):
-            raise ProviderUnavailable(
-                "provider_capability_missing: bản vnstock đang cài chưa có trade_history."
-            )
+        self.market = Market("ssi")
+        self._index_frames = {}
+
+    def _index(self, symbol):
+        if symbol not in self._index_frames:
+            try:
+                frame = self.market.index(symbol).ohlcv(length="400b")
+            except Exception as exc:
+                if type(exc).__name__ == "CredentialError":
+                    raise ProviderUnavailable("SSI FastConnect cần SSI_API_KEY và SSI_API_SECRET có quyền dữ liệu.") from exc
+                raise
+            if frame is None or frame.empty or "time" not in frame:
+                raise ProviderUnavailable("SSI chưa cung cấp lịch sử chỉ số.")
+            self._index_frames[symbol] = frame
+        return self._index_frames[symbol]
 
     def calendar(self):
-        from vnstock import Reference
-
-        now = datetime.now(ICT)
-        start = now.date() - timedelta(days=750)
-        events = Reference().events.market()
-        rows = events.to_dict("records")
-        event_dates = [str(r.get("date", ""))[:10] for r in rows]
-        # A table that doesn't cover the current year cannot certify this year's holidays.
-        if not event_dates or max(event_dates)[:4] < str(now.year):
-            raise ProviderUnavailable("calendar_coverage_missing")
-        closed = {
-            str(r.get("date", ""))[:10]
-            for r in rows
-            if r.get("type") in ("Holiday", "Compensation")
-        }
-        end = now.date() + timedelta(days=7)
-        end = min(end, now.date().replace(month=12, day=31))
-        days = []
-        current = start
-        while current <= end:
-            if current.weekday() < 5 and current.isoformat() not in closed:
-                days.append(current.isoformat())
-            current += timedelta(days=1)
-        return {
-            "source": "vnstock:Reference.events.market",
-            "sessions": days,
-            "valid_through": end.isoformat(),
-        }
+        # Use observed VNINDEX sessions only up to the last date actually returned.
+        # Do not infer exchange holidays or future sessions from weekdays.
+        today = datetime.now(ICT).date().isoformat()
+        sessions = sorted({str(t)[:10] for t in self._index("VNINDEX")["time"]
+                           if str(t)[:10] <= today})
+        if not sessions:
+            raise ProviderUnavailable("SSI chưa cung cấp phiên VNINDEX.")
+        return {"source": "vnstock:ssi:VNINDEX:observed", "sessions": sessions,
+                "valid_through": sessions[-1]}
 
     def benchmark(self, symbol):
-        frame = self.market.index(symbol).ohlcv(length="400b", source="vci")
+        frame = self._index(symbol)
         now = datetime.now(ICT)
         cutoff = (
             now.date().isoformat()
@@ -132,7 +123,7 @@ class VnstockScreenerProvider:
                 )
         return {
             "history": {
-                "source": "vnstock:vci:index",
+                "source": "vnstock:ssi:index",
                 "bars": bars,
                 "price_unit": "index_points",
                 "price_basis": "index_price",
@@ -144,16 +135,35 @@ class VnstockScreenerProvider:
 
     def equity(self, symbol):
         handle = self.market.equity(symbol)
-        if not hasattr(handle, "trade_history"):
-            raise ProviderUnavailable(
-                "provider_capability_missing: cần lịch sử giá trị khớp và OHLC đã điều chỉnh."
-            )
-        frame = handle.trade_history(limit=400, source="vci")
-        if frame is None or frame.empty:
-            raise ProviderUnavailable("provider_empty_history")
+        trades = handle.trade_history(limit=400)
+        adjusted = handle.ohlcv(length="400b")
+        if trades is None or trades.empty or adjusted is None or adjusted.empty:
+            raise ProviderUnavailable("SSI chưa cung cấp đủ giá điều chỉnh và giá trị khớp lệnh.")
+        records = join_ssi_sessions(symbol, trades.to_dict("records"), adjusted.to_dict("records"))
         return {
             "security_type": "common_stock",
-            "history": from_trade_history(
-                symbol, frame.to_dict("records"), source="vnstock:vci:trade_history"
-            ),
+            "history": from_trade_history(symbol, records, source="vnstock:ssi:ohlcv+trade_history"),
         }
+
+
+def join_ssi_sessions(symbol, raw_rows, adjusted_rows):
+    """SSI trade stats use VND, while Vnstock's adjusted equity OHLC uses 1,000 VND."""
+    prices = {}
+    for row in adjusted_rows:
+        day = str(row["time"])[:10]
+        if day in prices:
+            raise ProviderUnavailable("SSI trả nến trùng phiên.")
+        prices[day] = row
+    joined = []
+    seen = set()
+    for row in raw_rows:
+        day = str(row["trading_date"])[:10]
+        if day in seen or (row.get("symbol") and row["symbol"] != symbol):
+            raise ProviderUnavailable("SSI trả dữ liệu trùng phiên hoặc sai mã.")
+        seen.add(day)
+        entry = dict(row)
+        for key in ("open", "high", "low", "close"):
+            price = number(prices.get(day, {}).get(key))
+            entry[key + "_adjusted"] = None if price is None else price * 1000
+        joined.append(entry)
+    return joined

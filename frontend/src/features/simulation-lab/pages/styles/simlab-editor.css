@@ -1,207 +1,69 @@
-/* Quanta Code Editor & Dynamic Parameter Sliders */
-
-.simlab-editor-box {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
+/* Quanta DSL Editor & Parameter Sliders aligned to Paper Trading panel language */
+.simlab-editor-box { display: flex; flex-direction: column; background: var(--pt-chart); }
 .simlab-editor-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.6rem 0.85rem;
-  background: var(--surface-alt);
-  border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  height: 39px; padding: 0 12px; background: var(--pt-panel); border-bottom: 1px solid var(--pt-rule);
 }
-
+.simlab-editor-title { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--pt-ink); }
 .simlab-status-badge {
-  font-size: 0.7rem;
-  font-weight: 600;
-  padding: 0.15rem 0.45rem;
-  border-radius: 4px;
+  padding: 2px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 600; border: 1px solid var(--pt-rule);
 }
-
-.simlab-status-badge.is-valid {
-  background: color-mix(in srgb, var(--pos) 10%, var(--surface));
-  color: var(--pos);
-}
-
-.simlab-status-badge.is-warning {
-  background: color-mix(in srgb, var(--warn) 10%, var(--surface));
-  color: var(--warn);
-}
-
+.simlab-status-badge.is-valid { background: rgba(19, 173, 145, 0.12); border-color: rgba(19, 173, 145, 0.3); color: var(--pt-up); }
+.simlab-status-badge.is-warning { background: rgba(221, 169, 75, 0.14); border-color: rgba(221, 169, 75, 0.35); color: var(--pt-average); }
+.simlab-editor-actions { display: flex; align-items: center; gap: 6px; }
 .simlab-preset-select {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  color: var(--accent);
-  font-size: 0.78rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: 4px;
-  outline: none;
-  cursor: pointer;
+  background: var(--pt-control); border: 1px solid var(--pt-rule); color: var(--pt-ink);
+  font-size: 11.5px; padding: 3px 6px; border-radius: 4px; outline: none; cursor: pointer;
 }
-
 .simlab-btn-tool {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  color: var(--ink-muted);
-  padding: 0.25rem 0.45rem;
-  border-radius: 4px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid; place-items: center; width: 26px; height: 26px; padding: 0;
+  background: var(--pt-control); border: 1px solid var(--pt-rule); border-radius: 4px;
+  color: var(--pt-muted); cursor: pointer;
 }
+.simlab-btn-tool:hover { color: var(--pt-ink); border-color: var(--pt-muted); }
 
-.simlab-btn-tool:hover {
-  color: var(--ink);
-  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
-}
-
-/* Editor Input & Vertical Line Numbers */
-.simlab-editor-workspace {
-  display: flex;
-  position: relative;
-  background: var(--surface);
-  height: 340px;
-  overflow: hidden;
-}
-
+.simlab-editor-workspace { display: flex; height: 320px; background: var(--pt-chart); overflow: hidden; }
 .simlab-editor-lines {
-  display: flex;
-  flex-direction: column;
-  width: 38px;
-  padding: 0.75rem 0.35rem;
-  background: var(--surface);
-  border-right: 1px solid var(--line);
-  color: var(--ink-muted);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.75rem;
-  line-height: 1.45rem;
-  text-align: right;
-  user-select: none;
-  overflow: hidden;
+  width: 40px; padding: 10px 7px; background: var(--pt-panel); border-right: 1px solid var(--pt-rule);
+  color: var(--pt-muted); font-family: var(--font-mono, monospace); font-size: 11.5px; line-height: 19px;
+  text-align: right; user-select: none; white-space: pre; overflow: hidden;
 }
-
 .simlab-editor-textarea {
-  flex: 1;
-  padding: 0.75rem 0.85rem;
-  background: transparent;
-  border: none;
-  color: var(--ink);
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
-  font-size: 0.8rem;
-  line-height: 1.45rem;
-  outline: none;
-  resize: none;
-  white-space: pre;
-  tab-size: 2;
-  overflow-y: auto;
-  height: 100%;
+  flex: 1; padding: 10px 12px; background: transparent; border: 0; color: var(--pt-ink);
+  font-family: var(--font-mono, monospace); font-size: 12px; line-height: 19px;
+  outline: none; resize: none; white-space: pre; tab-size: 2; overflow: auto; scrollbar-width: thin;
 }
 
 .simlab-editor-statusbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.35rem 0.85rem;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-  font-size: 0.72rem;
-  color: var(--ink-muted);
+  display: flex; justify-content: space-between; align-items: center; padding: 5px 12px;
+  background: var(--pt-panel); border-block: 1px solid var(--pt-rule); color: var(--pt-muted); font-size: 11px;
 }
+.simlab-editor-statusbar-left,
+.simlab-editor-statusbar-right { display: flex; align-items: center; gap: 10px; }
+.simlab-dsl-tag { color: var(--pt-ink); font-family: var(--font-mono, monospace); }
 
-.simlab-kbd {
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
-  padding: 0.1rem 0.3rem;
-  border-radius: 3px;
-  font-family: 'JetBrains Mono', monospace;
-}
-
-/* Sliders Section */
-.quanta-param-sliders {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 0.85rem 1rem;
-}
-
+/* Parameter Sliders — neutral monochrome matching Paper ticket controls */
+.quanta-param-sliders { padding: 12px; background: var(--pt-panel); display: flex; flex-direction: column; gap: 10px; }
 .sliders-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.75rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between;
+  padding-bottom: 8px; border-bottom: 1px solid var(--pt-rule);
 }
-
-.sliders-title {
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--accent);
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
+.sliders-title { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--pt-ink); }
 .sliders-badge {
-  font-size: 0.68rem;
-  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
-  color: var(--accent);
-  padding: 0.1rem 0.35rem;
-  border-radius: 4px;
+  padding: 1px 6px; border-radius: 4px; background: var(--pt-control); border: 1px solid var(--pt-rule);
+  color: var(--pt-muted); font-size: 10.5px; font-family: var(--font-mono, monospace);
 }
-
-.sliders-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+.sliders-empty-msg { margin: 0; font-size: 12px; color: var(--pt-muted); }
+.sliders-grid { display: grid; gap: 10px; }
+.slider-item { display: grid; gap: 4px; }
+.slider-label-row { display: flex; justify-content: space-between; font-size: 12px; }
+.slider-param-name { color: var(--pt-muted); font-family: var(--font-mono, monospace); }
+.slider-param-val { color: var(--pt-ink); font-weight: 600; font-family: var(--font-mono, monospace); font-variant-numeric: tabular-nums; }
+.slider-control-row { display: grid; grid-template-columns: 28px 1fr 28px; align-items: center; gap: 6px; }
+.slider-bound { color: var(--pt-muted); font-size: 10.5px; font-family: var(--font-mono, monospace); text-align: center; }
+.slider-input { accent-color: var(--pt-active); cursor: pointer; width: 100%; }
+.reset-code-btn {
+  border: 1px solid var(--pt-rule); border-radius: 4px; padding: 2px 7px;
+  background: var(--pt-control); color: var(--pt-muted); font-size: 11px; cursor: pointer;
 }
-
-.slider-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.slider-label-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.76rem;
-}
-
-.slider-param-name {
-  color: var(--ink-muted);
-  font-family: 'JetBrains Mono', monospace;
-}
-
-.slider-param-val {
-  color: var(--accent);
-  font-weight: 600;
-  font-family: 'JetBrains Mono', monospace;
-}
-
-.slider-control-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.slider-input {
-  flex: 1;
-  accent-color: #06b6d4;
-  cursor: pointer;
-  height: 4px;
-}
-
-.slider-bound {
-  font-size: 0.68rem;
-  color: var(--ink-muted);
-  font-family: 'JetBrains Mono', monospace;
-}
+.reset-code-btn:hover { color: var(--pt-ink); }

@@ -1,0 +1,87 @@
+--- a/tradingagents/dataflows/router.py
++++ b/tradingagents/dataflows/router.py
+@@ -37,6 +37,7 @@
+     get_stock_stats_indicators_window,
+     get_YFin_data_online,
+ )
++from tradingagents.dataflows.vendors.google_news_rss import get_dated_headlines
+ from tradingagents.dataflows.vendors.yahoo.news import get_global_news_yfinance, get_news_yfinance
+ 
+ logger = logging.getLogger(__name__)
+@@ -129,6 +130,7 @@
+     "get_news": {
+         "alpha_vantage": get_alpha_vantage_news,
+         "yfinance": get_news_yfinance,
++        "google_news_rss": get_dated_headlines,
+     },
+     "get_global_news": {
+         "yfinance": get_global_news_yfinance,
+--- a/tradingagents/dataflows/vendors/reddit.py
++++ b/tradingagents/dataflows/vendors/reddit.py
+@@ -30,6 +30,7 @@
+ from urllib.request import Request, urlopen
+ 
+ from tradingagents.dataflows.config import get_config
++from tradingagents.dataflows.vendors import reddit_oauth
+ from tradingagents.dataflows.date_window import coverage_gap, in_window
+ from tradingagents.dataflows.symbols import crypto_base
+ from tradingagents.dataflows.vendors.social_errors import failure_reason
+@@ -285,7 +286,13 @@
+     ticker = crypto_base(ticker) or ticker
+     label = ", ".join(f"r/{s}" for s in subreddits)
+     diagnostics = []
+-    fetched = _fetch_subreddit_rss(ticker, "+".join(subreddits), _FEED_PAGE, timeout, _diagnostics=diagnostics)
++    oauth = reddit_oauth.configured()
++    if oauth:
++        fetched, reason = reddit_oauth.search_posts(ticker, subreddits, _FEED_PAGE, timeout)
++        if reason:
++            diagnostics.append("OAuth: " + reason)
++    else:
++        fetched = _fetch_subreddit_rss(ticker, "+".join(subreddits), _FEED_PAGE, timeout, _diagnostics=diagnostics)
+     if fetched is None:
+         reason = '; '.join(diagnostics) or 'request failed'
+         return f"<Reddit unavailable: fetch failed ({reason}; {label}); this is not an absence of discussion>"
+@@ -341,6 +348,7 @@
+             lines.append(
+                 f"  [{created_str}] {title}"
+                 + (f"\n    body excerpt: {selftext}" if selftext else "")
++                + (f"\n    Source: {p['permalink']}" if p.get('permalink') else "")
+             )
+         blocks.append("\n".join(lines))
+     return "\n\n".join(([note] if note else []) + blocks)
+--- a/tradingagents/agents/source_tracking.py
++++ b/tradingagents/agents/source_tracking.py
+@@ -69,7 +69,19 @@
+                         text=f'{type(exc).__name__}: source request failed.')
+             raise
+         if isinstance(result, ToolMessage):
++            # Direct tool callers use this sentinel; a graph caller needs a failed
++            # ToolMessage so the model can repair its arguments on the next turn.
++            prefix = "DATA_UNAVAILABLE: invalid tool arguments:"
++            invalid = isinstance(result.content, str) and result.content.startswith(prefix)
++            if invalid:
++                result = result.model_copy(update={
++                    "status": "error",
++                    "content": "Invalid tool arguments:" + result.content[len(prefix):]
++                               + "\nCorrect the arguments and retry this tool.",
++                })
+             quality = observation(result.content, name, execution_status=result.status)
++            if invalid or (result.status == "error" and str(result.content).startswith("Error invoking tool ")):
++                quality["reason_code"] = "invalid_tool_arguments"
+             quality['arguments'] = args
+             result.artifact = {**(result.artifact if isinstance(result.artifact, dict) else {}), **quality}
+             emit_source('tool_completed', agent_id=agent_id, tool=name, tool_call_id=ident,
+--- a/tradingagents/dataflows/vendors/twitter_reach.py
++++ b/tradingagents/dataflows/vendors/twitter_reach.py
+@@ -149,9 +149,9 @@
+         start = max(datetime.fromisoformat(start_date).replace(tzinfo=UTC), earliest)
+         if start >= min(end, now):
+             return [], 'requested window has no elapsed time in X recent-search coverage'
+-        params['start_time'] = start.isoformat().replace('+00:00', 'Z')
++        params['start_time'] = start.isoformat(timespec='seconds').replace('+00:00', 'Z')
+     if end < now:
+-        params['end_time'] = end.isoformat().replace('+00:00', 'Z')
++        params['end_time'] = end.isoformat(timespec='seconds').replace('+00:00', 'Z')
+     payload = json.loads(_read(Request('https://api.x.com/2/tweets/search/recent?' + urlencode(params),
+                                      headers={'Authorization': f'Bearer {token}', 'Accept': 'application/json'}), timeout))
+     users = {u['id']: u['username'] for u in payload.get('includes', {}).get('users', [])}

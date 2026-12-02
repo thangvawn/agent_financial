@@ -12,6 +12,7 @@ build/
 
 # Frontend
 frontend/node_modules/
+integrations/trading-office/ui/node_modules/
 frontend/dist/
 
 # Data & models (mounted at runtime, not baked in)

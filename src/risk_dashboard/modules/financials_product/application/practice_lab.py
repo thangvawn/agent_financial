@@ -17,7 +17,10 @@ from risk_dashboard.modules.financials_product.application.company_workspace imp
     EVALUATION_GROUPS,
     _annualize,
     _derive_period,
+    _growth,
+    _period_days,
     _raw_periods,
+    _same_period_yoy,
 )
 from risk_dashboard.modules.financials_product.domain.provenance import derive_revision_id
 from risk_dashboard.schemas.financials import FinancialDataset
@@ -121,7 +124,7 @@ def _select_periods(dataset: FinancialDataset, period_mode: str, limit: int) -> 
 
 def _derive_row(row: dict[str, Any]) -> dict[str, Any]:
     """Recalculate the displayed fields from raw values with finite arithmetic."""
-    data = {key: _number(value) for key, value in row.items() if key not in {"period", "year", "quarter", "currency", "period_kind"}}
+    data = {key: _number(value) for key, value in row.items() if key not in {"period", "year", "quarter", "quarters", "currency", "period_kind"}}
     revenue = data.get("revenue")
     gross_profit = data.get("gross_profit")
     cfo = data.get("operating_cash_flow")
@@ -132,7 +135,7 @@ def _derive_row(row: dict[str, Any]) -> dict[str, Any]:
     net_cash = sum(cash_components) if all(value is not None for value in cash_components) else None
     capital_inputs = (data.get("equity"), data.get("debt"), data.get("cash"))
     invested = sum(capital_inputs[:2]) - capital_inputs[2] if all(value is not None for value in capital_inputs) else None
-    days = 365 if row.get("quarter") is None else 90
+    days = _period_days(row)
     derived = {
         "cost_of_goods_sold": cogs,
         "free_cash_flow": fcf,
@@ -207,7 +210,7 @@ def _build_company(dataset: FinancialDataset, periods: list[dict[str, Any]], req
         raise ValueError(f"financial dataset {dataset.ticker} has no periods")
     requested_match = next((item for item in periods if requested_period and _period_matches(item, requested_period)), None)
     selected = requested_match or periods[-1]
-    reference = next((item for item in periods if item.get("year") == (selected.get("year") or 0) - 1 and item.get("quarter") == selected.get("quarter")), None)
+    reference = _same_period_yoy(_raw_periods(dataset), selected)
     row = _derive_row(selected)
     reference_row = _derive_row(reference) if reference else None
     fields = {field: row.get(field) for field, _, _ in RAW_FIELDS}
@@ -224,18 +227,8 @@ def _build_company(dataset: FinancialDataset, periods: list[dict[str, Any]], req
             "status": "calculated" if value is not None else "insufficient_data",
         })
     values = {field: _number(row.get(field)) for field, _, _, _, _ in DERIVED_FIELDS}
-    if reference_row:
-        values["revenue_growth_yoy_pct"] = _round(
-            _divide((row.get("revenue") or 0) - (reference_row.get("revenue") or 0), abs(reference_row.get("revenue"))) * 100
-            if reference_row.get("revenue") not in (None, 0) else None,
-        )
-        values["net_income_growth_yoy_pct"] = _round(
-            _divide((row.get("net_income") or 0) - (reference_row.get("net_income") or 0), abs(reference_row.get("net_income"))) * 100
-            if reference_row.get("net_income") not in (None, 0) else None,
-        )
-    else:
-        values["revenue_growth_yoy_pct"] = None
-        values["net_income_growth_yoy_pct"] = None
+    for field in ("revenue", "net_income"):
+        values[f"{field}_growth_yoy_pct"] = _growth(row.get(field), reference.get(field))
     for field, label, dependencies in GROWTH_FIELDS:
         growth_value = _number(values.get(field))
         calculated.append({

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Activity as ReactActivity, useMemo, useState } from 'react'
 import {
   TrendingUp,
   LayoutDashboard,
@@ -149,14 +149,16 @@ export default function MarketPortfolioPage({ sessionId, onOpenProLab, onOpenNew
         aria-labelledby={`mp-tab-${tab}`}
         tabIndex={0}
       >
-        <div style={{ display: isTerminalTab && !sessionMissing ? 'block' : 'none', height: '100%' }}>
-          <GlobalTerminalPage
-            activeTab={terminalActiveTab}
-            onOpenProLab={onOpenProLab}
-            onOpenNews={onOpenNews}
-          />
-        </div>
-        {!isTerminalTab || sessionMissing ? otherBody : null}
+        <ReactActivity mode={isTerminalTab && !sessionMissing ? 'visible' : 'hidden'}>
+          <div style={{ height: '100%' }}>
+            <GlobalTerminalPage
+              activeTab={terminalActiveTab}
+              onOpenProLab={onOpenProLab}
+              onOpenNews={onOpenNews}
+            />
+          </div>
+        </ReactActivity>
+        {(!isTerminalTab || sessionMissing) && otherBody}
       </div>
     </section>
   )

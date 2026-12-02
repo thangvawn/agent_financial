@@ -80,11 +80,11 @@ class MarketPortfolioRepository(TradingStoreMixin):
                 return dict(row)
             now = _now()
             conn.execute(
-                "INSERT INTO mp_paper_accounts (user_id, cash_balance, currency, updated_at) VALUES (?, ?, 'VND', ?)",
+                "INSERT OR IGNORE INTO mp_paper_accounts (user_id, cash_balance, currency, updated_at) VALUES (?, ?, 'VND', ?)",
                 (user_id, STARTING_CASH, now),
             )
             conn.commit()
-            return {"user_id": user_id, "cash_balance": STARTING_CASH, "currency": "VND", "updated_at": now}
+            return dict(conn.execute("SELECT * FROM mp_paper_accounts WHERE user_id = ?", (user_id,)).fetchone())
 
     def set_cash(self, user_id: str, cash: float) -> None:
         with open_app_state_db() as conn:

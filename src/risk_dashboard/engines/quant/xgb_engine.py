@@ -595,6 +595,18 @@ def row_at_date(df: pd.DataFrame, as_of: pd.Timestamp) -> pd.Series:
     return sub.iloc[-1]
 
 
+def predict_decision_scores(model: TrainedRiskModel, features: pd.DataFrame) -> np.ndarray:
+    """Score a historical window with one estimator call per horizon."""
+    scores = np.zeros(len(features), dtype=float)
+    if features.empty:
+        return scores
+    for horizon, weight in DECISION_SCORE_WEIGHTS.items():
+        names = model.feature_names_by_horizon.get(horizon, model.feature_names)
+        raw = model.estimators[horizon].predict_proba(features[names].astype(float))[:, 1]
+        scores += weight * _apply_calibrator(model.calibrators.get(horizon), raw)
+    return np.clip(scores, 0.0, 1.0)
+
+
 def predict_horizons(model: TrainedRiskModel, row: pd.Series) -> tuple[float, float, float, float, float]:
     probs: dict[str, float] = {}
     for horizon in HORIZON_ORDER:

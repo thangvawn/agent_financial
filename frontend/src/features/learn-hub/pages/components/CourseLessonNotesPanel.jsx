@@ -3,16 +3,14 @@ import { Clock, Copy, Download, FileText, Printer, RotateCcw } from 'lucide-reac
 
 import { getCoursePracticePlan } from '../../content/coursePracticeMap'
 import { buildA4StudySheetHtml } from '../../utils/a4StudySheetBuilder'
+import { useAccountId } from '../../../../shared/auth/accountContext'
+import { lessonNoteKeys } from '../../utils/lessonNoteStorage'
 import './course-learning-loop.css'
 
-function noteStorageKey(sessionId, courseId, lessonId) {
-  return `northstar.learn-hub.notes:${sessionId || 'anonymous'}:${courseId || 'course'}:${lessonId || 'lesson'}`
-}
-
-function readStoredNote(storageKey) {
+function readStoredNote(current, legacy) {
   if (typeof window === 'undefined') return ''
   try {
-    return window.localStorage.getItem(storageKey) || ''
+    return window.localStorage.getItem(current) ?? window.localStorage.getItem(legacy) ?? ''
   } catch {
     return ''
   }
@@ -54,8 +52,9 @@ export default function CourseLessonNotesPanel({
   sessionId,
   currentTimeSeconds = 0,
 }) {
-  const storageKey = noteStorageKey(sessionId, courseId, lessonId)
-  const [noteText, setNoteText] = useState(() => readStoredNote(storageKey))
+  const accountId = useAccountId()
+  const { current: storageKey, legacy } = lessonNoteKeys(accountId, sessionId, courseId, lessonId)
+  const [noteText, setNoteText] = useState(() => readStoredNote(storageKey, legacy))
   const [statusLabel, setStatusLabel] = useState('Tự động lưu trên trình duyệt')
 
   function saveNote(nextValue) {

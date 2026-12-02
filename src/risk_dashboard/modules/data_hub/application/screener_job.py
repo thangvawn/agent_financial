@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from risk_dashboard.modules.data_hub.application.stock_screener import ICT, StockScreenerService
 from risk_dashboard.modules.data_hub.domain.screener.indicators import canonical_bars
-from risk_dashboard.modules.data_hub.infrastructure.screener_provider import VnstockScreenerProvider
+from risk_dashboard.modules.data_hub.infrastructure.screener_provider import ProviderUnavailable, VnstockScreenerProvider
 from risk_dashboard.modules.data_hub.infrastructure.screener_store import ScreenerStore
 
 LOG = logging.getLogger(__name__)
@@ -74,7 +74,7 @@ def import_bundle(bundle, store):
 
 
 def collect(
-    quote_loader, store=None, provider_factory=VnstockScreenerProvider, *, max_symbols=30, delay=4.1
+    quote_loader, store=None, provider_factory=VnstockScreenerProvider, *, max_symbols=30, delay=4.1, retry_now=False
 ):
     store = store or ScreenerStore()
     store.root.mkdir(parents=True, exist_ok=True)
@@ -87,7 +87,7 @@ def collect(
         quotes = quote_loader()
         now = datetime.now(timezone.utc)
         checkpoint = store.read("collection.json")
-        if checkpoint.get("retry_after", 0) > time.time():
+        if not retry_now and checkpoint.get("retry_after", 0) > time.time():
             return checkpoint
         day = collection_session(now, store.read("calendar.json"))
         if checkpoint.get("collection_day") == day and checkpoint.get("status") == "ready":
@@ -123,6 +123,7 @@ def collect(
                 **checkpoint,
                 "status": "provider_unavailable",
                 "reason": type(exc).__name__,
+                "message": str(exc) if isinstance(exc, ProviderUnavailable) else "Chưa đọc được nguồn EOD.",
                 "updated_at": now.isoformat(),
                 "retry_after": time.time() + 3600,
             }

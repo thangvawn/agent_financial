@@ -5,8 +5,10 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+from risk_dashboard.modules.market_portfolio.application.fill_tx import ExistingPaperOrder, apply_fill_atomic
 from risk_dashboard.modules.market_portfolio.application.fills import apply_fill, resolve_fill_price
 from risk_dashboard.modules.market_portfolio.application.pricing import (
+    paper_quote,
     quote_last_price,
     quote_map,
 )
@@ -86,18 +88,28 @@ class MarketPortfolioService:
         order_type: str,
         quantity: float,
         limit_price: float | None,
+        client_order_id: uuid.UUID | None = None,
     ) -> dict[str, Any]:
         symbol = symbol.strip().upper()
         side = side.upper()
         order_type = order_type.upper()
         if order_type == "LO" and (limit_price is None or limit_price <= 0):
             raise ValueError("LO orders require a positive limit_price.")
+        order_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"paper:{session_id}:{client_order_id}")) if client_order_id else str(uuid.uuid4())
+
+        def previous_result(saved: PaperOrder) -> dict[str, Any]:
+            if (saved.symbol, saved.side, saved.order_type, saved.quantity, saved.limit_price) != (symbol, side, order_type, quantity, limit_price):
+                raise ValueError("Mã yêu cầu đã được dùng cho một lệnh khác.")
+            return _order_dict(saved)
+
+        if client_order_id and (saved := self.repo.get_order(session_id, order_id)):
+            return previous_result(saved)
         last = quote_last_price(symbol)
         if last is None:
             raise ValueError(f"No market price for {symbol}. Use a VN equity symbol.")
         now = _now()
         order = PaperOrder(
-            order_id=str(uuid.uuid4()),
+            order_id=order_id,
             user_id=session_id,
             symbol=symbol,
             side=side,
@@ -113,9 +125,24 @@ class MarketPortfolioService:
         )
         fill_price = resolve_fill_price(order, last)
         if fill_price is not None:
-            apply_fill(self.repo, order, fill_price)
+            try:
+                apply_fill(self.repo, order, fill_price)
+            except ExistingPaperOrder:
+                saved = self.repo.get_order(session_id, order_id)
+                if saved is None:
+                    raise ValueError("Lệnh đã thay đổi. Hãy tải lại danh mục.")
+                return previous_result(saved)
         else:
-            self.repo.save_order(order)
+            if side == "BUY" and quantity * limit_price > self.repo.ensure_account(session_id)["cash_balance"] + 1e-6:
+                raise ValueError("Insufficient paper cash for this buy.")
+            if side == "SELL" and not any(
+                holding.symbol == symbol and holding.quantity + 1e-6 >= quantity
+                for holding in self.repo.list_holdings(session_id)
+            ):
+                raise ValueError("Insufficient holdings for this sell.")
+            self.repo.save_order(order, insert_only=True)
+            if client_order_id and (saved := self.repo.get_order(session_id, order_id)):
+                return previous_result(saved)
         return _order_dict(order)
 
     def cancel_order(self, session_id: str, order_id: str) -> dict[str, Any]:
@@ -124,10 +151,55 @@ class MarketPortfolioService:
             raise LookupError("Order not found.")
         if order.status != "OPEN":
             raise ValueError(f"Cannot cancel order in status {order.status}.")
-        order.status = "CANCELLED"
         order.updated_at = _now()
-        self.repo.save_order(order)
+        if not self.repo.cancel_open_order(session_id, order_id, order.updated_at):
+            raise ValueError("Lệnh không còn chờ khớp.")
+        order.status = "CANCELLED"
         return _order_dict(order)
+
+    def paper_desk(self, account_id: str, symbol: str) -> dict[str, Any]:
+        return {
+            "quote": paper_quote(symbol),
+            "portfolio": self.portfolio_summary(account_id),
+            "pending": [_order_dict(order) for order in self.repo.open_orders(account_id)],
+            "history": self.list_orders(account_id),
+        }
+
+    def recheck_order(self, account_id: str, order_id: str) -> dict[str, Any]:
+        order = self.repo.get_order(account_id, order_id)
+        if order is None:
+            raise LookupError("Không tìm thấy lệnh.")
+        if order.status != "OPEN":
+            return _order_dict(order)
+        last = quote_last_price(order.symbol)
+        if last is None:
+            raise ValueError(f"Chưa có giá bảng điện cho {order.symbol}.")
+        self._match_pending(order, last)
+        return _order_dict(order)
+
+    @staticmethod
+    def _match_pending(order: PaperOrder, last: float) -> bool:
+        price = resolve_fill_price(order, last)
+        if price is None:
+            return False
+        apply_fill_atomic(order, price, now=_now(), require_open=True)
+        return True
+
+    def check_symbol_orders(self, account_id: str, symbol: str) -> dict[str, Any]:
+        orders = [o for o in self.repo.open_orders(account_id) if o.symbol == symbol]
+        filled, blocked = 0, 0
+        if orders:
+            last = quote_last_price(symbol)
+            if last is None:
+                raise ValueError(f"Chưa có giá bảng điện cho {symbol}.")
+            for order in orders:
+                try:
+                    if self._match_pending(order, last):
+                        filled += 1
+                except ValueError:
+                    # Cash, holdings or the order status changed since it was placed.
+                    blocked += 1
+        return {"filled": filled, "blocked": blocked}
 
     def portfolio_summary(self, session_id: str) -> dict[str, Any]:
         account = self.repo.ensure_account(session_id)
@@ -137,6 +209,7 @@ class MarketPortfolioService:
         missing_symbols = []
         market_value = 0.0
         unrealized = 0.0
+        remaining_cost = 0.0
         for h in holdings:
             mark = prices.get(h.symbol)
             if not isinstance(mark, (int, float)) or not math.isfinite(mark) or mark <= 0:
@@ -144,6 +217,7 @@ class MarketPortfolioService:
                 missing_symbols.append(h.symbol)
             mv = (mark * h.quantity) if mark is not None else None
             cost = h.avg_cost * h.quantity
+            remaining_cost += cost
             upnl = (mv - cost) if mv is not None else None
             if mv is not None:
                 market_value += mv
@@ -167,6 +241,7 @@ class MarketPortfolioService:
             "currency": account["currency"],
             "starting_cash": STARTING_CASH,
             "market_value": round(market_value, 2) if not missing_symbols else None,
+            "realized_pnl": round(cash + remaining_cost - STARTING_CASH, 2),
             "known_market_value": round(market_value, 2),
             "valuation_status": "incomplete" if missing_symbols else "complete",
             "missing_symbols": missing_symbols,

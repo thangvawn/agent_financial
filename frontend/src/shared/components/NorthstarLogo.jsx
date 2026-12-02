@@ -1,10 +1,12 @@
+import { useId } from 'react'
 import { motion } from 'framer-motion'
 
 /**
- * Northstar Logo Component — Clean Minimalist 2D Flat Vector Brand Mark
- * Concept: Minimalist 2D Northstar Compass + Upward Financial Vector Arc + AI Pulse Point
+ * Northstar Finance Brand Mark
+ * Geometric 4-point Polaris star with an ascending amber trajectory beam.
  */
 export default function NorthstarLogo({ size = 32, showText = true, className = '', animated = true }) {
+  const beamId = useId()
   const iconMarkup = (
     <div
       className={`relative flex items-center justify-center flex-shrink-0 cursor-pointer ${className}`}
@@ -17,36 +19,25 @@ export default function NorthstarLogo({ size = 32, showText = true, className = 
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         className="w-full h-full"
+        aria-hidden="true"
       >
-        {/* Minimalist 2D Northstar Star Mark (Flat Geometry) */}
-        {/* Top Blade */}
-        <path d="M20 3 L23.5 17 L20 20 L16.5 17 Z" fill="#2dd4bf" />
-        
-        {/* Bottom Blade */}
-        <path d="M20 37 L23.5 23 L20 20 L16.5 23 Z" fill="#2dd4bf" fillOpacity="0.7" />
-        
-        {/* Right Blade */}
-        <path d="M37 20 L23 23.5 L20 20 L23 16.5 Z" fill="#2dd4bf" />
-        
-        {/* Left Blade */}
-        <path d="M3 20 L17 23.5 L20 20 L17 16.5 Z" fill="#2dd4bf" fillOpacity="0.7" />
-
-        {/* Diagonal Small Star Points */}
-        <path d="M29 11 L22.5 17.5 L20 20 L22.5 17.5 Z" fill="#34d399" />
-        <path d="M11 29 L17.5 22.5 L20 20 L17.5 22.5 Z" fill="#34d399" />
-
-        {/* Smooth 2D Upward Financial Growth Arc */}
+        <defs>
+          <linearGradient id={beamId} x1="5" y1="35" x2="24" y2="16" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#E05A1B" stopOpacity="0.22" />
+            <stop offset="58%" stopColor="#F59E42" stopOpacity="0.94" />
+            <stop offset="100%" stopColor="#FFE6B3" />
+          </linearGradient>
+        </defs>
         <path
-          d="M8 32 C 14 32, 18 24, 23 21 C 28 18, 32 10, 36 6"
-          stroke="#34d399"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          fill="none"
+          className="northstar-logo__beam"
+          d="M4.5 34.5 Q12 24 22.5 15.5 L24.5 17.5 Q15.5 28 4.5 34.5 Z"
+          fill={`url(#${beamId})`}
         />
-
-        {/* AI Pulse Dot */}
-        <circle cx="36" cy="6" r="2.5" fill="#2dd4bf" />
-        <circle cx="20" cy="20" r="2" fill="#ffffff" />
+        <path
+          className="northstar-logo__star"
+          d="M23 4 C23.6 13.2 25.8 15.4 35 16 C25.8 16.6 23.6 18.8 23 28 C22.4 18.8 20.2 16.6 11 16 C20.2 15.4 22.4 13.2 23 4 Z"
+          fill="var(--ink, #F8F5F0)"
+        />
       </svg>
     </div>
   )
@@ -63,16 +54,23 @@ export default function NorthstarLogo({ size = 32, showText = true, className = 
 
   return (
     <motion.div
-      className={`inline-flex items-center gap-2.5 select-none bg-transparent ${className}`}
-      whileHover={animated ? { scale: 1.04 } : undefined}
+      className={`northstar-logo inline-flex items-center gap-2.5 select-none bg-transparent ${className}`}
+      style={{ fontFamily: 'var(--font-sans)' }}
+      whileHover={animated ? { scale: 1.03 } : undefined}
       transition={{ duration: 0.18, ease: 'easeOut' }}
     >
       {iconMarkup}
-      <div className="flex flex-col text-left leading-none">
-        <span className="northstar-logo__name text-sm font-bold tracking-tight text-white flex items-center gap-1 font-sans">
-          Northstar <span className="text-teal-400 font-semibold">Finance</span>
+      <div className="northstar-logo__wordmark flex flex-col text-left" style={{ lineHeight: 1.12 }}>
+        <span
+          className="northstar-logo__name flex items-baseline gap-1 text-white"
+          style={{ fontSize: '15px', fontWeight: 600, letterSpacing: '-0.025em' }}
+        >
+          Northstar <span style={{ fontWeight: 500, color: '#efb679' }}>Finance</span>
         </span>
-        <span className="northstar-logo__subtitle text-[8.5px] font-semibold uppercase tracking-[0.18em] text-zinc-400 mt-0.5">
+        <span
+          className="northstar-logo__subtitle uppercase text-zinc-400"
+          style={{ fontSize: '9.5px', fontWeight: 500, letterSpacing: '0.14em', marginTop: '2px' }}
+        >
           Intelligence Lab
         </span>
       </div>

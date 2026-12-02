@@ -16,12 +16,11 @@ import CourseCard from './CourseCard'
 import CoursePlayerPage from './CoursePlayerPage'
 import CourseSectionHeader from './CourseSectionHeader'
 import LearningTopControls from './LearningTopControls'
-import LearnTutorPanel from './LearnTutorPanel'
-import MockExamRoomPage from './MockExamRoomPage'
-import QuantaDocsPage from './QuantaDocsPage'
+import { LEARN_SUBTABS } from '../content/learnSubTabs'
 import { AgentRunPanel } from '../../../shared/agentic/AgentRunPanel'
 import './learn-hub.css'
 import './learn-hub-catalog.css'
+import './learn-subtabs.css'
 
 function progressKey(sessionId) {
   return `northstar.learn-hub.progress:${sessionId || 'anonymous'}`
@@ -40,7 +39,7 @@ function getCourseProgress(courseId, totalLessons, sessionId) {
 
 export default function LearningHomePage({ sessionId, onBack, initialSubTab = 'courses', initialSearch = '' }) {
   const accountId = useAccountId()
-  const [activeSubTab, setActiveSubTab] = useState(initialSubTab)
+  const [activeSubTab, setActiveSubTab] = useState(() => LEARN_SUBTABS.find(tab => tab.id === initialSubTab)?.id ?? 'courses')
   const [search, setSearch] = useState(initialSearch)
   const [difficulty, setDifficulty] = useState('all')
   const [sortBy, setSortBy] = useState('latest')
@@ -117,26 +116,14 @@ export default function LearningHomePage({ sessionId, onBack, initialSubTab = 'c
     )
   }
 
-  if (activeBook) {
-    return <BookReaderWorkspace key={`${accountId}:${activeBook.library_id || activeBook.book_id || activeBook.paper_id}`} book={toReadableBook(activeBook)} sessionId={sessionId} library={library} onClose={() => setActiveBook(null)} />
-  }
-
   if (activeCourseId) {
     return <CoursePlayerPage key={`${activeCourseId}:${deepLink?.lesson.lesson_id || ''}`} courseId={activeCourseId}
       course={deepLink?.course || selectedCourse} initialLessonId={deepLink?.lesson.lesson_id} sessionId={sessionId}
       onBack={() => { setActiveCourseId(null); setDeepLink(null); window.history.replaceState(window.history.state, '', window.location.pathname) }} />
   }
 
-  if (activeSubTab === 'mock_exam') {
-    return <MockExamRoomPage accountId={accountId} key={accountId} onBack={() => setActiveSubTab('courses')} />
-  }
-
-  if (activeSubTab === 'quanta_docs') {
-    return <QuantaDocsPage onBack={() => setActiveSubTab('courses')} />
-  }
-
-  return (
-    <section className="lh-shell" data-domain="learn_hub">
+  function renderHub(content) {
+    return <><section className="lh-shell" data-domain="learn_hub" data-subtab={activeSubTab} hidden={Boolean(activeBook)}>
       <LearningTopControls
         activeSubTab={activeSubTab}
         onSubTabChange={setActiveSubTab}
@@ -152,7 +139,16 @@ export default function LearningHomePage({ sessionId, onBack, initialSubTab = 'c
         </div>
       )}
 
-      <div className="lh-body">
+      <div className="lh-body" key={activeSubTab} id={'lh-panel-' + activeSubTab} role="tabpanel" aria-labelledby={'lh-tab-' + activeSubTab}>
+        {content}
+      </div>
+      {showUpload && <UploadDocumentDialog onClose={()=>setShowUpload(false)} onUpload={library.upload} onAdded={()=>setActiveSubTab('shelf')}/>}
+    </section>
+    {activeBook && <BookReaderWorkspace key={`${accountId}:${activeBook.library_id || activeBook.book_id || activeBook.paper_id}`} book={toReadableBook(activeBook)} sessionId={sessionId} library={library} onClose={() => setActiveBook(null)} />}
+    </>
+  }
+
+  return renderHub(<>
         {activeSubTab === 'courses' ? (
           <div className="lh-catalog-container">
             <CourseSectionHeader count={filteredCourses.length} sortBy={sortBy} onSortChange={setSortBy} />
@@ -188,13 +184,5 @@ export default function LearningHomePage({ sessionId, onBack, initialSubTab = 'c
 
         {activeSubTab === 'shelf' && <div className="lh-catalog-container"><PersonalLibrary library={library} onOpenBook={openBook} onUpload={()=>setShowUpload(true)} onBrowse={()=>setActiveSubTab('docs')}/></div>}
 
-        {activeSubTab === 'ai_tutor' ? (
-          <div className="lh-catalog-container lh-catalog-container--tutor">
-            <LearnTutorPanel sessionId={sessionId} />
-          </div>
-        ) : null}
-      </div>
-      {showUpload && <UploadDocumentDialog onClose={()=>setShowUpload(false)} onUpload={library.upload} onAdded={()=>setActiveSubTab('shelf')}/>}
-    </section>
-  )
+  </>)
 }

@@ -1,31 +1,23 @@
-/* Live Market Feed Indicators (< 60 lines) */
-
+/* Feed indicator in unified Paper-style toolbar */
 .feed-indicator {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  font-size: 0.72rem;
-  font-weight: 600;
-  padding: 0.25rem 0.55rem;
+  gap: 5px;
+  padding: 2px 7px;
   border-radius: 4px;
+  border: 1px solid var(--pt-rule);
+  background: var(--pt-chart);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.feed-indicator.real {
-  background: color-mix(in srgb, var(--pos) 10%, var(--surface));
-  color: var(--pos);
-  border: 1px solid color-mix(in srgb, var(--pos) 15%, var(--line));
-}
-
-.feed-indicator.fallback {
-  background: color-mix(in srgb, var(--neg) 10%, var(--surface));
-  color: var(--neg);
-  border: 1px solid color-mix(in srgb, var(--neg) 15%, var(--line));
-}
+.feed-indicator.real { color: var(--pt-up); }
+.feed-indicator.fallback { color: var(--pt-down); }
 
 .feed-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: currentColor;
-  box-shadow: 0 0 6px currentColor;
 }

@@ -1,52 +1,49 @@
 from __future__ import annotations
 
+import math
+
 from risk_dashboard.modules.data_hub.application.vn_market_feed import VnMarketFeedProducer
 
 _vn = VnMarketFeedProducer()
 
 
-def quote_last_price(symbol: str) -> float | None:
-    """Best-effort last price from VN market snapshot (educational mock fill)."""
-    needle = symbol.strip().upper()
+def _snapshot() -> dict:
     try:
-        payload = _vn.snapshot()
+        return _vn.snapshot()
     except (ConnectionError, TimeoutError, OSError, ValueError, KeyError):
+        return {}
+
+
+def _price(item: dict) -> float | None:
+    raw = item.get("price")
+    if raw is None:
+        raw = item.get("last") or item.get("close")
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
         return None
-    for item in payload.get("items") or []:
-        if (item.get("symbol") or "").upper() == needle:
-            price = item.get("price")
-            if price is None:
-                price = item.get("last") or item.get("close")
-            try:
-                value = float(price)
-            except (TypeError, ValueError):
-                return None
-            return value if value > 0 else None
-    return None
+    return value if math.isfinite(value) and value > 0 else None
+
+
+def paper_quote(symbol: str) -> dict:
+    payload = _snapshot()
+    symbol = symbol.strip().upper()
+    item = next((row for row in payload.get("items") or [] if (row.get("symbol") or "").upper() == symbol), {})
+    return {"symbol": symbol, "price": _price(item), "source": item.get("source") or payload.get("source"),
+            "as_of": item.get("updated_at") or payload.get("as_of"), "freshness": payload.get("freshness")}
+
+
+def quote_last_price(symbol: str) -> float | None:
+    return paper_quote(symbol)["price"]
 
 
 def quote_map(symbols: list[str]) -> dict[str, float]:
-    wanted = {s.strip().upper() for s in symbols if s}
+    wanted = {symbol.strip().upper() for symbol in symbols if symbol}
     if not wanted:
         return {}
-    try:
-        payload = _vn.snapshot()
-    except (ConnectionError, TimeoutError, OSError, ValueError, KeyError):
-        return {}
-
-    out: dict[str, float] = {}
-    for item in payload.get("items") or []:
-        sym = (item.get("symbol") or "").upper()
-        if sym not in wanted:
-            continue
-        price = item.get("price")
-        if price is None:
-            price = item.get("last") or item.get("close")
-        try:
-            value = float(price)
-        except (TypeError, ValueError):
-            continue
-        if value > 0:
-            out[sym] = value
-    return out
-
+    prices = {}
+    for item in _snapshot().get("items") or []:
+        symbol = (item.get("symbol") or "").upper()
+        if symbol in wanted and (value := _price(item)) is not None:
+            prices[symbol] = value
+    return prices

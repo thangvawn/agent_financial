@@ -1,3 +1,4 @@
+import { exitTriggers, taggedExitReason } from './quantaExitReasons.js'
 import { parseExpression, applyBinary } from './quantaExpression.js'
 import { indicator } from './quantaIndicators.js'
 export function emaStrategy(params={}) {
@@ -6,7 +7,7 @@ export function emaStrategy(params={}) {
 export function compileStrategy(code,bars) {
   if(code.length>20000) throw new Error('Chiến lược quá dài.')
   const params=Object.create(null),definitions=Object.create(null),rules=[]
-  let section='',pending=null,warmup=2
+  let section='',pending=null,label='',warmup=2
   const sections=new Set(['params','detect','act','render','score'])
   for(const raw of code.split('\n')) {
     const line=raw.trim();if(!line||line.startsWith('#')) continue
@@ -26,14 +27,18 @@ export function compileStrategy(code,bars) {
       definitions[m[1]]=parseExpression(m[2]);continue
     }
     if(section==='act') {
-      if(line.startsWith('when ')&&line.endsWith(':')) {if(pending) throw new Error('Thiếu hành động.');pending=parseExpression(line.slice(5,-1));continue}
+      if(line.startsWith('when ')&&line.endsWith(':')) {if(pending) throw new Error('Thiếu hành động.');label=line.slice(5,-1);pending=parseExpression(label);continue}
       const entry=line.match(/^enter long with (?:size|wnav) (\w+(?:\.\d+)?)(?: tag "[^"]*")?$/)
       if(entry&&pending) {
         const value=/^\d/.test(entry[1])?entry[1].replace(/pct$/,''):entry[1];const allocation=Object.hasOwn(params,value)?params[value]:Number(value)
         if(!Number.isFinite(allocation)||allocation<=0||allocation>100) throw new Error('Tỷ trọng phải lớn hơn 0 và không quá 100%.')
-        rules.push({condition:pending,side:'buy',allocation:allocation/100});pending=null;continue
+        rules.push({condition:pending,label,side:'buy',allocation:allocation/100});pending=null;continue
       }
-      if(/^close long(?: tag "[^"]*")?$/.test(line)&&pending) {rules.push({condition:pending,side:'sell'});pending=null;continue}
+      const exit = line.match(/^close long(?: tag "([^"]*)")?$/)
+      if (exit && pending) {
+        rules.push({condition:pending,label,side:'sell',exitTag:taggedExitReason(exit[1])})
+        pending=null;continue
+      }
     }
     throw new Error(`Cú pháp chưa hỗ trợ: ${line}`)
   }
@@ -103,5 +108,24 @@ export function compileStrategy(code,bars) {
     return required
   }
   warmup = Math.max(warmup, ...rules.map(rule => lookback(rule.condition)))
-  return { params, warmup, signal(i,context={}) {if(i<warmup) return null;return rules.find(r=>Boolean(evaluate(r.condition,i,context))&&(r.side==='buy'?!context.position:context.position)) || null} }
+  const declared = rules.filter(rule => rule.side === 'sell')
+    .flatMap(rule => exitTriggers(rule.condition, definitions, params))
+    .filter(trigger => trigger.reason === 'take_profit')
+  const takeProfit = {
+    thresholds: [...new Set(declared.map(t => t.threshold).filter(Number.isFinite))],
+    bySignal: declared.some(t => t.threshold === null) || rules.some(r => r.exitTag === 'take_profit'),
+  }
+  return {
+    params, warmup, takeProfit,
+    values(name) { return definitions[name] ? bars.map((_,i)=>evaluate(definitions[name],i)) : null },
+    signal(i, context = {}) {
+      if (i < warmup) return null
+      const rule = rules.find(r => Boolean(evaluate(r.condition,i,context)) && (r.side === 'buy' ? !context.position : context.position))
+      if (!rule || rule.side !== 'sell') return rule ?? null
+      const triggers = exitTriggers(rule.condition, definitions, params, node => Boolean(evaluate(node,i,context)))
+      const reasons = new Set(triggers.map(t => t.reason))
+      if (rule.exitTag) reasons.add(rule.exitTag)
+      return { ...rule, exitReasons: reasons.size ? [...reasons] : ['rule'] }
+    },
+  }
 }

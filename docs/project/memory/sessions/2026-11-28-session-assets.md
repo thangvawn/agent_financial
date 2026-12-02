@@ -1,0 +1,9 @@
+# Gợi ý tài sản và xóa phiên
+
+28/11/2026 · **verified** trên localhost:8000.
+
+Trading Office gợi ý theo tên, mã và nhóm tài sản trong cả ô Chat và biểu mẫu tạo phiên. Các gợi ý gồm ba mã crypto, ba cổ phiếu Mỹ và hai ETF. Người dùng cũng có thể nhập mã riêng. Nút **Xóa** ở thư viện và bộ chọn phiên yêu cầu xác nhận mã, ngày. Bộ chạy xóa bản ghi của phiên đã kết thúc trong phòng của tài khoản. Đã kiểm tra phản hồi 409 cho phiên đang hoạt động và danh sách sau khi bộ chạy nạp lại phòng bằng thư mục tạm. [Ô chọn trên điện thoại](../../../../output/qa/session-asset-picker/office-assets-390.png)
+
+AutoQuant cho tìm FPT, HPG, MWG, VCB, SSI và VIC theo tên tiếng Việt có hoặc không dấu. Mỗi nghiên cứu dùng một mã. **Xóa nghiên cứu** gỡ mục khỏi lịch sử cá nhân. Migration 024 bổ sung thời điểm xóa. Dữ liệu nến cố định tiếp tục phục vụ backtest, giao dịch giấy đã tạo và khóa kỳ ngoài mẫu. Chromium đã tìm MWG bằng “the gioi”, chạy 249 phiên ngoài mẫu, xóa nghiên cứu và phát lại backtest. VCB, VIC và SSI đều trả ba ý tưởng trong cùng kỳ thử. [Bộ chọn cổ phiếu](../../../../output/qa/session-asset-picker/research-assets-1360.png) · [Xác nhận xóa](../../../../output/qa/session-asset-picker/research-remove-1360.png)
+
+Đã dùng HTTP và Chromium với tài khoản QA riêng, kiểm tra hủy và xác nhận xóa, truy cập chéo tài khoản, rồi tải lại. Bộ pytest cô lập gồm 13 test đạt. Bộ frontend gồm 212 unit test đạt, ESLint, kiểm tra CSS và build chạy thành công. Ca kiểm tra Office dùng bản ghi QA nhập qua socket, không khởi chạy phân tích LLM. Nhật ký tác vụ analytics có lỗi SQLite “database disk image is malformed” từ trước thay đổi này, đã ghi nhận lúc 13:01 giờ Việt Nam. [Kết quả Chromium](../../../../output/qa/session-asset-picker/flows.json) · [Kết quả pytest](../../../../output/qa/isolated-tests/20261128T085211Z-2d9d1d9c/report.json)

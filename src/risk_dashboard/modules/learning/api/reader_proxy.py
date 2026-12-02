@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import re
 import socket
 from datetime import datetime, timezone
 from time import monotonic
@@ -68,7 +69,10 @@ def _validate_remote_url(url: str) -> str:
         valid_port = False
     if parsed.scheme not in {"http", "https"} or parsed.username or parsed.password or not valid_port:
         raise HTTPException(400, "Liên kết nguồn không hợp lệ.")
-    if not _host_allowed(parsed.hostname or ""):
+    mirror_file = (parsed.scheme == "https" and parsed.hostname == "mirrors.xmission.com"
+                   and re.fullmatch(r"/gutenberg/(?:[0-9]/)+[0-9]+/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.pdf", parsed.path)
+                   and not parsed.query and not parsed.fragment)
+    if not (mirror_file or _host_allowed(parsed.hostname or "")):
         raise HTTPException(400, "Nguồn sách ngoài danh mục cho phép.")
     _assert_public_host(parsed.hostname or "")
     return url
@@ -92,6 +96,24 @@ def _pin_url_to_validated_ip(url: str) -> tuple[str, dict[str, str], dict[str, s
 
 
 def _open_remote(client: httpx.Client, url: str, *, probe: bool = False) -> httpx.Response:
+    parsed = urlparse(url)
+    if parsed.scheme == "https" and parsed.hostname in {"gutenberg.org", "www.gutenberg.org"}:
+        match = re.fullmatch(r"/files/([0-9]{2,8})/((?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.pdf)", parsed.path)
+        if match and not parsed.query:
+            book_id, name = match.groups()
+            mirror = f"https://mirrors.xmission.com/gutenberg/{'/'.join(book_id[:-1])}/{book_id}/{name}"
+            try:
+                response = _open_checked_url(client, mirror, probe=probe)
+            except httpx.RequestError:
+                pass
+            else:
+                if response.status_code not in (404, 410) and response.status_code < 500:
+                    return response
+                response.close()
+    return _open_checked_url(client, url, probe=probe)
+
+
+def _open_checked_url(client: httpx.Client, url: str, *, probe: bool) -> httpx.Response:
     base_headers = {"User-Agent": _BROWSER_UA, "Accept-Encoding": "identity"}
     if probe:
         base_headers["Range"] = "bytes=0-1023"

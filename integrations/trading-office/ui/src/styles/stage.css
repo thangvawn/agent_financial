@@ -1,0 +1,174 @@
+/* Full-View Immersive 3D Stage & Floating HUD Controls */
+.stage-container {
+  flex: 1;
+  position: relative;
+  width: 100%;
+  height: calc(100vh - 52px - 44px);
+  min-height: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 50%, #06111c 0%, #03070b 90%);
+}
+
+.stage-wrap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.office-view, #scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.stage-caption {
+  position: absolute;
+  left: 16px;
+  top: 14px;
+  pointer-events: none;
+  z-index: 10;
+}
+.stage-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  color: var(--accent-cyan);
+  background: rgba(6, 12, 19, 0.72);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(0, 240, 255, 0.2);
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+
+.stage-hint {
+  position: absolute;
+  bottom: 14px;
+  left: 18px;
+  font-size: 9px;
+  font-family: var(--font-mono);
+  color: var(--muted);
+  pointer-events: none;
+  z-index: 10;
+  background: rgba(5, 9, 14, 0.75);
+  backdrop-filter: blur(8px);
+  padding: 4px 10px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.stage-hint span { margin: 0 4px; color: var(--accent-cyan); }
+
+/* Floating Cyber HUD Scene Controls */
+.scene-controls {
+  position: absolute;
+  right: 18px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  background: rgba(7, 13, 20, 0.85);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+  z-index: 10;
+}
+.scene-controls .icon-button {
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  color: var(--text-secondary);
+}
+.scene-controls .icon-button:hover {
+  background: rgba(0, 240, 255, 0.12);
+  color: var(--accent-cyan);
+}
+.scene-controls > span {
+  height: 14px;
+  width: 1px;
+  background: var(--line);
+  margin: 0 3px;
+}
+
+/* 3D Dynamic Agent Screen Labels */
+.scene-agent-label {
+  position: absolute !important;
+  transform: translate(-50%, -100%) !important;
+  z-index: 15 !important;
+  user-select: none !important;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px !important;
+  background: rgba(6, 12, 19, 0.92) !important;
+  backdrop-filter: blur(12px) !important;
+  border: 1px solid var(--line-strong) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.7) !important;
+  font-family: var(--font-mono) !important;
+  font-size: 10px !important;
+  white-space: nowrap !important;
+  pointer-events: auto !important;
+  cursor: pointer !important;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
+}
+.scene-agent-label:hover {
+  transform: translate(-50%, -100%) scale(1.08) !important;
+  border-color: var(--accent-cyan) !important;
+  z-index: 25 !important;
+}
+.scene-agent-label[hidden] {
+  display: none !important;
+}
+
+/* Floating Real-time Thought Bubble */
+.scene-thought-bubble {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  max-width: 230px;
+  background: rgba(6, 12, 19, 0.94);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--accent-cyan);
+  border-radius: 8px;
+  padding: 6px 10px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.7), 0 0 12px rgba(0, 240, 255, 0.25);
+  z-index: 20;
+  display: none;
+  animation: floatBubble 2.2s ease-in-out infinite alternate;
+}
+.scene-thought-bubble.visible { display: block; }
+.scene-thought-bubble[hidden] { display: none !important; }
+.scene-thought-bubble .thought-badge {
+  font-size: 8px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--accent-cyan);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+.scene-thought-bubble .thought-text {
+  display: block;
+  font-size: 10px;
+  line-height: 1.4;
+  color: #e6f4ff;
+  font-family: var(--font-sans);
+  overflow-wrap: break-word;
+}
+@keyframes floatBubble {
+  0% { transform: translate(-50%, -100%) translateY(0); }
+  100% { transform: translate(-50%, -100%) translateY(-3px); }
+}
+
+@media (max-width: 680px) {
+  .stage-caption { display: none; }
+  .stage-hint { font-size: 8px; left: 10px; bottom: 10px; }
+  .scene-controls { right: 10px; bottom: 10px; }
+}

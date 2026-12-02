@@ -6,6 +6,8 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from risk_dashboard.modules.agentic_core.api.quant_copilot import router as quant_copilot_router
+from risk_dashboard.modules.agentic_core.api.specialist_chats import router as specialist_chats_router
 from risk_dashboard.modules.agentic_core.application.action_service import ActionExecutionError, ActionService
 from risk_dashboard.modules.agentic_core.application.artifact_service import ArtifactService, ArtifactTransitionError
 from risk_dashboard.modules.agentic_core.application.graph import run_graph
@@ -22,6 +24,8 @@ from risk_dashboard.platform.database import open_app_state_db
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+router.include_router(quant_copilot_router)
+router.include_router(specialist_chats_router)
 _run_service, _artifact_service, _action_service = RunService(), ArtifactService(), ActionService()
 _memory_service, _artifact_repo, _action_repo = MemoryService(), AgenticArtifactRepository(), AgenticActionRepository()
 

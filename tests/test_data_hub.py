@@ -199,3 +199,14 @@ def test_global_terminal_direct_route_serves_spa():
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     assert "root" in response.text
+
+
+def test_overview_indices_do_not_wait_for_news(monkeypatch):
+    from unittest.mock import Mock
+    news = Mock(side_effect=AssertionError("index lookup must not load the news feed"))
+    monkeypatch.setattr("risk_dashboard.modules.data_hub.application.services.NewsIntelligenceService.get_feed", news)
+    monkeypatch.setattr("risk_dashboard.modules.data_hub.application.services.GlobalMarketFeedProducer.snapshot", fake_feed_snapshot)
+    response = TestClient(app).get("/api/v1/public/data-hub/topics/global:indices")
+    assert response.status_code == 200
+    assert response.json()["payload"]["items"]
+    news.assert_not_called()

@@ -6,13 +6,18 @@ import {
   submitTutorFeedback,
 } from '../services/aiTutorApi'
 import TutorMessageContent from '../components/TutorMessageContent'
+import LearnSectionHeader from './LearnSectionHeader'
 import './learn-tutor.css'
 
-const QUICK_PROMPTS = [
-  { label: '💡 Giải thích bài học', text: 'Giải thích giúp mình nội dung và ví dụ của bài học này.' },
-  { label: '🎯 Gợi ý làm quiz', text: 'Cho mình gợi ý phương pháp giải câu hỏi trắc nghiệm (không lộ đáp án).' },
-  { label: '📐 Công thức & tính toán', text: 'Phân tích công thức và ý nghĩa tài chính của bài học.' },
-  { label: '🛡️ Rủi ro định lượng (VaR)', text: 'Tính toán chỉ số VaR 95% và CVaR 1 ngày của danh mục.' },
+const GENERAL_PROMPTS = [
+  ['Đọc báo cáo tài chính', 'Vì sao doanh nghiệp báo lãi nhưng dòng tiền kinh doanh lại âm?'],
+  ['Hiểu một công thức', 'ROE cho biết điều gì về hiệu quả sử dụng vốn chủ sở hữu?'],
+  ['Đọc chỉ số nợ', 'Tỷ lệ nợ trên vốn chủ sở hữu cho biết gì về đòn bẩy tài chính?'],
+]
+const LESSON_PROMPTS = [
+  ['Giải thích bài học', 'Hãy giải thích ý chính của bài học đang mở và cho một ví dụ.'],
+  ['Luyện trắc nghiệm', 'Cho mình một câu hỏi luyện tập về chủ đề này và gợi ý cách giải.'],
+  ['Áp dụng công thức', 'Minh họa một công thức liên quan đến bài học bằng số liệu cụ thể.'],
 ]
 
 export default function LearnTutorPanel({ courseId, lessonId, sessionId, videoTimeSeconds }) {
@@ -154,7 +159,7 @@ export default function LearnTutorPanel({ courseId, lessonId, sessionId, videoTi
   }, [contextKey, initConversation])
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    if (messages.length) messagesEndRef.current?.scrollIntoView({ block: 'nearest' })
   }, [messages, loading])
 
   const handleSendMessage = async (textToSend) => {
@@ -262,15 +267,10 @@ export default function LearnTutorPanel({ courseId, lessonId, sessionId, videoTi
     }
   }
 
-  return (
-    <div className="lh-tutor-container" role="region" aria-label="Northstar AI Tutor">
-      <div className="lh-tutor-header">
-        <div className="lh-tutor-header__title">
-          <span>🎓 Northstar AI Tutor</span>
-          <span className="lh-tutor-header__badge">Learn & Quant</span>
-        </div>
-      </div>
-
+  const inLesson = Boolean(courseId || lessonId)
+  return (<>
+    {!inLesson && <LearnSectionHeader title="Gia sư AI" description="Đặt câu hỏi về tài chính hoặc chọn một ví dụ để bắt đầu." />}
+    <div className="lh-tutor-container" role="region" aria-label="Gia sư AI">
       {error ? (
         <div className="lh-tutor-error" role="alert" aria-live="assertive" aria-atomic="true">
           <span>{error}</span>
@@ -281,7 +281,7 @@ export default function LearnTutorPanel({ courseId, lessonId, sessionId, videoTi
               onClick={handleRetry}
               aria-label="Thử lại tác vụ bị lỗi"
             >
-              🔄 Thử lại
+              Thử lại
             </button>
             <button
               type="button"
@@ -297,11 +297,12 @@ export default function LearnTutorPanel({ courseId, lessonId, sessionId, videoTi
 
       <div className="lh-tutor-messages" tabIndex={0} aria-live="polite">
         {messages.length === 0 ? (
-          <div className="lh-tutor-msg lh-tutor-msg--assistant">
-            <div className="lh-tutor-msg__text">
-              Chào anh! Em là <strong>Northstar AI Tutor</strong>. Anh có thể hỏi về khái niệm, công thức hoặc yêu cầu gợi
-              ý bài học đang mở nhé.
-            </div>
+          <div className="lh-tutor-welcome"><h3>{inLesson ? 'Bạn muốn hiểu rõ phần nào của bài?' : 'Bạn muốn tìm hiểu điều gì?'}</h3>
+            <div className="lh-tutor-suggestions">{(inLesson ? LESSON_PROMPTS : GENERAL_PROMPTS).map(([label, question]) =>
+              <button type="button" key={label} disabled={loading} onClick={() => {
+                setInputText(question)
+                document.getElementById('lh-tutor-input')?.focus()
+              }}><strong>{label}</strong><span>{question}</span></button>)}</div>
           </div>
         ) : null}
 
@@ -385,21 +386,6 @@ export default function LearnTutorPanel({ courseId, lessonId, sessionId, videoTi
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Quick Prompts */}
-      <div className="lh-tutor-chips" role="group" aria-label="Gợi ý câu hỏi nhanh">
-        {QUICK_PROMPTS.map((qp, idx) => (
-          <button
-            key={idx}
-            type="button"
-            className="lh-tutor-chip"
-            onClick={() => handleSendMessage(qp.text)}
-            disabled={loading}
-          >
-            {qp.label}
-          </button>
-        ))}
-      </div>
-
       <form
         className="lh-tutor-input-bar"
         onSubmit={(e) => {
@@ -412,7 +398,7 @@ export default function LearnTutorPanel({ courseId, lessonId, sessionId, videoTi
           id="lh-tutor-input"
           aria-label="Câu hỏi cho AI Tutor"
           className="lh-tutor-input"
-          placeholder="Hỏi AI Tutor về bài học, công thức hoặc rủi ro..."
+          placeholder="Nhập câu hỏi của bạn…"
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
           disabled={loading}
@@ -421,6 +407,6 @@ export default function LearnTutorPanel({ courseId, lessonId, sessionId, videoTi
           Gửi
         </button>
       </form>
-    </div>
+    </div></>
   )
 }

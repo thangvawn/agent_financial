@@ -4,7 +4,7 @@ import { FinancialWorkflowContext } from './FinancialWorkflowContext';
 export function FinancialWorkflowProvider({ children, onNavigateView }) {
   const [activeTicker, setActiveTicker] = useState('FPT');
   const [preloadedStrategyCode, setPreloadedStrategyCode] = useState(null);
-  const [selectedPeriod, setSelectedPeriod] = useState('1y');
+  const [selectedPeriod, setSelectedPeriod] = useState('max');
   const [selectedInterval, setSelectedInterval] = useState('1d');
   const [popoverState, setPopoverState] = useState({
     isOpen: false,
@@ -14,7 +14,7 @@ export function FinancialWorkflowProvider({ children, onNavigateView }) {
   });
 
   const navigateToSimulationLab = useCallback(
-    ({ ticker, strategyCode = null, period = '1y', interval = '1d' }) => {
+    ({ ticker, strategyCode = null, period = 'max', interval = '1d', openBacktest = false }) => {
       const cleanTicker = (ticker || activeTicker || 'FPT').toUpperCase();
       setActiveTicker(cleanTicker);
       if (strategyCode) setPreloadedStrategyCode(strategyCode);
@@ -22,7 +22,7 @@ export function FinancialWorkflowProvider({ children, onNavigateView }) {
       if (interval) setSelectedInterval(interval);
 
       if (onNavigateView) {
-        onNavigateView('pro_lab');
+        onNavigateView(openBacktest ? 'backtest_studio' : 'pro_lab');
       }
     },
     [activeTicker, onNavigateView]

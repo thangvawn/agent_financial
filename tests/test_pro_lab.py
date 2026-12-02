@@ -334,3 +334,29 @@ def test_pro_lab_local_mode_allows_tokenless_testing(monkeypatch):
     assert catalog.status_code == 200
     provider_ids = {item["provider_id"] for item in catalog.json()["providers"]}
     assert "private_auto_copy_trading" in provider_ids
+
+
+def test_reversed_backtest_dates_do_not_save_offline_experiment(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from fastapi import FastAPI
+    from risk_dashboard.modules.pro_lab.api import pro
+
+    application = FastAPI()
+    application.include_router(pro.router)
+    application.dependency_overrides[pro._require_pro_scope] = lambda: SimpleNamespace(actor_id="reviewer-qa")
+    experiments = Mock()
+    audit = Mock()
+    blueprint = SimpleNamespace(user_id="reviewer-qa", asset_universe=("FPT",))
+    monkeypatch.setattr(pro, "_blueprints", lambda: Mock(get=Mock(return_value=blueprint)))
+    monkeypatch.setattr(pro, "_experiments", lambda: experiments)
+    monkeypatch.setattr(pro, "_audit", lambda: audit)
+
+    response = TestClient(application).post("/pro-lab/backtest-lab/run", json={
+        "user_id": "reviewer-qa", "blueprint_id": "qa-plan", "start_date": "2025-06-01",
+        "end_date": "2025-05-01", "initial_capital": 1000000,
+    })
+    assert response.status_code == 400
+    assert "end_date" in response.json()["detail"]
+    experiments.save.assert_not_called()
+    audit.save.assert_not_called()

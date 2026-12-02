@@ -62,7 +62,7 @@ def backtest_volume_btc_stoploss_strategy(
                 close_price = float(row["close"])
                 if low <= stop_price:
                     exit_reason = "stop_loss"
-                    exit_price = stop_price
+                    exit_price = min(float(row["open"]), stop_price)
                 elif i == len(df) - 1:
                     exit_reason = "end_of_test"
                     exit_price = close_price

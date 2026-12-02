@@ -55,16 +55,18 @@ export default function NewsFinnhubCalendarFull({ macroDesk }) {
     return <p className="news-desk__state">Đang tải lịch kinh tế…</p>
   }
 
-  if (macroDesk.enabled) {
+  const fed = macroDesk.calendar?.source === 'Federal Reserve'
+  const source = fed ? 'Federal Reserve' : 'Finnhub'
+  if (macroDesk.enabled || fed) {
     return (
-      <section id="news-econ-calendar" className="news-desk__econ-calendar news-desk__finnhub news-desk__finnhub--prominent" aria-label="Lịch kinh tế Finnhub">
+      <section id="news-econ-calendar" className="news-desk__econ-calendar news-desk__finnhub news-desk__finnhub--prominent" aria-label={'Lịch kinh tế · ' + source}>
         <div className="news-desk__econ-calendar-head">
           <h2 className="news-desk__econ-calendar-title">Lịch kinh tế</h2>
-          <span className="news-desk__econ-calendar-source">Finnhub</span>
+          <span className="news-desk__econ-calendar-source">{source}</span>
         </div>
         <div className="news-desk__finnhub-head">
           <p className="news-desk__finnhub-lede">
-            Sự kiện vĩ mô đã lên lịch (chỉ số, họp NHNN, phát biểu…). Dùng để theo dõi giờ công bố — không phải tư vấn đầu tư.
+            {fed ? <>Lịch dự phòng gồm ngày kết thúc các cuộc họp FOMC tại Hoa Kỳ. <a href={macroDesk.calendar.source_url} target="_blank" rel="noreferrer">Xem lịch của Fed</a></> : 'Các sự kiện kinh tế theo lịch công bố.'}
           </p>
           <div className="news-desk__finnhub-tzline" aria-label="Múi giờ">
             <span className="news-desk__finnhub-pill">Giờ công bố: UTC</span>
@@ -80,6 +82,11 @@ export default function NewsFinnhubCalendarFull({ macroDesk }) {
             <li><strong>Cả ngày</strong>: không có mốc giờ từ nguồn — không đồng nghĩa 00:00.</li>
           </ul>
         </details>
+        {macroDesk.calendar_error && (
+          <p className="news-desk__state news-desk__state--warning">
+            {macroDesk.calendar_error}{!fed && macroDesk.calendar ? ' Đang hiển thị bản gần nhất.' : ''}
+          </p>
+        )}
         {macroDesk.calendar?.events?.length ? (
           <>
             <p className="news-desk__finnhub-range">
@@ -89,7 +96,7 @@ export default function NewsFinnhubCalendarFull({ macroDesk }) {
             <div className="news-desk__finnhub-cal-scroll" ref={finnhubScrollRef}>
               <table className="news-desk__finnhub-table">
                 <caption className="news-desk__finnhub-caption">
-                  Finnhub · {macroDesk.calendar.from} → {macroDesk.calendar.to}
+                  {source} · {macroDesk.calendar.from} → {macroDesk.calendar.to}
                 </caption>
                 <thead>
                   <tr>
@@ -167,14 +174,12 @@ export default function NewsFinnhubCalendarFull({ macroDesk }) {
               ) : null}
             </div>
           </>
-        ) : macroDesk.calendar_error ? (
-          <p className="news-desk__state news-desk__state--warning">Lịch: {macroDesk.calendar_error}</p>
-        ) : (
-          <p className="news-desk__state">Chưa có sự kiện trong cửa sổ ngày.</p>
+        ) : macroDesk.calendar_error && !fed ? null : (
+          <p className="news-desk__state">{fed ? 'Không có cuộc họp FOMC kết thúc trong khoảng này.' : 'Chưa có sự kiện trong khoảng này.'}</p>
         )}
         <p className="news-desk__finnhub-foot">
-          Làm mới ~{Math.round((macroDesk.cache?.calendar_ttl_sec ?? 0) / 60)} phút
-          {macroDesk.as_of ? ` · cập nhật ${formatFinnhubMacroAsOf(macroDesk.as_of)}` : ''}
+          {fed ? (macroDesk.calendar.stale ? 'Bản lịch đã lưu' : 'Nguồn lịch FOMC chính thức') : macroDesk.calendar_error ? 'Thử cập nhật lại sau khoảng 1 phút' : `Làm mới khoảng ${Math.round((macroDesk.cache?.calendar_ttl_sec ?? 0) / 60)} phút`}
+          {macroDesk.calendar_updated_at ? ` · dữ liệu cập nhật ${formatFinnhubMacroAsOf(macroDesk.calendar_updated_at)}` : ''}
         </p>
       </section>
     )

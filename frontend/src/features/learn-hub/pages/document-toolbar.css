@@ -1,0 +1,163 @@
+/* Unified Toolbar and Quick Topic Pill Strip for Document Library */
+
+.lh-doc-library {
+  gap: 16px;
+}
+
+.lh-doc-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.lh-doc-toolbar__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.lh-doc-library .lh-doc-type-tabs {
+  display: inline-flex;
+  padding: 3px;
+  gap: 3px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.lh-doc-library .lh-doc-type-tab {
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.lh-doc-library .lh-doc-type-tab.is-active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 2px 6px rgba(13, 148, 136, 0.25);
+}
+
+.lh-doc-toolbar .lhc-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 240px;
+  min-width: 200px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 0 12px;
+  min-height: 36px;
+}
+
+.lh-doc-toolbar .lhc-search-box__icon {
+  flex-shrink: 0;
+  color: var(--ink-muted);
+}
+
+.lh-doc-toolbar .lhc-search-box__input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 0 !important;
+  margin: 0;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.lh-doc-toolbar__controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+.lh-doc-toolbar .lh-source-options {
+  position: relative;
+}
+
+.lh-doc-toolbar .lh-source-options summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.lh-doc-toolbar .lh-source-options[open] .lh-source-toolbar {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 30;
+  width: min(360px, 85vw);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.28);
+}
+
+.lh-doc-toolbar__select {
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.lh-topic-rail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  scrollbar-width: none;
+}
+
+.lh-topic-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.lh-topic-pill:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.lh-topic-pill.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.lh-topic-pill__count {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}

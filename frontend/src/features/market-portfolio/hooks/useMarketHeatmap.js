@@ -9,17 +9,22 @@ export default function useMarketHeatmap() {
   useEffect(() => {
     const controller = new AbortController()
     let stopped = false, busy = false, timer
+    let manual = version > 0
+    let followUp = false
     async function load() {
       if (busy || stopped) return
       if (document.hidden) { timer = setTimeout(load, 30000); return }
       busy = true
       let interval = 30000
       try {
-        const response = await fetch('/api/v1/public/data-hub/vn-market/heatmap', { signal: controller.signal, cache: 'no-store' })
+        const query = manual ? '?refresh=true' : followUp ? '' : '?update_if_stale=true'
+        const response = await fetch(`/api/v1/public/data-hub/vn-market/heatmap${query}`, { signal: controller.signal, cache: 'no-store' })
         if (!response.ok) throw new Error('Không tải được bản đồ thị trường. Vui lòng thử lại.')
         const result = await response.json()
         if (!Array.isArray(result.items)) throw new Error('Dữ liệu bản đồ chưa hợp lệ.')
-        interval = Math.max(30, result.refresh_interval_seconds || 30) * 1000
+        followUp = Boolean(result.refresh_requested)
+        manual = false
+        interval = followUp ? 3000 : Math.max(30, result.refresh_interval_seconds || 30) * 1000
         if (!stopped) { setData(result); setError('') }
       } catch (e) { if (!stopped && e.name !== 'AbortError') setError(e.message) }
       finally {

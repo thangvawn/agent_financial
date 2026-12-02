@@ -1,0 +1,54 @@
+--- a/tradingagents/office/server.py
++++ b/tradingagents/office/server.py
+@@ -23,7 +23,7 @@
+ from tradingagents.agents.evidence import data_status
+ 
+ from .events import AGENTS, GraphEvents
+-from .gateway import DEFAULT_DEEP_MODEL, DEFAULT_QUICK_MODEL, LABEL, PROVIDER
++from .direct import DEFAULT_DEEP_MODEL, DEFAULT_QUICK_MODEL, PROVIDER, PROVIDERS
+ 
+ TERMINAL = {"completed", "cancelled", "error"}
+ ANALYSTS = {"market", "social", "news", "fundamentals"}
+@@ -34,7 +34,7 @@
+ 
+ 
+ def providers():
+-    return [PROVIDER]
++    return list(PROVIDERS)
+ 
+ 
+ def default_settings(config, prefs=None):
+@@ -394,17 +394,16 @@
+                 continue
+ 
+     def _run_config(self, request):
+-        if request['provider'] != PROVIDER:
+-            raise ValueError('Office only connects through the configured 9Router gateway.')
++        provider = request["provider"]
+         config = copy.deepcopy(self.config)
+-        endpoint = self.model_choices.base_url
++        endpoint = PROVIDERS[provider].base_url
+         config.update(
+-            llm_provider=PROVIDER,
++            llm_provider=provider,
+             quick_think_llm=request["quick_model"],
+             deep_think_llm=request["deep_model"],
+             backend_url=endpoint,
+-            quick_think_provider=PROVIDER,
+-            deep_think_provider=PROVIDER,
++            quick_think_provider=provider,
++            deep_think_provider=provider,
+             quick_think_backend_url=endpoint,
+             deep_think_backend_url=endpoint,
+             max_debate_rounds=request["depth"],
+@@ -603,8 +602,8 @@
+                         "agents": AGENTS,
+                         "defaults": manager.defaults,
+                         "providers": providers(),
+-                        "provider_labels": {PROVIDER: LABEL},
+-                        "model_endpoint": manager.model_choices.base_url,
++                        "provider_labels": {p: spec.label for p, spec in PROVIDERS.items()},
++                        "model_endpoint": PROVIDERS[PROVIDER].base_url,
+                         "active_session_id": manager.active_id,
+                         "mode": "demo" if manager.demo else "live",
+                     },

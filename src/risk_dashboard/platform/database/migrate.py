@@ -607,6 +607,16 @@ CREATE TABLE IF NOT EXISTS news_feed_snapshots (
 CREATE INDEX IF NOT EXISTS idx_news_feed_snapshots_expiry ON news_feed_snapshots(expires_at);
 """
 
+QUANTA_WORKSPACE_SQL = (_SCHEMA_DIR / "quanta_v1.sql").read_text(encoding="utf-8")
+
+AUTOQUANT_SQL = (_SCHEMA_DIR / "autoquant.sql").read_text(encoding="utf-8")
+
+OFFICE_DRAFTS_SQL = "CREATE TABLE IF NOT EXISTS quanta_office_drafts (id TEXT PRIMARY KEY, owner TEXT NOT NULL, payload TEXT NOT NULL)"
+
+AUTOQUANT_REMOVAL_SQL = "ALTER TABLE quanta_research ADD COLUMN removed_at TEXT"
+
+SPECIALIST_CHATS_SQL = (_SCHEMA_DIR / "specialist_chats.sql").read_text(encoding="utf-8")
+
 MIGRATIONS: list[tuple[str, str]] = [
     ("001_baseline", ""),  # filled at runtime from baseline.sql
     ("002_ingest_runs", INGEST_RUNS_SQL),
@@ -629,6 +639,11 @@ MIGRATIONS: list[tuple[str, str]] = [
     ("019_company_financials", COMPANY_FINANCIALS_SQL),
     ("020_news_feed_snapshots", NEWS_FEED_SNAPSHOTS_SQL),
     ("021_social_intelligence", SOCIAL_SQL),
+    ("022_quanta_workspace", QUANTA_WORKSPACE_SQL),
+    ("023_autoquant", AUTOQUANT_SQL),
+    ("024_autoquant_removal", AUTOQUANT_REMOVAL_SQL),
+    ("025_office_drafts", OFFICE_DRAFTS_SQL),
+    ("026_specialist_chats", SPECIALIST_CHATS_SQL),
 ]
 
 
@@ -708,7 +723,12 @@ def apply_migrations(conn) -> list[str]:
             ("019_company_financials", COMPANY_FINANCIALS_SQL),
             ("020_news_feed_snapshots", NEWS_FEED_SNAPSHOTS_SQL),
             ("021_social_intelligence", SOCIAL_SQL),
+            ("022_quanta_workspace", QUANTA_WORKSPACE_SQL),
             ("022_perf_indexes", PERF_INDEXES_SQL),
+            ("023_autoquant", AUTOQUANT_SQL),
+            ("024_autoquant_removal", AUTOQUANT_REMOVAL_SQL),
+            ("025_office_drafts", OFFICE_DRAFTS_SQL),
+            ("026_specialist_chats", SPECIALIST_CHATS_SQL),
         ]
         for mid, sql in migrations:
             if mid in applied:
@@ -717,6 +737,8 @@ def apply_migrations(conn) -> list[str]:
                 _apply_ai_tutor_migration(conn)
             elif mid == "017_agentic_memory_retention":
                 _apply_retention_migration(conn)
+            elif mid == "024_autoquant_removal":
+                _add_column_if_not_exists(conn, "quanta_research", "removed_at TEXT")
             elif mid == "018_learning_video_agent":
                 conn.executescript(LEARNING_AGENT_SQL)
             else:

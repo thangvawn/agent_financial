@@ -29,8 +29,8 @@ async function expectJson(response) {
   return payload
 }
 
-export async function fetchGlobalTerminal({ view = 'dashboard', refresh = false, signal } = {}) {
-  const key = view || 'dashboard'
+export async function fetchGlobalTerminal({ view = 'dashboard', refresh = false, signal, overviewOnly = false } = {}) {
+  const key = overviewOnly ? 'overview-indices' : view || 'dashboard'
   const now = Date.now()
   const cached = clientTerminalCache.get(key)
   if (!refresh && cached && (now - cached.ts) < 20_000) {
@@ -44,12 +44,17 @@ export async function fetchGlobalTerminal({ view = 'dashboard', refresh = false,
     try {
       const params = new URLSearchParams({ view })
       if (refresh) params.set('refresh', 'true')
-      const response = await fetch(`/api/v1/public/data-hub/global-terminal?${params}`, {
+      const url = overviewOnly ? '/api/v1/public/data-hub/topics/global:indices' : `/api/v1/public/data-hub/global-terminal?${params}`
+      const response = await fetch(url, {
         signal: AbortSignal.timeout(30_000),
         cache: 'no-store',
         headers: { Accept: 'application/json' },
       })
-      const data = await expectJson(response)
+      const body = await expectJson(response)
+      const data = overviewOnly ? {
+        terminal: { as_of: body.last_success_at, freshness: body.freshness, poll_interval_seconds: 60 },
+        widgets: { global_indices: body.payload?.items || [] },
+      } : body
       if (data) {
         clientTerminalCache.set(key, { data, ts: Date.now() })
       }

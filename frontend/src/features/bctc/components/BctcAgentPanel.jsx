@@ -57,7 +57,8 @@ const FORMULAS = [
 
 export default function BctcAgentPanel({
   ticker = "FPT",
-  activePeriod = "2024Q3",
+  activePeriod = "",
+  chatButton,
   onOpenEvidenceDrawer,
 }) {
   const [selectedSkill, setSelectedSkill] = useState(BCTC_SKILLS[0].id);
@@ -88,6 +89,7 @@ export default function BctcAgentPanel({
   };
 
   const handleRun = async () => {
+    if (!activePeriod) return;
     setIsRunning(true);
     setRunError(null);
     setRunResult(null);
@@ -187,8 +189,9 @@ export default function BctcAgentPanel({
     <div className="bctc-agent-panel" style={{ padding: "16px", backgroundColor: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0", marginTop: "16px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
         <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "600", color: "#1e293b" }}>
-          🤖 BCTC Multi-Agent Copilot
+          Công cụ phân tích BCTC
         </h3>
+        {chatButton}
         {agentHealth && (
           <span style={{ fontSize: "12px", color: agentHealth.status === "healthy" ? "#16a34a" : "#ca8a04", backgroundColor: "#ffffff", padding: "2px 8px", borderRadius: "12px", border: "1px solid #e2e8f0" }}>
             ● {agentHealth.status === "healthy" ? "Agent Sẵn Sàng (6 Tools)" : "Đang kết nối"}
@@ -257,7 +260,8 @@ export default function BctcAgentPanel({
       <div style={{ display: "flex", gap: "8px", marginBottom: "16px" }}>
         <button
           onClick={handleRun}
-          disabled={isRunning}
+          disabled={isRunning || !activePeriod}
+          title={!activePeriod ? "Cần dữ liệu kỳ báo cáo để chạy" : undefined}
           style={{
             padding: "8px 16px",
             backgroundColor: "#2563eb",

@@ -1,0 +1,22 @@
+/* Trading Office workstation */
+@import './styles/theme.css';
+@import './styles/sidebar.css';
+@import './styles/roster.css';
+@import './styles/header_footer.css';
+@import './styles/stage.css';
+@import './styles/workflow.css';
+@import './styles/inspector.css';
+@import './styles/markdown.css';
+@import './styles/timeline.css';
+@import './styles/controls.css';
+@import './styles/dialog.css';
+@import './design/shell.css';
+@import './design/features.css';
+@import './design/workbench.css';
+@import './design/research.css';
+@import './styles/research.css';
+@import './design/terminal.css';
+
+@import './design/office-sidebar.css';
+
+@import './design/analysis-chat.css';

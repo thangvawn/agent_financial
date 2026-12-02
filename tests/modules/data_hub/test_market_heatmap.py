@@ -92,3 +92,24 @@ def test_bad_numbers_zero_and_missing_are_not_fabricated():
     assert fpt["price"] is None and fpt["value"] is None and fpt["market_cap"] is None
     assert fpt["volume"] == 0 and fpt["change_pct"] is None
     assert rows[0]["change_pct"] == -2.5 and rows[0]["price"] is None
+
+
+def test_heatmap_refresh_reads_immediately_and_respects_feed_mode(monkeypatch):
+    from unittest.mock import Mock
+    from risk_dashboard.modules.data_hub.api import public
+    producer = Mock()
+    producer.snapshot.return_value = {"items": [], "freshness": "stale", "as_of": "2026-11-14T06:47:17Z"}
+    monkeypatch.setattr(public, "_vn_market", producer)
+    app = FastAPI()
+    app.include_router(public.router)
+    client = TestClient(app)
+    monkeypatch.setattr(public, "non_commercial_feed_disabled", lambda: True)
+    cached = client.get("/data-hub/vn-market/heatmap?refresh=true").json()
+    assert cached["stale_reason"] == "non_commercial_feed_disabled"
+    assert cached["last_success_at"] == "2026-11-14T06:47:17Z"
+    producer.refresh_in_background.assert_not_called()
+    monkeypatch.setattr(public, "non_commercial_feed_disabled", lambda: False)
+    for param in ("refresh=true", "update_if_stale=true"):
+        assert client.get(f"/data-hub/vn-market/heatmap?{param}").json()["refresh_requested"] is True
+    assert producer.refresh_in_background.call_count == 2
+    producer.snapshot.assert_called_with(read_only=True)

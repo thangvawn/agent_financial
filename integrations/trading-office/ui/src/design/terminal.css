@@ -1,0 +1,122 @@
+@import '../../../../../frontend/src/features/simulation-lab/pages/styles/terminal-palette.css';
+
+/* The Office bundle uses the same semantic colors as Paper Trading, including native dialogs. */
+:root[data-office-theme] {
+  --bg-deep:var(--pt-chart); --bg-surface:var(--pt-panel); --bg-glass:var(--pt-panel); --bg-elevated:var(--pt-control);
+  --line:var(--pt-rule); --line-strong:color-mix(in srgb,var(--pt-rule) 78%,var(--pt-muted));
+  --muted:var(--pt-muted); --text-primary:var(--pt-ink); --text-secondary:var(--pt-muted);
+  --accent:var(--pt-up); --accent-cyan:var(--pt-up); --accent-coral:var(--pt-down); --success:var(--pt-up);
+  --font-sans:Inter,"Be Vietnam Pro",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-mono:"JetBrains Mono","SF Mono","Fira Code",Menlo,monospace;
+  color-scheme:dark;
+}
+:root[data-office-theme=light] { color-scheme:light; }
+body { color-scheme:inherit; }
+.application[data-ui=v2] { --sidebar:218px; font:13px/1.45 var(--font-sans); }
+.application[data-ui=v2] .main-shell { padding-bottom:0; }
+.application[data-ui=v2] .sidebar-header,
+.application[data-ui=v2] .topbar { height:39px; min-height:39px; padding:0 9px; gap:6px; background:var(--pt-panel); border-bottom:1px solid var(--line); }
+.application[data-ui=v2] .sidebar-header { padding-inline:14px; }
+.application[data-ui=v2] .sidebar-content { flex:1; }
+.sidebar-content > * { flex-shrink:0; }
+.application[data-ui=v2] .sidebar-footer { min-height:30px; padding:5px 12px; font-size:11px; color:var(--muted); }
+.section-heading,.team-label { font:600 11px/1.4 var(--font-sans); text-transform:none; letter-spacing:0; }
+.section-heading { color:var(--pt-ink); }
+.team-label { color:var(--muted); padding:10px 6px 3px; }
+.connection-dot { box-shadow:none; }
+.application[data-ui=v2] .roster-agent { gap:8px; min-height:36px; padding:4px 6px; border:0; border-radius:4px; }
+.roster-agent strong,.session-item-copy strong { color:var(--pt-ink); font:600 12px/1.3 var(--font-sans); }
+.roster-agent small { font-size:10px; }
+.roster-agent.selected,.session-item.selected,
+.roster-agent:hover,.session-item:hover { background:var(--pt-control); border-color:var(--line); }
+.agent-avatar { width:25px;height:26px;border-radius:4px;color:var(--pt-ink);background:color-mix(in srgb,var(--agent-color) 18%,var(--pt-panel));border-color:color-mix(in srgb,var(--agent-color) 38%,var(--line)); }
+.application[data-ui=v2] .topbar-right { gap:5px; }
+.topbar-left { gap:8px; flex:1; overflow:hidden; }
+.team-toggle,.office-view-nav button { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; border-radius:4px; padding:4px 7px; font:600 12px/1.4 var(--font-sans); }
+.team-toggle { flex:none; color:var(--pt-ink); }
+.team-toggle:hover,.office-view-nav button[aria-current] { background:var(--pt-control); }
+#research-session-label { width:auto; margin:0; border-left:1px solid var(--line); padding-left:9px; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.office-view-nav { display:flex; gap:4px; padding:3px 8px; border-bottom:1px solid var(--line); background:var(--pt-panel); }
+[data-embedded] .office-view-nav { display:none; }
+.application[data-ui=v2] .button,dialog .button { min-height:28px; padding:4px 9px; gap:5px; border-radius:4px; font:600 12px/1.35 var(--font-sans); box-shadow:none; }
+.application[data-ui=v2] .button.primary,dialog .button.primary { color:var(--pt-active-ink); background:var(--pt-active); border:1px solid var(--pt-active); }
+.application[data-ui=v2] .button.secondary,dialog .button.secondary { color:var(--pt-ink); background:var(--pt-control); border:1px solid var(--line); }
+.icon-button,.topbar .button .icon,.team-toggle .icon { color:inherit; }
+.application .icon-button,dialog .icon-button { width:29px;min-width:29px;height:29px;min-height:29px;border-radius:4px; }
+.application .icon-button:hover,dialog .icon-button:hover { background:var(--pt-control);color:var(--pt-ink); }
+.topbar .icon { width:15px;height:15px; }
+.application[data-ui=v2][data-view=office] .stage-container { min-height:0; }
+#scene { background:var(--pt-chart); }
+.application[data-ui=v2] .stage-hint { bottom:8px;left:12px;padding:0;border:0;background:transparent;color:var(--pt-muted); }
+.application[data-ui=v2] .scene-controls { right:10px; bottom:8px; background:var(--pt-panel); border-color:var(--pt-rule); border-radius:5px; padding:2px; }
+.application[data-ui=v2] .scene-controls .icon-button { width:29px;height:29px;color:var(--pt-muted); }
+.application[data-ui=v2] .scene-agent-label { color:var(--pt-ink)!important; background:var(--pt-panel)!important; border:1px solid var(--line-strong)!important; font:600 11px/1.4 var(--font-sans)!important; }
+.application[data-ui=v2][data-view=office] .bottom-dock { min-height:34px; padding:3px 10px; }
+.dock-actions { min-width:0;gap:8px; }
+.stage-status,.replay-status-ready,.dock-log-btn,.office-legend-dock { font:500 11px/1.4 var(--font-sans); letter-spacing:0; color:var(--muted); }
+.dock-log-btn { color:var(--pt-ink);background:var(--pt-control);border-color:var(--line);border-radius:4px; }
+.application[data-ui=v2] .workflow-view { padding:16px;gap:10px; }
+.application[data-ui=v2] .workflow-card { min-height:118px;padding:12px;border-radius:5px;gap:5px; }
+.application[data-ui=v2] .workflow-card.selected,.report-index button:hover { background:var(--pt-control);border-color:var(--pt-up); }
+.workflow-card strong,.workflow-team h3,.inspector-empty h3 { color:var(--pt-ink); }
+.application[data-ui=v2] .workflow-role { color:var(--pt-muted); }
+.application[data-ui=v2] .feature-panel { border-color:var(--line);background:var(--pt-panel);border-radius:6px; }
+.feature-heading h1 { font-size:22px; }
+.application[data-ui=v2] .feature-page { max-width:1200px; padding:clamp(14px,2.6vw,32px); }
+.feature-heading { margin-bottom:18px; }
+.application[data-ui=v2][data-view] #notice:not([hidden]) { display:block; background:var(--pt-control);color:var(--pt-ink);border-color:var(--line); }
+.application[data-ui=v2][data-view=research] .inspector-toggle-btn { display:none; }
+.timeline-tray-header,.inspector-tabs,.check-choice { background:var(--pt-panel); }
+.inspector-tabs [role=tab][aria-selected=true] { color:var(--pt-ink);background:var(--pt-control); }
+.status-badge { color:var(--pt-muted);background:var(--pt-control);border-color:var(--line); }
+.status-badge:is(.status-running,.status-completed) { color:var(--pt-up); }
+.status-badge.status-error,.form-error { color:var(--pt-down); }
+dialog#run-dialog,dialog.report-reader { color:var(--pt-ink);background:var(--pt-panel);border:1px solid var(--line-strong);border-radius:8px;backdrop-filter:none; }
+dialog::backdrop { background:#11131880;backdrop-filter:none; }
+#run-dialog .dialog-header h2,#run-dialog legend,#run-dialog label,.rr-page>h3 { color:var(--pt-ink); }
+#run-dialog .eyebrow { display:none; }
+#run-dialog :is(input,select),.report-reader :is(input,select) { color:var(--pt-ink);background:var(--pt-chart);border-color:var(--line-strong); }
+.report-reader :is(.rr-header,.rr-toolbar,.rr-nav) { color:var(--pt-ink);background:var(--pt-panel);border-color:var(--line); }
+.report-reader :is(.rr-scroll,.rr-page) { color:var(--pt-ink);background:var(--pt-chart); }
+.report-reader :is(.rr-header p,.rr-header>div>span,.rr-nav button,.rr-nav small,.rr-nav-title,.rr-nav>p,.rr-end,.rr-search-count) { color:var(--pt-muted); }
+.rr-nav button[aria-current=true],.rr-nav button:hover { color:var(--pt-ink);background:var(--pt-control);border-color:var(--line); }
+.inspector-content .markdown,.report-reader .markdown,.report-reader .markdown :is(strong,h1,h2,h3,code),.inspector-content .markdown :is(strong,h1,h2,h3) { color:var(--pt-ink);border-color:var(--line); }
+.report-reader .markdown a { color:var(--pt-up); }
+.report-reader .markdown :is(pre,blockquote),.inspector-content .markdown :is(pre,blockquote) { background:var(--pt-control);color:var(--pt-ink); }
+.report-reader .rr-notice { color:var(--pt-ink); background:var(--pt-control);border-color:var(--line-strong); }
+@media(max-width:1000px) {
+  .application[data-ui=v2] .sidebar-header>.icon-button { display:inline-flex; }
+  .application[data-ui=v2] .sidebar { width:min(265px,85vw); }
+}
+@media(max-width:600px) {
+  .application[data-ui=v2] .topbar { padding-inline:5px; }
+  .application[data-ui=v2] .inspector-drawer.open { bottom:0; }
+  .application[data-ui=v2][data-view=office] .bottom-dock { padding:3px 5px!important;gap:3px; }
+  .office-results-button>span { display:none; }
+  .dock-actions .stage-status { display:none; }
+  .application[data-ui=v2] .sidebar-footer { padding-bottom:6px; }
+  .application[data-ui=v2] .scene-controls .icon-button { min-height:34px;min-width:34px; }
+  .application[data-ui=v2] .workflow-view { grid-template-columns:repeat(2,minmax(0,1fr));padding:8px; }
+  dialog.report-reader { border:0;border-radius:0; }
+}
+.quality-warning { color:var(--pt-ink); }
+@media(max-width:600px) {
+  .application[data-ui=v2][data-view=office] .bottom-dock { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+  .replay-controls { min-width:0; gap:4px; }
+  .replay-controls .replay-label { min-width:0; }
+  .replay-controls input[type=range] { width:0; min-width:20px; }
+  .application[data-ui=v2] #replay-speed { font-size:12px!important; padding:2px; width:42px; }
+  .dock-log-btn { min-height:28px;padding:3px 5px; }
+  .dock-log-btn>span:not(.counter) { display:none; }
+}
+
+/* Keep model selection visible when the mobile toolbar collapses action labels. */
+.topbar-right .button.run-entry .run-entry-label { display:inline; }
+.application[data-ui=v2] .run-entry { white-space:nowrap;gap:4px; }
+.rail-run-entry { display:inline-flex;align-items:center;gap:4px;padding:4px 7px;min-height:28px;border:1px solid var(--line);border-radius:4px;background:var(--pt-control);color:var(--pt-ink);font:550 12px/1.3 var(--font-sans); }
+.rail-run-entry .icon { width:13px;height:13px; }
+#run-dialog .run-models { padding:10px 12px 12px;margin:13px 0 16px;border:1px solid var(--line);border-radius:6px; }
+#run-dialog .run-models legend { margin:0;padding:0 5px;font:600 12px/1.4 var(--font-sans); }
+#run-dialog .run-models label { color:var(--pt-muted);font-size:12px; }
+#run-dialog .run-models select { font:500 13px var(--font-sans);text-overflow:ellipsis; }
+.run-models .model-status-row:has(p:empty):has(button[hidden]) { display:none; }

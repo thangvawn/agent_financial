@@ -11,7 +11,7 @@ export function useFinancialWorkflow() {
       setActiveTicker: () => {},
       preloadedStrategyCode: null,
       setPreloadedStrategyCode: () => {},
-      selectedPeriod: '1y',
+      selectedPeriod: 'max',
       setSelectedPeriod: () => {},
       selectedInterval: '1d',
       setSelectedInterval: () => {},

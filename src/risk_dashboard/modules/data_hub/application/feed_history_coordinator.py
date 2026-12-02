@@ -16,6 +16,7 @@ from risk_dashboard.modules.data_hub.application.feed_timeframes import (
     _history_cache_ttl_seconds,
     _normalize_history_period,
     _normalize_requested_period,
+    dedupe_daily_points,
 )
 from risk_dashboard.platform.security.commercial_guard import non_commercial_feed_disabled
 
@@ -36,7 +37,8 @@ def build_history_response(
     refresh_status: str,
 ) -> dict[str, Any]:
     """Assemble standardized history API response payload."""
-    points = cached.get("points", []) if isinstance(cached, dict) else []
+    raw_points = cached.get("points", []) if isinstance(cached, dict) else []
+    points = dedupe_daily_points(raw_points, interval)
     return {
         "symbol": instrument.symbol,
         "name": instrument.name,

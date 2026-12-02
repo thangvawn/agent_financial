@@ -1,187 +1,106 @@
-/* Multi-Chart & Tearsheet Styles (< 200 lines) */
-
-/* Multi-Panel Chart */
-.simlab-chart-wrapper {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 1rem;
+/* Unified Terminal Multi-Chart, Signal Strip & Tearsheet */
+.simlab-signal-strip {
+  display: flex; flex-direction: column; background: var(--pt-panel);
+  border-bottom: 1px solid var(--pt-rule);
 }
+.simlab-signal-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 37px; padding: 6px 12px;
+}
+.simlab-signal-main { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12px; }
+.simlab-signal-badge {
+  padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 650;
+  font-family: var(--font-mono, monospace); border: 1px solid var(--pt-rule);
+  background: var(--pt-control); color: var(--pt-ink);
+}
+.simlab-signal-badge.is-emerald { background: rgba(19, 173, 145, 0.14); border-color: rgba(19, 173, 145, 0.35); color: var(--pt-up); }
+.simlab-signal-badge.is-rose { background: rgba(241, 73, 96, 0.14); border-color: rgba(241, 73, 96, 0.35); color: var(--pt-down); }
+.simlab-signal-badge.is-amber { background: rgba(221, 169, 75, 0.14); border-color: rgba(221, 169, 75, 0.35); color: var(--pt-average); }
+.simlab-signal-price { font-family: var(--font-mono, monospace); font-variant-numeric: tabular-nums; color: var(--pt-ink); }
+.simlab-signal-meta { color: var(--pt-muted); font-size: 11px; }
+.simlab-signal-tag {
+  padding: 1px 6px; border-radius: 4px; border: 1px solid var(--pt-rule);
+  background: var(--pt-chart); color: var(--pt-muted); font-size: 11px;
+}
+.simlab-signal-tag.is-warn { color: var(--pt-average); }
+.simlab-signal-toggle {
+  border: 0; background: transparent; color: var(--pt-muted); font-size: 11px; cursor: pointer; padding: 3px 6px; border-radius: 4px;
+}
+.simlab-signal-toggle:hover { background: var(--pt-control); color: var(--pt-ink); }
+.simlab-signal-levels {
+  display: grid; grid-template-columns: auto auto 1fr; gap: 6px 18px;
+  padding: 6px 12px 8px; border-top: 1px solid var(--pt-rule); font-size: 11.5px; color: var(--pt-muted);
+}
+.simlab-signal-levels strong { font-family: var(--font-mono, monospace); margin-left: 4px; }
+.simlab-signal-levels .is-sl { color: var(--pt-down); }
+.simlab-signal-levels .is-tp { color: var(--pt-up); }
 
+/* Multi-Panel Chart aligned to PaperPriceChart */
 .simlab-chart-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 0.75rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  min-height: 36px; padding: 6px 12px; background: var(--pt-panel); border-bottom: 1px solid var(--pt-rule);
 }
+.simlab-chart-title { font-size: 12px; font-weight: 600; color: var(--pt-ink); }
+.simlab-chart-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 11px; font-family: var(--font-mono, monospace); }
+.simlab-chart-legend .is-fast { color: var(--pt-ink); }
+.simlab-chart-legend .is-slow { color: var(--pt-average); }
+.simlab-chart-legend .is-buy { color: var(--pt-up); }
+.simlab-chart-legend .is-exit { color: var(--pt-down); }
 
-.simlab-source-pill {
-  font-size: 0.68rem;
-  font-weight: 600;
-  padding: 0.15rem 0.45rem;
-  border-radius: 4px;
-}
-
-.simlab-source-pill.real {
-  background: color-mix(in srgb, var(--pos) 10%, var(--surface));
-  color: var(--pos);
-  border: 1px solid color-mix(in srgb, var(--pos) 18%, var(--line));
-}
-
-.simlab-source-pill.mock {
-  background: color-mix(in srgb, var(--neg) 10%, var(--surface));
-  color: var(--neg);
-  border: 1px solid color-mix(in srgb, var(--neg) 18%, var(--line));
-}
-
-.simlab-chart-main {
-  width: 100%;
-  height: 300px;
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.simlab-chart-sub {
-  width: 100%;
-  height: 110px;
-  margin-top: 8px;
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-/* Tearsheet Metrics */
-.simlab-tearsheet {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.tearsheet-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.tearsheet-title-group h3 {
-  font-size: 0.95rem;
-  font-weight: 700;
-  margin: 0;
-  color: var(--ink);
-}
-
-.tearsheet-badge {
-  font-size: 0.7rem;
-  background: var(--surface-alt);
-  color: var(--accent);
-  padding: 0.2rem 0.5rem;
-  border-radius: 4px;
-}
-
+/* Tearsheet — strict 4x2 KPI hairline grid & PaperLedger-style table */
+.simlab-tearsheet { display: flex; flex-direction: column; background: var(--pt-chart); }
+.tearsheet-empty { padding: 28px 16px; text-align: center; color: var(--pt-muted); font-size: 12.5px; }
 .tearsheet-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 0.75rem;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px; background: var(--pt-rule); border-bottom: 1px solid var(--pt-rule);
 }
-
 .tearsheet-metric-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 0.75rem 0.85rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  background: var(--pt-panel); padding: 12px 14px; display: flex; flex-direction: column; gap: 3px;
 }
-
-.metric-label {
-  font-size: 0.72rem;
-  color: var(--ink-muted);
-  font-weight: 500;
-}
-
+.metric-label { font-size: 11px; color: var(--pt-muted); }
 .metric-value {
-  font-size: 1.25rem;
-  font-weight: 700;
-  font-family: 'JetBrains Mono', monospace;
-  color: var(--ink);
+  font-size: 18px; font-weight: 650; color: var(--pt-ink);
+  font-family: var(--font-mono, 'JetBrains Mono', monospace); font-variant-numeric: tabular-nums;
 }
+.metric-sub { font-size: 11px; color: var(--pt-muted); }
+.tearsheet-metric-card.profit .metric-value { color: var(--pt-up); }
+.tearsheet-metric-card.loss .metric-value { color: var(--pt-down); }
+.tearsheet-metric-card.accent .metric-value { color: var(--pt-average); }
+.tearsheet-equity-box { display: flex; flex-direction: column; border-bottom: 1px solid var(--pt-rule); background: var(--pt-chart); }
 
-.metric-sub {
-  font-size: 0.68rem;
-  color: var(--ink-muted);
-}
-
-.tearsheet-metric-card.profit .metric-value { color: var(--pos); }
-.tearsheet-metric-card.loss .metric-value { color: var(--neg); }
-.tearsheet-metric-card.accent .metric-value { color: var(--accent); }
-
-/* Trade Log Table */
+.tearsheet-trades-section { display: flex; flex-direction: column; background: var(--pt-chart); }
 .trades-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 0.6rem;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 12px; background: var(--pt-panel); border-bottom: 1px solid var(--pt-rule);
 }
-
-.trades-toolbar h4 {
-  font-size: 0.82rem;
-  font-weight: 600;
-  margin: 0;
-  color: var(--ink);
-}
-
-.filter-pills {
-  display: flex;
-  gap: 0.35rem;
-}
-
+.trades-toolbar h4 { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--pt-ink); }
+.filter-pills { display: flex; gap: 4px; }
 .filter-pills button {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  color: var(--ink-muted);
-  padding: 0.2rem 0.5rem;
-  border-radius: 4px;
-  font-size: 0.72rem;
-  cursor: pointer;
+  border: 0; border-radius: 4px; padding: 4px 8px; background: transparent;
+  color: var(--pt-muted); font-size: 12px; cursor: pointer;
 }
+.filter-pills button:hover { background: var(--pt-control); color: var(--pt-ink); }
+.filter-pills button.active { background: var(--pt-control); color: var(--pt-ink); font-weight: 600; }
 
-.filter-pills button.active {
-  background: var(--surface-alt);
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
-}
-
-.trades-table-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-
-.trades-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.75rem;
-  text-align: left;
-}
-
+.trades-table-wrap { overflow-x: auto; }
+.trades-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
 .trades-table th {
-  background: var(--surface);
-  color: var(--ink-muted);
-  padding: 0.5rem 0.6rem;
-  font-weight: 600;
+  padding: 7px 10px; background: var(--pt-panel); color: var(--pt-muted);
+  border-bottom: 1px solid var(--pt-rule); font-weight: 500; white-space: nowrap;
 }
-
 .trades-table td {
-  padding: 0.5rem 0.6rem;
-  border-top: 1px solid var(--line);
-  font-family: 'JetBrains Mono', monospace;
+  padding: 7px 10px; border-bottom: 1px solid var(--pt-rule); white-space: nowrap;
+  font-variant-numeric: tabular-nums; font-family: var(--font-mono, monospace);
 }
+.empty-row { color: var(--pt-muted); text-align: center; padding: 18px 10px; font-family: inherit; }
+.profit-text { color: var(--pt-up); font-weight: 600; }
+.loss-text { color: var(--pt-down); font-weight: 600; }
 
-.profit-text { color: var(--pos); font-weight: 600; }
-.loss-text { color: var(--neg); font-weight: 600; }
+@media (max-width: 960px) {
+  .tearsheet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .simlab-signal-levels { grid-template-columns: 1fr; }
+}
+@media (max-width: 540px) {
+  .tearsheet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .trades-toolbar { flex-wrap: wrap; }
+}

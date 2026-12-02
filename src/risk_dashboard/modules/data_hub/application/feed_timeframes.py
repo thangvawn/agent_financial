@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import timezone
+from typing import Any
 
 import pandas as pd
 
@@ -136,6 +137,28 @@ def _history_point_limit(interval: str) -> int:
     if norm in {"1wk", "1mo", "1y", "1w", "1m"}:
         return 10000
     return 30000
+
+
+def dedupe_daily_points(points: list[dict[str, Any]], interval: str) -> list[dict[str, Any]]:
+    """Collapse upstream same-day bars on daily feeds while retaining full session OHLCV."""
+    if interval != "1d" or len(points) < 2:
+        return points
+    merged: dict[str, dict[str, Any]] = {}
+    for pt in points:
+        day = str(pt.get("date") or "")[:10]
+        if not day:
+            continue
+        prev = merged.get(day)
+        if prev is None:
+            merged[day] = dict(pt)
+        else:
+            prev["high"] = max(float(prev.get("high") or prev["close"]), float(pt.get("high") or pt["close"]))
+            prev["low"] = min(float(prev.get("low") or prev["close"]), float(pt.get("low") or pt["close"]))
+            prev["close"] = pt.get("close", prev["close"])
+            prev["price"] = pt.get("price", prev["price"])
+            prev["volume"] = round(float(prev.get("volume") or 0) + float(pt.get("volume") or 0), 4)
+            prev["date"] = pt.get("date", prev["date"])
+    return list(merged.values())
 
 
 def _series_updated_at(series: pd.Series) -> str:

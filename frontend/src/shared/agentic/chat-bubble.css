@@ -1,0 +1,109 @@
+.sc-float {
+  --sc-edge: clamp(12px, 1.6vw, 22px);
+  --sc-bottom: max(var(--sc-edge), env(safe-area-inset-bottom, 0px));
+  --sc-button: 50px;
+  position: fixed;
+  z-index: 40;
+  right: max(var(--sc-edge), env(safe-area-inset-right, 0px));
+  bottom: calc(var(--sc-bottom) + var(--sc-keyboard, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.sc-float[hidden],
+.sc-float-panel[hidden] {
+  display: none;
+}
+body:has(.bcl-viewport.is-expanded) .sc-float {
+  z-index: 1001;
+}
+.sc-float--chart {
+  --sc-bottom: max(82px, env(safe-area-inset-bottom, 0px));
+  right: max(54px, env(safe-area-inset-right, 0px));
+}
+.sc-float .sc-fab {
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--sc-button);
+  height: var(--sc-button);
+  min-height: var(--sc-button);
+  padding: 0;
+  border: 1px solid var(--accent-strong);
+  border-radius: 50%;
+  color: var(--accent-ink);
+  background: var(--accent-strong);
+  pointer-events: auto;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 22%);
+  cursor: pointer;
+}
+[data-theme='dark'] .sc-float .sc-fab {
+  color: var(--bg-dark);
+}
+.sc-float .sc-fab:hover {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.sc-float .sc-fab:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.sc-float-panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: min(390px, calc(100vw - 2 * var(--sc-edge)));
+  height: min(535px, calc(var(--sc-visible-height, 100dvh) - var(--sc-bottom) - var(--sc-button) - 24px));
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: 0 5px 24px rgb(0 0 0 / 18%);
+  pointer-events: auto;
+}
+.sc-float-panel > .sc-dialog,
+.sc-float-panel > .pt-quant {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+}
+.sc-float-panel > .pt-quant {
+  color: var(--pt-ink);
+  font: 13px/1.45 var(--font-sans, sans-serif);
+}
+.sc-float-panel:has(.sc-float-guest) {
+  height: auto;
+}
+.sc-float-guest {
+  margin: 0;
+  padding: 14px;
+  font-size: 14px;
+}
+@media (max-width: 760px) {
+  .sc-float {
+    --sc-button: 48px;
+  }
+  .sc-float--chart {
+    right: max(var(--sc-edge), env(safe-area-inset-right, 0px));
+    --sc-bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.sc-float[data-keyboard] {
+  --sc-bottom: var(--sc-edge);
+}

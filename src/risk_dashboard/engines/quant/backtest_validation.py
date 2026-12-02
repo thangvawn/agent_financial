@@ -99,6 +99,13 @@ def _validate_interval_date_range(start: date, end: date, interval: str) -> None
         raise ValueError("timeframe intraday hiện chỉ hỗ trợ tối đa khoảng 1 năm dữ liệu.")
 
 
+def validate_backtest_window(start: date, end: date, interval: str) -> str:
+    validate_date_range(start, end)
+    normalized = _normalize_interval(interval)
+    _validate_interval_date_range(start, end, normalized)
+    return normalized
+
+
 def _download_interval_for(interval: str) -> str:
     if interval in {"1m", "5m", "15m", "30m"}:
         return interval

@@ -1,8 +1,9 @@
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {catalogDocument,deleteLibraryItem,fetchLibraryItem,fetchPersonalLibrary,openLibraryItem,saveCatalogDocument,updateLibraryItem,uploadLibraryDocument} from '../services/personalLibraryApi'
+import {fetchNotebookLmMap} from '../services/libraryNotebookApi'
 
 export function usePersonalLibrary(sessionId) {
-  const [state,setState]=useState({sessionId,items:[],loading:true,error:''})
+  const [state,setState]=useState({sessionId,items:[],notebookLinks:{},loading:true,error:''})
   const scope=useRef(sessionId)
   const version=useRef(0)
   useEffect(()=>{scope.current=sessionId},[sessionId])
@@ -16,10 +17,10 @@ export function usePersonalLibrary(sessionId) {
     const started=version.current
     if(!sessionId)return
     try {
-      const result=await fetchPersonalLibrary(sessionId,signal)
+      const [result,nbMap]=await Promise.all([fetchPersonalLibrary(sessionId,signal),fetchNotebookLmMap(sessionId).catch(()=>({links:{}}))])
       if(scope.current!==sessionId || signal?.aborted)return
       if(started!==version.current)return refreshCurrent(signal)
-      setState({sessionId,items:result.items,loading:false,error:''})
+      setState({sessionId,items:result.items,notebookLinks:nbMap?.links||{},loading:false,error:''})
     }catch(error){if(scope.current===sessionId && !signal?.aborted)setState(previous=>({...previous,sessionId,loading:false,error:error.message}))}
   },[sessionId])
   useEffect(()=>{const controller=new AbortController();refresh(controller.signal);return()=>controller.abort()},[refresh])
@@ -30,10 +31,18 @@ export function usePersonalLibrary(sessionId) {
     const item=book.library_id?{id:book.library_id}:await saveCatalogDocument(sessionId,catalogDocument(book))
     return accept(await openLibraryItem(sessionId,item.id,eventId))
   },[accept,sessionId])
+  const setNotebookLink=useCallback((id,url)=>{
+    setState(previous=>{
+      const next={...(previous.notebookLinks||{})}
+      if(url)next[id]=url
+      else delete next[id]
+      return {...previous,notebookLinks:next}
+    })
+  },[])
   const remove=useCallback(async id=>{
     await deleteLibraryItem(sessionId,id)
     if(scope.current===sessionId){version.current++;setState(previous=>({...previous,items:previous.items.filter(item=>item.id!==id)}))}
   },[sessionId])
-  return {items:state.sessionId===sessionId?state.items:[],loading:state.sessionId!==sessionId || state.loading,
-    error:state.sessionId===sessionId?state.error:'',add,upload,update,remove,recordOpen,refresh}
+  return {items:state.sessionId===sessionId?state.items:[],notebookLinks:state.sessionId===sessionId?state.notebookLinks:{},loading:state.sessionId!==sessionId || state.loading,
+    error:state.sessionId===sessionId?state.error:'',add,upload,update,remove,recordOpen,setNotebookLink,refresh}
 }

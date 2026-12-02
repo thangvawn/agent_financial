@@ -1,0 +1,80 @@
+/* Subtle UI motion layers for Northstar Lab AI prompt & window sheen */
+.auth-lab-window::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 34%, rgba(239, 182, 121, 0.04) 50%, transparent 66%);
+  transform: translateX(-110%);
+  animation: auth-window-sheen 7.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.auth-lab-ai__star,
+.auth-lab-window__pill svg {
+  animation: auth-star-pulse 3s ease-in-out infinite;
+}
+
+.auth-lab-ai__caret {
+  display: inline-block;
+  width: 1.5px;
+  height: 10px;
+  margin-left: 2px;
+  vertical-align: -1px;
+  background: #efb679;
+  animation: auth-caret-blink 0.85s steps(1) infinite;
+}
+
+.auth-lab-ai__tag {
+  position: relative;
+  overflow: hidden;
+}
+
+.auth-lab-ai__tag::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.58), transparent);
+  transform: translateX(-120%);
+  animation: auth-pill-glint 3.4s ease-in-out infinite;
+}
+
+.auth-lab-ai__chips span {
+  transition: border-color 0.35s ease, color 0.35s ease, background 0.35s ease, box-shadow 0.35s ease;
+}
+
+.auth-lab-ai__chips span.is-active {
+  border-color: rgba(239, 182, 121, 0.48);
+  background: rgba(239, 182, 121, 0.12);
+  color: #f6d5aa;
+  box-shadow: 0 0 12px rgba(239, 182, 121, 0.16);
+}
+
+@keyframes auth-window-sheen {
+  0%, 44% { transform: translateX(-110%); }
+  70%, 100% { transform: translateX(115%); }
+}
+
+@keyframes auth-pill-glint {
+  0%, 45% { transform: translateX(-120%); }
+  75%, 100% { transform: translateX(130%); }
+}
+
+@keyframes auth-star-pulse {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.92; }
+  50% { transform: scale(1.14) rotate(10deg); opacity: 1; }
+}
+
+@keyframes auth-caret-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-lab-window::after,
+  .auth-lab-ai__star,
+  .auth-lab-ai__caret,
+  .auth-lab-ai__tag::after,
+  .auth-lab-window__pill svg {
+    animation: none;
+  }
+}

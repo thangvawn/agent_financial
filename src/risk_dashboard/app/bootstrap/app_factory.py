@@ -58,6 +58,10 @@ def create_app() -> FastAPI:
     assets_dir = settings.frontend_dist / "assets"
     if assets_dir.is_dir():
         app.mount("/assets", StaticFiles(directory=assets_dir), name="frontend-assets")
+    office_ui = settings.frontend_dist / "trading-office"
+    if office_ui.is_dir():
+        app.mount("/trading-office", StaticFiles(directory=office_ui, html=True), name="trading-office-ui")
+
     settings.learning_assets_dir.mkdir(parents=True, exist_ok=True)
     app.mount(
         "/learning-assets",
@@ -79,6 +83,10 @@ def create_app() -> FastAPI:
             app.include_router(module.pro_router, prefix=module.pro_mount_prefix)
         if module.admin_router is not None:
             app.include_router(module.admin_router, prefix=module.admin_mount_prefix)
+        if module.id == "simulation_lab":
+            from risk_dashboard.modules.pro_lab.application import quanta_worker
+            app.router.on_startup.append(quanta_worker.start)
+            app.router.on_shutdown.append(quanta_worker.stop)
         if module.id == "news_intelligence":
             app.router.on_startup.append(start_social_worker)
             app.router.on_shutdown.append(stop_social_worker)

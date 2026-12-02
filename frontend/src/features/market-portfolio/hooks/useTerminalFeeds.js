@@ -8,7 +8,7 @@ import {
   MIN_POLL_MS,
 } from '../constants/terminalConfig'
 
-export function useTerminalFeeds({ activeView, selectedSymbol, setSelectedSymbol, presetId, vnSort, vnExchange, studentSector, vnOffset, vnPageSize, vnQueryKey }) {
+export function useTerminalFeeds({ activeView, overviewOnly, selectedSymbol, setSelectedSymbol, presetId, vnSort, vnExchange, studentSector, vnOffset, vnPageSize, vnQueryKey }) {
   const [payload, setPayload] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -48,7 +48,7 @@ export function useTerminalFeeds({ activeView, selectedSymbol, setSelectedSymbol
       setLoading(true)
       setError('')
       try {
-        const data = await fetchGlobalTerminal({ view: activeView, refresh: terminalRefreshRequestedRef.current, signal: controller.signal })
+        const data = await fetchGlobalTerminal({ view: activeView, overviewOnly, refresh: terminalRefreshRequestedRef.current, signal: controller.signal })
         if (cancelled || requestId !== terminalSeqRef.current) return false
         terminalRefreshRequestedRef.current = false
         const sec = Number(data?.terminal?.poll_interval_seconds ?? data?.terminal?.refresh_interval_seconds)
@@ -77,10 +77,10 @@ export function useTerminalFeeds({ activeView, selectedSymbol, setSelectedSymbol
     }
     tick()
     return () => { cancelled = true; controller.abort(); if (timer) window.clearTimeout(timer) }
-  }, [activeView, refreshTick, visibilityTick, setSelectedSymbol])
+  }, [activeView, overviewOnly, refreshTick, visibilityTick, setSelectedSymbol])
 
   useEffect(() => {
-    if (activeView !== 'vn_stocks') return undefined
+    if (overviewOnly || activeView !== 'vn_stocks') return undefined
     let cancelled = false
     const controller = new AbortController()
     let timer = null
@@ -123,9 +123,10 @@ export function useTerminalFeeds({ activeView, selectedSymbol, setSelectedSymbol
     }
     tick()
     return () => { cancelled = true; controller.abort(); if (timer) window.clearTimeout(timer) }
-  }, [activeView, vnSort, vnExchange, studentSector, vnPageSize, vnOffset, vnQueryKey, refreshTick, visibilityTick])
+  }, [activeView, overviewOnly, vnSort, vnExchange, studentSector, vnPageSize, vnOffset, vnQueryKey, refreshTick, visibilityTick])
 
   useEffect(() => {
+    if (overviewOnly) return
     let cancelled = false
     const controller = new AbortController()
     async function run() {
@@ -158,15 +159,16 @@ export function useTerminalFeeds({ activeView, selectedSymbol, setSelectedSymbol
     }
     run()
     return () => { cancelled = true; controller.abort() }
-  }, [selectedSymbol, presetId, historyRefreshTick])
+  }, [overviewOnly, selectedSymbol, presetId, historyRefreshTick])
 
   useEffect(() => {
+    if (overviewOnly) return
     const delay = HISTORY_REFRESH_INTERVAL_MS[presetId] || 300_000
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') setHistoryRefreshTick((v) => v + 1)
     }, delay)
     return () => window.clearInterval(timer)
-  }, [presetId, selectedSymbol, visibilityTick])
+  }, [overviewOnly, presetId, selectedSymbol, visibilityTick])
 
   const handleRefreshAll = useCallback(() => {
     if (activeView === 'vn_stocks') vnRefreshRequestedRef.current = true

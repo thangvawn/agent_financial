@@ -17,7 +17,7 @@ from risk_dashboard.engines.quant.advanced_engine import (
     optimize_portfolio_allocation,
 )
 from risk_dashboard.engines.quant.eod_pipeline import _get_cached_trained_model
-from risk_dashboard.engines.quant.xgb_engine import predict_horizons, prepare_features
+from risk_dashboard.engines.quant.xgb_engine import predict_decision_scores, predict_horizons, prepare_features
 from risk_dashboard.platform.model_runtime.registry import model_runtime_health
 from risk_dashboard.platform.runtime.panel_store import (
     PanelUnavailableError,
@@ -32,10 +32,11 @@ router = APIRouter(tags=["System"])
 def _dashboard_html() -> str:
     settings = get_settings()
     index_path = settings.frontend_dist / "index.html"
-    html_path = index_path if index_path.exists() else settings.legacy_dashboard_html
-    html_content = html_path.read_text(encoding="utf-8")
-    import time
-
+    if index_path.is_file():
+        # Built assets have content hashes. Keep the entry URL identical to its imports
+        # so lazy chunks reuse the mounted application instead of evaluating it again.
+        return index_path.read_text(encoding="utf-8")
+    html_content = settings.legacy_dashboard_html.read_text(encoding="utf-8")
     ts = int(time.time())
     html_content = html_content.replace('.js"', f'.js?v={ts}"')
     html_content = html_content.replace('.css"', f'.css?v={ts}"')
@@ -199,6 +200,17 @@ def dashboard_history(limit: int = 150):
         df, df["date"].max(), "skhgb-v4-hybrid", None, None, None
     )
     feat_df = prepare_features(df, vn30_panel=None).tail(limit)
+
+    try:
+        scores = predict_decision_scores(trained_model, feat_df)
+    except (ValueError, TypeError, KeyError):
+        # Older panels may contain an individual unscorable row.
+        pass
+    else:
+        return {"data": [
+            {"time": day.strftime("%Y-%m-%d"), "value": float(value), "risk_score": float(score)}
+            for day, value, score in zip(feat_df["date"], feat_df["vn_index"], scores)
+        ]}
 
     results = []
     for _, row in feat_df.iterrows():

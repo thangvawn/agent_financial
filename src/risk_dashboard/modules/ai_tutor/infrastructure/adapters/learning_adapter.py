@@ -83,7 +83,7 @@ class LearningLessonContextTool:
             elif self.catalog:
                 try:
                     for l in self.catalog.list_lessons():
-                        if l.lesson_id.lower() in ql or any(w.lower() in ql for w in l.title.split() if len(w) >= 3):
+                        if l.lesson_id.lower() in ql or (l.title.strip() and l.title.lower() in ql):
                             target_id = l.lesson_id
                             break
                 except Exception:
@@ -113,6 +113,8 @@ class LearningLessonContextTool:
                 except Exception:
                     pass
 
+        if target_id or query:
+            return {"source": "no_match"}
         return _format_card_payload(DEFAULT_LEARNING_CARDS[0])
 
 

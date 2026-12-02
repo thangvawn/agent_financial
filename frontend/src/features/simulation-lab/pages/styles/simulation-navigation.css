@@ -1,0 +1,28 @@
+.sim-nav {display:flex;align-items:stretch;gap:12px;padding:0 clamp(10px,2vw,24px);min-width:0;border-bottom:1px solid var(--pt-rule);color:var(--pt-ink);background:var(--pt-panel);font:600 13px/1.3 var(--font-sans,sans-serif)}
+.sim-nav-groups,.sim-nav-context,.sim-nav-tools {display:flex;align-items:center;min-width:0}
+.sim-nav-groups {align-items:stretch;gap:2px}
+.sim-nav-groups a,.sim-nav-tools a,.sim-nav-context button {display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;color:var(--pt-muted);text-decoration:none;background:transparent;border:0;box-shadow:none}
+.sim-nav-groups a {position:relative;padding:10px 13px;min-height:42px}
+.sim-nav-groups a[aria-current] {color:var(--pt-ink)}
+.sim-nav-groups a[aria-current]::after {position:absolute;inset:auto 9px -1px;content:'';height:2px;background:var(--pt-up)}
+.sim-nav-tools,.sim-nav-context {gap:4px}
+.sim-nav-tools a,.sim-nav-context button {min-height:30px;padding:4px 10px;border-radius:5px;font-size:12px}
+.sim-nav-tools a[aria-current] {background:var(--pt-control);color:var(--pt-ink)}
+.sim-nav :is(a,button):hover {background:var(--pt-control);color:var(--pt-ink)}
+.sim-nav :is(a,button):focus-visible {outline:2px solid var(--pt-up);outline-offset:-2px}
+.sim-nav-context {flex:1}
+@media(min-width:701px){
+  .sim-nav-context::before {content:'';height:20px;border-left:1px solid var(--pt-rule);margin-right:8px}
+  .sim-nav-context button {margin-left:auto}
+}
+.sim-nav-current {color:var(--pt-ink);font-size:12px}
+.sim-nav-context button {cursor:pointer}
+.sim-nav-content {min-width:0}
+@media(max-width:700px) {
+  .sim-nav {display:block;padding:0}
+  .sim-nav-groups {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+  .sim-nav-groups a {padding:6px 2px;gap:4px;min-height:38px;font-size:12px}
+  .sim-nav-context {min-height:36px;padding:2px 8px;justify-content:flex-start;background:var(--pt-chart);border-top:1px solid var(--pt-rule)}
+  .sim-nav-context button {margin-left:auto}
+  .sim-nav-tools a {padding-inline:10px}
+}

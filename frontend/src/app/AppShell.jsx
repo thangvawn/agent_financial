@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 
 import { AccountContext } from '../shared/auth/accountContext'
+import { migrateSessionNotes } from '../features/learn-hub/utils/lessonNoteStorage'
 import { useFinancialWorkflow } from '../shared/context/FinancialWorkflowContext'
 import { trackAnalyticsEvent } from '../shared/analytics/trackEvent'
 import ConnectedWorkspaceNav from '../shared/navigation/ConnectedWorkspaceNav'
@@ -34,6 +35,13 @@ export default function AppShell({ initialView = 'home', view: controlledView, o
   }, [resetWorkflow])
 
   const [identity, setIdentity] = useSessionIdentity({ sessionId, verifyNonce, clearPrivateState, setSessionId })
+  useEffect(() => {
+    if (identity.sessionId === sessionId && identity.accountId) {
+      try {
+        migrateSessionNotes(window.localStorage, sessionId, identity.accountId)
+      } catch { /* Keep existing notes when browser storage is unavailable. */ }
+    }
+  }, [identity.sessionId, identity.accountId, sessionId])
 
   const view = !sessionId && !isPublicView(requestedView)
     ? 'auth_login'
@@ -123,7 +131,9 @@ export default function AppShell({ initialView = 'home', view: controlledView, o
     },
     onAuthSuccess: (payload) => {
       clearPrivateState(); setIdentity({ sessionId: payload.session_id, accountId: payload.profile.account_id, error: '' }); setSessionId(payload.session_id)
-      const targetView = pendingPostAuthView || pendingPostAuthRef.current || AUTHENTICATED_LANDING_VIEW
+      const returnView = window.history.state?.simulationReturn?.view
+      const savedSimulation = ['pro_lab','backtest_studio'].includes(returnView) ? returnView : ''
+      const targetView = pendingPostAuthView || pendingPostAuthRef.current || savedSimulation || AUTHENTICATED_LANDING_VIEW
       pendingPostAuthRef.current = ''; setPendingPostAuthView(''); setView(targetView)
     },
     onAuthSwitchMode: (mode) => setView(mode === 'register' ? 'auth_register' : 'auth_login'),

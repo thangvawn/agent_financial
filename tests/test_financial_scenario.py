@@ -99,3 +99,16 @@ def test_financial_period_rejects_non_finite_amounts_and_invalid_quarter():
         FinancialPeriodData(period="2025-Q4", revenue=float("nan"))
     with pytest.raises(ValidationError):
         FinancialPeriodData(period="2025-Q5", quarter=5)
+
+
+def test_workbook_year_selection_uses_the_same_quarters_as_the_table():
+    dataset = FinancialDataset(
+        ticker="QA", source="fixture", periods=[
+            FinancialPeriodData(period="2026-Q1", year=2026, quarter=1, revenue=100),
+            FinancialPeriodData(period="2026-Q2", year=2026, quarter=2, revenue=120),
+        ],
+    )
+    result = build_financial_scenario(dataset, period="2026", revenue_growth_pct=10)
+    assert result["base"]["period"] == "2026"
+    assert result["base"]["revenue"] == 220
+    assert result["scenario"]["revenue"] == pytest.approx(242)

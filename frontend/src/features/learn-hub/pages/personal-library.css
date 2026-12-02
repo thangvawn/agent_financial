@@ -8,7 +8,7 @@
 .pl-overview strong { font-size: 1.2rem; margin-right: .2rem; }
 .pl-filters { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.25rem 0; }
 .pl-filters button { display: flex; align-items: center; gap: .5rem; border: 1px solid var(--line, #dce2e8); background: transparent; color: inherit; border-radius: 8px; padding: .6rem .85rem; cursor: pointer; font: inherit; font-size: .85rem; }
-.pl-filters button.is-active { color: #fff; background: #246154; border-color: #246154; }
+.pl-filters button.is-active { color: var(--accent-ink, #fff); background: var(--accent, #0d9488); border-color: var(--accent, #0d9488); }
 .pl-filters button span { opacity: .72; font-size: .75rem; }
 .pl-search-row { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem; }
 .pl-search { flex: 1; display: flex; align-items: center; gap: .5rem; min-width: 200px; }
@@ -22,6 +22,8 @@
 .pl-card h3 { font-size: 1.1rem; line-height: 1.5; margin: .35rem 0 0; overflow-wrap: anywhere; }
 .pl-author { margin: 0; font-size: .8rem; color: var(--ink-muted, #64748b); overflow-wrap: anywhere; }
 .pl-card-meta { display: flex; gap: .8rem; font-size: .75rem; color: var(--ink-muted, #64748b); }
+.pl-progress { height: 4px; border-radius: 999px; background: var(--surface-alt, #e4e4e7); overflow: hidden; margin-top: .15rem; }
+.pl-progress span { display: block; height: 100%; border-radius: 999px; background: var(--accent, #0d9488); transition: width 180ms ease; }
 .pl-status-label { display: grid; gap: .3rem; margin-top: .4rem; font-size: .75rem; }
 .pl-status-label select { font-size: .85rem; }
 .pl-history { font-size: .75rem; line-height: 1.65; color: var(--ink-muted, #64748b); margin: .3rem 0; }

@@ -66,13 +66,14 @@ export default function GlobalTerminalPage({ activeTab = 'dashboard', onOpenNews
   const vnSelection = JSON.stringify([vnSort, vnExchange, studentSector, vnPageSize])
   const vnOffset = vnNavigation.selection === vnSelection ? vnNavigation.offset : 0
   const vnQueryKey = JSON.stringify([vnSelection, vnOffset])
+  const overviewOnly = activeTab === 'market_overview' && activeView === 'vn_stocks' && !activeDetailSymbol
   const { isTabFullscreen, toggleTabFullscreen, commandInputRef } = useTerminalFullscreen()
   const {
     payload, error, loading, vnSnapshot, vnLoading, vnError,
     history, historyError, historyLoading,
     triggerRetryTerminal, triggerRetryHistory, handleRefreshAll,
   } = useTerminalFeeds({
-    activeView, selectedSymbol, setSelectedSymbol, presetId,
+    activeView, overviewOnly, selectedSymbol, setSelectedSymbol, presetId,
     vnSort, vnExchange, studentSector, vnOffset, vnPageSize, vnQueryKey,
   })
 
@@ -128,8 +129,8 @@ export default function GlobalTerminalPage({ activeTab = 'dashboard', onOpenNews
     ))
   }
 
-  if (loading && !payload) return <TerminalLoadingState />
-  if (error && !payload) {
+  if (!overviewOnly && loading && !payload) return <TerminalLoadingState />
+  if (!overviewOnly && error && !payload) {
     return (
       <section className="global-terminal global-terminal--error" role="alert">
         <h2>Dữ liệu thị trường chưa sẵn sàng</h2>
@@ -148,6 +149,7 @@ export default function GlobalTerminalPage({ activeTab = 'dashboard', onOpenNews
 
   return (
     <section className={`global-terminal ${isTabFullscreen ? 'is-fullscreen' : ''}`}>
+      {overviewOnly && error && <p role="status">Chưa cập nhật được chỉ số. <button type="button" onClick={triggerRetryTerminal}>Thử lại</button></p>}
       {!isVnTab || activeDetailSymbol ? (
         <CompactSearchBar
           inputRef={commandInputRef} command={command} onCommandChange={setCommand} onCommandSubmit={handleCommandSubmit}

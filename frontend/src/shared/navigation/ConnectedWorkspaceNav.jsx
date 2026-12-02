@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 
 import { CORE_NAV_FLOW, EXTENDED_NAV_FLOW } from '../../app/productRegistry'
@@ -7,6 +7,7 @@ import { authenticatedFetch } from '../../features/auth/services/sessionClient'
 import { trackAnalyticsEvent } from '../analytics/trackEvent'
 import NorthstarLogo from '../components/NorthstarLogo'
 import ThemeToggle from '../theme/ThemeToggle'
+import { ThemeContext } from '../theme/appTheme'
 import VietQrUpgradeModal from './VietQrUpgradeModal'
 import './vietqr-upgrade.css'
 
@@ -14,6 +15,12 @@ const toNavItem = (d) => ({ id: d.view, label: d.label, mobileLabel: d.mobileLab
 const CORE_FLOW = CORE_NAV_FLOW.map(toNavItem)
 const EXTENDED_FLOW = EXTENDED_NAV_FLOW.map(toNavItem)
 const EXTENDED_VIEWS = new Set(['news', 'news_economic_calendar', 'news_social', 'pro_lab', 'backtest_studio'])
+const LANDING_ANCHORS = [
+  { id: 'home-pillars', label: 'Phương pháp' },
+  { id: 'home-bctc-preview', label: 'BCTC Lab' },
+  { id: 'home-curriculum', label: 'Giáo trình' },
+  { id: 'home-pricing', label: 'Bảng giá' },
+]
 
 export default function ConnectedWorkspaceNav({ currentView, sessionId, actions, showTabs = true }) {
   const [isScrolled, setIsScrolled] = useState(() => getScrollY() > 18)
@@ -23,12 +30,42 @@ export default function ConnectedWorkspaceNav({ currentView, sessionId, actions,
   const [showUpgradeModal, setShowUpgradeModal] = useState(false)
   const [subscription, setSubscription] = useState(null)
   const lastScrollYRef = useRef(getScrollY())
+  const isHome = currentView === 'home'
+  // The public introduction defaults to unified dark space; workspace preferences stay intact.
+  const [homeTheme, setHomeTheme] = useState(() => {
+    try { return window.localStorage.getItem('northstar.home.theme.v2') === 'light' ? 'light' : 'dark' }
+    catch { return 'dark' }
+  })
+  const homeThemeContext = useMemo(() => ({
+    theme: homeTheme,
+    toggleTheme: () => setHomeTheme(value => value === 'light' ? 'dark' : 'light'),
+  }), [homeTheme])
+  useLayoutEffect(() => {
+    if (!isHome) return
+    const shell = document.querySelector('.app-shell--home')
+    if (shell) shell.dataset.homeTheme = homeTheme
+    return () => { if (shell) delete shell.dataset.homeTheme }
+  }, [isHome, homeTheme])
+  useEffect(() => {
+    if (!isHome) return
+    try { window.localStorage.setItem('northstar.home.theme.v2', homeTheme) } catch { /* Session-only preference. */ }
+  }, [isHome, homeTheme])
+  useEffect(() => {
+    const sync = event => {
+      if (event.key === 'northstar.home.theme.v2' || event.key === null) setHomeTheme(event.newValue === 'light' ? 'light' : 'dark')
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [])
+  const themeControl = isHome
+    ? <ThemeContext.Provider value={homeThemeContext}><ThemeToggle /></ThemeContext.Provider>
+    : <ThemeToggle />
 
   useEffect(() => {
     const handleScroll = () => {
       const nextY = getScrollY()
       setIsScrolled(nextY > 18)
-      setIsHidden(nextY > 140 && nextY - lastScrollYRef.current > 6)
+      setIsHidden(currentView !== 'home' && nextY > 140 && nextY - lastScrollYRef.current > 6)
       lastScrollYRef.current = nextY
     }
     const frame = window.requestAnimationFrame(() => {
@@ -37,10 +74,7 @@ export default function ConnectedWorkspaceNav({ currentView, sessionId, actions,
       setIsScrolled(getScrollY() > 18)
     })
     window.addEventListener('scroll', handleScroll, { passive: true })
-    return () => {
-      window.cancelAnimationFrame(frame)
-      window.removeEventListener('scroll', handleScroll)
-    }
+    return () => { window.cancelAnimationFrame(frame); window.removeEventListener('scroll', handleScroll) }
   }, [currentView])
 
   useEffect(() => {
@@ -71,6 +105,10 @@ export default function ConnectedWorkspaceNav({ currentView, sessionId, actions,
     handler(item.payload)
   }
 
+  function jumpToSection(sectionId) {
+    document.getElementById(sectionId)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' })
+  }
+
   return (
     <>
       <div className={`connected-nav-shell ${isHidden ? 'connected-nav-shell--hidden' : ''}`} onMouseEnter={() => setIsHidden(false)} onFocus={() => setIsHidden(false)}>
@@ -79,8 +117,8 @@ export default function ConnectedWorkspaceNav({ currentView, sessionId, actions,
             type="button"
             className="connected-nav__brand-btn border-none bg-transparent p-0 flex items-center cursor-pointer outline-none focus:outline-none"
             onClick={() => actions?.openHome?.()}
-            title="Về Không gian học tập"
-            aria-label="Về Không gian học tập"
+            title="Về Trang Chủ"
+            aria-label="Về Trang Chủ"
             whileHover={{ scale: 1.04 }}
             whileTap={{ scale: 0.97 }}
           >
@@ -107,12 +145,18 @@ export default function ConnectedWorkspaceNav({ currentView, sessionId, actions,
                   {showExtended ? 'Thu gọn' : '+ Mở rộng'}
                 </button>
               </>
+            ) : currentView === 'home' ? (
+              LANDING_ANCHORS.map((anchor) => (
+                <button key={anchor.id} type="button" className="connected-nav__tab" onClick={() => jumpToSection(anchor.id)}>
+                  <span>{anchor.label}</span>
+                </button>
+              ))
             ) : null}
           </div>
 
           {!sessionId ? (
             <div className="connected-nav__auth-actions">
-              <ThemeToggle />
+              {themeControl}
               <motion.button type="button" className="connected-nav__login connected-nav__login--ghost" onClick={() => actions?.openLogin?.()} whileHover={{ scale: 1.04, y: -1 }} whileTap={{ scale: 0.96 }}>
                 Đăng nhập
               </motion.button>
@@ -122,7 +166,7 @@ export default function ConnectedWorkspaceNav({ currentView, sessionId, actions,
             </div>
           ) : (
             <div className="connected-nav__account">
-              <ThemeToggle />
+              {themeControl}
               <button
                 type="button"
                 data-testid="nav-upgrade-btn"

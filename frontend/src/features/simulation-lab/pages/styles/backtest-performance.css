@@ -1,0 +1,58 @@
+.quanta-simulation-lab .strategy-results {width:min(1000px,calc(100vw - 20px))}
+.backtest-performance {container-type:inline-size;min-width:0;background:var(--pt-chart);color:var(--pt-ink);font-variant-numeric:tabular-nums;border-block:1px solid var(--pt-rule)}
+.perf-headlines {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
+.perf-headlines>div {display:grid;gap:4px;align-content:start;padding:12px 14px;border-right:1px solid var(--pt-rule);border-bottom:1px solid var(--pt-rule)}
+.perf-headlines dt,.perf-headlines small,.perf-hit-rate small,.perf-trade-stats dt,.equity-readout,.outcome-legend {font-size:11.5px;color:var(--pt-muted)}
+.perf-headlines dd {margin:0;font:600 clamp(18px,2.5cqw,27px)/1.15 var(--font-sans,sans-serif);letter-spacing:-.025em}
+.perf-headlines .positive {color:var(--pt-up)}
+.perf-headlines .negative {color:var(--pt-down)}
+.perf-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,26%)}
+.perf-layout.chart-only {grid-template-columns:minmax(0,1fr)}
+.perf-chart-column {min-width:0}
+.equity-figure {margin:0;min-width:0}
+.equity-figure-head {display:flex;justify-content:space-between;align-items:center;padding:12px 14px 8px;gap:8px}
+.equity-figure-head h4,.perf-trade-stats h4 {font-size:14px;color:var(--pt-ink);margin:0 0 6px}
+.performance-legend,.equity-unit,.outcome-legend {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.performance-legend :is(span,button) {display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--pt-muted)}
+.performance-legend :is(span,button)::before {content:'';width:14px;border-top:2px solid var(--pt-up)}
+.performance-legend .legend-hold::before {border-color:var(--pt-average);border-top-style:dashed}
+.performance-legend .legend-depth::before {border-color:var(--pt-down)}
+.equity-unit {flex:none;gap:1px;border:1px solid var(--pt-rule);border-radius:5px;padding:2px}
+.equity-unit button {color:var(--pt-muted);background:transparent;border:0;min-height:24px;padding:3px 8px;border-radius:3px;cursor:pointer;font-size:11px}
+.equity-unit button[aria-pressed=true] {color:var(--pt-ink);background:var(--pt-control)}
+.equity-chart-host {width:100%;height:195px;position:relative}
+.equity-chart-host.with-depth {height:clamp(225px,28vh,300px)}
+.equity-readout {padding:5px 12px;min-height:25px;line-height:1.45}
+.drawdown-episode {display:flex;flex-wrap:wrap;gap:3px 12px;padding:8px 12px;border-top:1px solid var(--pt-rule);color:var(--pt-muted);font-size:11.5px}
+.drawdown-episode strong {color:var(--pt-ink)}
+.perf-trade-stats {padding:12px 14px;border-left:1px solid var(--pt-rule);background:var(--pt-panel)}
+.perf-hit-rate {display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}
+.perf-hit-rate strong {font-size:20px}
+.outcome-bar {display:flex;gap:1px;height:5px;margin:6px 0;border-radius:2px;overflow:hidden}
+.outcome-win {background:var(--pt-up)} .outcome-loss {background:var(--pt-down)} .outcome-flat {background:var(--pt-muted)}
+.perf-trade-stats dl {margin:8px 0 0}
+.perf-trade-stats dl>div {display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid var(--pt-rule)}
+.perf-trade-stats dd {margin:0;font-size:12px;font-weight:600}
+.performance-assumptions {margin:8px 0 12px;color:var(--pt-muted);font-size:12px}
+.performance-assumptions summary {cursor:pointer}
+.pt-terminal.pt-studio .studio-report {height:clamp(290px,60dvh,760px)}
+@container (max-width:720px) {
+ .perf-layout {grid-template-columns:minmax(0,1fr)}
+ .perf-trade-stats {border-left:0;border-top:1px solid var(--pt-rule)}
+ .perf-trade-stats dl {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+}
+@container (max-width:520px) {
+ .perf-headlines {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .perf-headlines>div {padding:8px 10px}
+ .perf-trade-stats dl {grid-template-columns:minmax(0,1fr)}
+ .equity-figure-head {padding:9px 9px 5px}
+ .performance-legend {gap:3px 8px}
+ .equity-chart-host.with-depth {height:218px}
+}
+@media(max-width:760px){
+ .pt-terminal.pt-studio[data-ledger=true] {--pt-sheet:min(70dvh,calc(100dvh - var(--pt-page-top,103px) - 132px))}
+ .pt-terminal.pt-studio .studio-report {height:var(--pt-sheet)}
+}
+
+.performance-legend button.legend-hold { padding:1px 3px; background:transparent; border:0; cursor:pointer; }
+.performance-legend button.legend-hold[aria-pressed=false] { text-decoration:line-through; opacity:0.65; }

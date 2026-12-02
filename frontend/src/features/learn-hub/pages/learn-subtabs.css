@@ -1,0 +1,88 @@
+/* Learn Hub destinations share the course catalog's gutters, heading scale and controls. */
+.lh-shell[hidden] { display: none !important; }
+.lh-mobile-destination { display: none; }
+.lh-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-bottom: 20px; }
+.lh-section-head p { margin: 5px 0 0; color: var(--ink-muted); font-size: 13px; line-height: 1.55; }
+.lh-section-actions, .lh-section-tools, .lh-switch, .lh-doc-filters, .lh-function-list { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lh-section-tools { justify-content: space-between; margin-bottom: 16px; }
+.lh-section-actions button, .lh-section-tools button { min-height: 36px; }
+.lh-switch button, .lh-function-list button, .lh-source-options summary, .lh-doc-filters select, .lh-sub-search, .lh-mobile-destination select {
+  border: 1px solid var(--line-strong); border-radius: 7px; background: var(--surface); color: var(--ink);
+  padding: 7px 10px; font: 13px/1.4 var(--font-sans);
+}
+.lh-switch button, .lh-function-list button, .lh-source-options summary { cursor: pointer; }
+.lh-switch [aria-pressed=true], .lh-doc-library .lh-doc-type-tab.is-active, .pl-filters button.is-active {
+  background: var(--ink); border-color: var(--ink); color: var(--surface); box-shadow: none;
+}
+.lh-sub-search { width: min(100%,300px); min-height: 36px; }
+.lh-section-head + .lh-section-tools { margin-top: 0; }
+.lh-topic-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); gap: 16px; align-items: start; }
+.lh-topic-card, .lh-tutor-welcome button { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.lh-topic-card header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 15px 16px 10px; }
+.lh-topic-card h3, .lh-tutor-welcome h3 { margin: 0; font: 650 16px/1.4 var(--font-sans); color: var(--ink); }
+.lh-topic-card small, .lh-storage-note { color: var(--ink-muted); font-size: 12px; white-space: nowrap; }
+.lh-topic-card ul { padding: 0 8px 8px; margin: 0; list-style: none; }
+.lh-topic-card li button { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; width: 100%; color: var(--ink); text-align: left; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px; font: 13px/1.5 var(--font-sans); cursor: pointer; box-shadow: none; }
+.lh-topic-card li button:hover, .lh-function-list button:hover, .lh-tutor-welcome button:hover { color: var(--accent-strong); background: var(--surface-alt); }
+.lh-function-list { padding: 4px 16px 16px; }
+.lh-function-list button { font: 12px var(--font-mono); padding: 6px 9px; }
+.lh-quanta-content { min-width: 0; }
+.lh-quanta-content .qd-reader-container { max-width: 1000px; margin-inline: auto; }
+.lh-quanta-content .qd-code-pre { max-width: 100%; }
+.lh-studio-dialog { padding: 0; border: 1px solid var(--line); background: var(--surface); color: var(--ink); width: min(700px,calc(100% - 24px)); max-height: 90dvh; border-radius: 12px; margin: auto; }
+.lh-studio-dialog::backdrop { background: rgb(0 0 0 / 0.55); }
+.lh-studio-dialog .qd-modal-box { width: 100%; max-width: none; max-height: none; }
+.lh-studio-dialog h2 { font: 650 17px var(--font-sans); color: var(--ink); margin: 0; }
+.lh-studio-dialog .qd-editor-textarea { max-height: 45dvh; }
+.lh-tutor-container { --bg-surface:var(--surface); --bg-surface-2:var(--surface-alt); --border-color:var(--line); --text-primary:var(--ink); --text-secondary:var(--ink-muted); }
+.lh-catalog-container--tutor .lh-tutor-container { min-height: 290px; height: clamp(320px,55dvh,580px); border-radius: 12px; }
+.lh-tutor-welcome { padding: 8px; }
+.lh-tutor-suggestions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin-top: 15px; }
+.lh-tutor-welcome button { text-align: left; padding: 12px; cursor: pointer; color: var(--ink); font: inherit; }
+.lh-tutor-welcome button span { display: block; font-size: 13px; line-height: 1.55; margin-top: 6px; color: var(--ink-muted); }
+.lh-doc-library { gap: 14px; }
+.lh-doc-library .lh-section-head, .pl-library .lh-section-head { margin-bottom: 2px; }
+.lh-doc-library .lh-doc-workspace { display: block; }
+.lh-doc-library .lh-doc-type-tabs { background: var(--surface-alt); flex-wrap: wrap; }
+.lh-doc-library .lh-doc-controls-bar { padding: 0; border: 0; border-radius: 0; background: none; }
+.lh-doc-library .lhc-search-box { width: min(100%,305px); }
+.lh-doc-filters label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--ink-muted); }
+.lh-doc-filters select { width: auto; max-width: 100%; }
+.lh-source-options[open] { flex-basis: 100%; }
+.lh-source-options summary { width: fit-content; }
+.lh-doc-library .lh-source-toolbar { margin-top: 8px; color: var(--ink); }
+.lh-library-notice { padding: 9px 12px; margin: 0; background: var(--surface-alt); border-radius: 7px; color: var(--ink-muted); font-size: 12px; }
+.lh-library-notice button { color: var(--accent-strong); font: inherit; background: transparent; border: 0; cursor: pointer; text-decoration: underline; }
+.lh-storage-note { display: block; margin-top: 6px; }
+.lh-body :is(.lh-doc-library,.pl-library,.lh-quanta,.lh-tutor-container) :is(button,summary,input,select,a):focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+@media (max-width:760px) {
+  .lh-mobile-destination { display: flex; align-items: center; gap: 8px; color: var(--ink-muted); font-size: 12px; }
+  .lh-mobile-destination select { width: auto; color: var(--ink); min-height: 36px; }
+  .lh-top-bar .lh-subtabs { display: none; }
+  .lh-top-bar { padding: 8px 16px; gap: 6px 10px; }
+  .lh-top-bar .lh-top-actions { width: auto; margin-left: auto; }
+  .lh-shell[data-subtab=courses] .lh-top-actions { flex: 1 1 100%; }
+  .lh-top-actions .lh-fullscreen-btn { min-width: 36px; }
+  .lh-doc-filters { align-items: flex-start; }
+  .lh-doc-filters select { min-width: 0; }
+  .lh-tutor-welcome { padding: 0; }
+  .lh-tutor-suggestions { grid-template-columns: 1fr; gap: 6px; }
+  .lh-catalog-container--tutor .lh-tutor-container { height: clamp(320px,55dvh,520px); }
+}
+@media (max-width:500px) {
+  .lh-section-head { align-items: flex-start; margin-bottom: 14px; }
+  .lh-doc-library .lh-doc-type-tabs { gap: 2px; }
+  .lh-doc-library .lh-doc-type-tab { padding: 7px; font-size: 12px; }
+  .lh-doc-library .lhc-search-box, .lh-sub-search { width: 100%; }
+  .lh-doc-filters { gap: 5px 9px; }
+  .lh-doc-filters label { display: grid; gap: 2px; }
+  .lh-doc-filters select { max-width: 100%; }
+}
+.lh-tutor-welcome button { display: block; }
+.lh-tutor-welcome button strong { display: block; }
+.lh-quanta-content .qd-breadcrumbs { flex-wrap: wrap; }
+.lh-quanta-content .qd-lesson-h1 { overflow-wrap: anywhere; }
+.lh-quanta-content .qd-fn-tag:is(:hover,.is-active) { color: var(--accent-strong); }
+.lh-section-tools input.lh-sub-search { width: min(100%,320px); }
+@media(min-width:1050px) { .lh-topic-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media(max-width:600px) { .lh-quanta-content .qd-reader-container { padding: 12px 0; } }

@@ -14,7 +14,7 @@ export function mapPointsToOHLCBars(points = [], interval = '1h') {
   if(bars.some((bar,i)=>i>0&&bar.time===bars[i-1].time)) throw new Error('Nguồn trả nến trùng thời gian; chưa thể mô phỏng.')
   return bars
 }
-export async function loadQuantaMarketBars(ticker='FPT',period='1y',interval='1d') {
+export async function loadQuantaMarketBars(ticker='FPT',period='max',interval='1d') {
   const rawData=await fetchInstrumentHistory(ticker,{period,interval})
   const bars=mapPointsToOHLCBars(rawData?.points,interval)
   if(!bars.length) throw new Error('Không có dữ liệu lịch sử cho mã và khoảng thời gian đã chọn.')

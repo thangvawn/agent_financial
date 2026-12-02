@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+from calendar import monthrange
+from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import quote
 from uuid import uuid4
 
-from risk_dashboard.modules.auth.application.security import utc_now_iso
+from risk_dashboard.modules.auth.application.security import utc_now, utc_now_iso
 from risk_dashboard.platform.database import open_app_state_db
 
 _PLANS: dict[str, dict[str, Any]] = {
@@ -15,11 +17,13 @@ _PLANS: dict[str, dict[str, Any]] = {
         "plan_id": "pro_monthly",
         "plan_label": "Pro Tháng",
         "amount_vnd": 149000,
+        "months": 1,
     },
     "pro_semester": {
         "plan_id": "pro_semester",
         "plan_label": "Pro Học kỳ (4 tháng)",
         "amount_vnd": 399000,
+        "months": 4,
     },
 }
 
@@ -96,25 +100,52 @@ def _write_kv(conn: Any, key: str, payload: dict[str, Any]) -> None:
     )
 
 
-def get_subscription(account_id: str) -> dict[str, Any]:
-    """Return active subscription limits for an account (defaults to free)."""
-    with open_app_state_db() as conn:
-        saved = _read_kv(conn, _sub_key(account_id))
-    if saved and saved.get("tier") == "pro":
+def _add_plan_term(start: datetime, plan_id: str) -> datetime:
+    year, month = divmod(start.year * 12 + start.month - 1 + _PLANS[plan_id]["months"], 12)
+    return start.replace(year=year, month=month + 1, day=min(start.day, monthrange(year, month + 1)[1]))
+
+
+def _read_time(value: str) -> datetime:
+    timestamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return timestamp.astimezone(timezone.utc) if timestamp.tzinfo else timestamp.replace(tzinfo=timezone.utc)
+
+
+def _active_until(saved: dict[str, Any] | None) -> datetime | None:
+    if not saved or saved.get("tier") != "pro":
+        return None
+    try:
+        if saved.get("expires_at") is not None:
+            return _read_time(saved["expires_at"])
+        return _add_plan_term(_read_time(saved["activated_at"]), saved.get("plan_id") or "pro_monthly")
+    except (KeyError, AttributeError, TypeError, ValueError, OverflowError):
+        return None
+
+
+def _subscription_view(account_id: str, saved: dict[str, Any] | None) -> dict[str, Any]:
+    expires = _active_until(saved)
+    if saved and expires and utc_now() < expires:
         return {
             "account_id": account_id,
             **_PRO_LIMITS,
             "plan_id": str(saved.get("plan_id") or "pro_monthly"),
             "plan_label": str(saved.get("plan_label") or "Pro Tháng"),
             "activated_at": saved.get("activated_at"),
+            "expires_at": expires.isoformat(),
             "order_code": saved.get("order_code"),
         }
     return {
         "account_id": account_id,
         **_FREE_LIMITS,
         "activated_at": None,
+        "expires_at": None,
         "order_code": None,
     }
+
+
+def get_subscription(account_id: str) -> dict[str, Any]:
+    """Resolve the tier at read time, including pre-expiry-schema subscriptions."""
+    with open_app_state_db() as conn:
+        return _subscription_view(account_id, _read_kv(conn, _sub_key(account_id)))
 
 
 def get_account_tier(account_id: str) -> str:
@@ -153,12 +184,18 @@ def confirm_vietqr_payment(account_id: str, order_code: str) -> dict[str, Any]:
     """Confirm a pending VietQR order and activate Pro tier immediately."""
     clean_code = order_code.strip().upper()
     with open_app_state_db() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         order = _read_kv(conn, _order_key(clean_code))
         if order is None:
             raise LookupError("Không tìm thấy đơn thanh toán VietQR.")
         if order.get("account_id") != account_id:
             raise PermissionError("Bạn không có quyền xác nhận đơn thanh toán này.")
-        paid_at = order.get("paid_at") or utc_now_iso()
+        saved = _read_kv(conn, _sub_key(account_id))
+        if order["status"] == "paid":
+            return {"ok": True, "order_code": clean_code, "subscription": _subscription_view(account_id, saved)}
+        paid_at = utc_now_iso()
+        paid_time = _read_time(paid_at)
+        start = max(paid_time, _active_until(saved) or paid_time)
         order["status"] = "paid"
         order["paid_at"] = paid_at
         _write_kv(conn, _order_key(clean_code), order)
@@ -169,6 +206,7 @@ def confirm_vietqr_payment(account_id: str, order_code: str) -> dict[str, Any]:
             "plan_id": order["plan_id"],
             "plan_label": order["plan_label"],
             "activated_at": paid_at,
+            "expires_at": _add_plan_term(start, order["plan_id"]).isoformat(),
             "order_code": clean_code,
         }
         _write_kv(conn, _sub_key(account_id), sub_record)

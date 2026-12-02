@@ -1,0 +1,10 @@
+# Review logic Northstar ngày 18/11/2026
+
+Rà working tree tại HEAD `6e7930a` theo yêu cầu review. Chín lỗi dưới đây đã được tái hiện. Phạm vi gồm workbook BCTC, engine backtest và dịch vụ chạy Pro Lab, thời hạn gói Pro và ghi chú trong trình phát bài học. Bản ghi phản ánh hành vi của mã nguồn tại thời điểm review.
+
+- **Dữ liệu BCTC.** Trên cache FPT, doanh thu thuần 2025 trong workbook cao hơn dòng thuần ở báo cáo nguồn 94,86 tỷ đồng. Giá vốn suy ra cũng cao hơn cùng số tiền. API tính tăng trưởng doanh thu 2026 là −62,55% khi lấy sáu tháng so cả năm 2025. Cùng chuỗi doanh thu chuẩn hóa cho −19,64% khi so sáu tháng tương ứng.
+- **Chấm bài BCTC.** Trên Chromium, chọn Net Margin 2025, thay phép chia bằng `=NET_INCOME + REVENUE`. Workbook vẫn hiện “Công thức hợp lệ” và 16%.
+- **Backtest.** Khi một trong hai mã tăng rồi về lại giá ban đầu, mã còn lại đứng giá, chiến lược mua và giữ tỷ trọng ban đầu 50/50 báo lãi 0,83%. Ở ca riêng, một mã giảm 10% ngay phiên đầu rồi đi ngang cho mức sụt giảm tối đa 0%. Chiến lược volume/BTC khớp dừng lỗ tại 96 trong phiên có giá cao nhất 92. Gửi khoảng ngày đảo ngược cho dịch vụ Pro Lab trả trạng thái `completed`, hai phiên và lợi suất 0%.
+- **Tài khoản và học tập.** Dịch vụ đọc bản ghi gói tháng kích hoạt từ năm 2020 vẫn trả `pro`. Hai lần mở component ghi chú cùng tài khoản, bài học và trình duyệt nhưng khác mã phiên cho hai nội dung khác nhau. Bản cũ vẫn đọc được khi dùng lại mã phiên cũ.
+
+23 test có sẵn đạt. Sáu ca đối chứng backend dùng DB tạm và hai ca Chromium kiểm tra hành vi trên component thật với dữ liệu FPT lưu sẵn và phiên mô phỏng. Các ca đối chứng xác nhận hành vi lỗi. Phạm vi kiểm tra kết thúc ở API, dịch vụ, engine hoặc component tương ứng. Chưa chạy toàn bộ suite, provider trực tiếp, đăng nhập đầu cuối hay giao dịch ngân hàng. [Log backend](../../../../output/qa/isolated-tests/20261118T064127Z-5a1f388c/pytest.log) · [Ca đối chứng](../../../../output/qa/isolated-tests/20261118T064127Z-5a1f388c/probes.py) · [Kiểm tra Chromium](../../../../output/qa/isolated-tests/20261118T064127Z-5a1f388c/ui-review.mjs)

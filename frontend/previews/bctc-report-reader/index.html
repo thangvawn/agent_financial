@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FPT 2025 · Phòng đọc báo cáo | Northstar Finance</title>
+  <link rel="icon" href="../../public/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./reader.css">
+  <script type="module" src="./reader.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="brand"><img width="30" height="30" alt="" src="../../public/favicon.svg"><strong>Northstar</strong></div>
+    <span class="product">Phòng đọc BCTC</span>
+    <a id="online" target="_blank" rel="noreferrer" href="https://fpt.com/api/media/20260319_fpt_bctc_hop_nhat_nam_2025_da_kiem_toan_0159f59257.pdf">Bản công bố của FPT <span aria-hidden="true">↗</span></a>
+  </header>
+  <main class="app">
+    <section class="reader" aria-label="Đọc tài liệu FPT">
+      <div class="doc-head">
+        <span class="file-mark" aria-hidden="true">PDF</span>
+        <div><h1>Báo cáo tài chính hợp nhất 2025</h1><p>Công ty Cổ phần FPT <span>·</span> Đã kiểm toán</p></div>
+        <button class="mobile-notes" id="open-notes" type="button">Ghi chú</button>
+      </div>
+      <nav class="tools" aria-label="Điều khiển tài liệu">
+        <button id="toc-toggle" type="button" aria-controls="toc"><span class="toc-glyph" aria-hidden="true">☰</span> Mục lục</button>
+        <div class="page-controls">
+          <button type="button" id="back" aria-label="Trang trước">‹</button>
+          <label for="page-number" class="sr">Trang PDF</label><input id="page-number" type="text" inputmode="numeric" pattern="[0-9]*" value="13">
+          <span id="page-total">/ 73</span><button type="button" id="next" aria-label="Trang sau">›</button>
+        </div>
+        <div class="zoom"><button id="minus" type="button" aria-label="Thu nhỏ">−</button><button id="fit" type="button" title="Vừa chiều rộng" aria-label="Vừa chiều rộng">100%</button><button id="plus" type="button" aria-label="Phóng to">+</button></div>
+      </nav>
+      <div class="reader-body">
+        <nav id="toc" aria-label="Các phần báo cáo"></nav>
+        <div class="viewport" id="viewport" tabindex="0" aria-label="Trang báo cáo, có thể cuộn hoặc phóng to">
+          <div class="paper-wrap" id="paper-wrap"><div class="paper" id="paper">
+            <canvas id="page-image" aria-label="Bản scan của FPT"></canvas>
+            <div id="anchors" aria-label="Vị trí có thể ghi chú"></div>
+          </div></div>
+          <p id="pdf-status" role="status">Đang mở báo cáo…</p>
+        </div>
+      </div>
+      <footer class="reader-foot"><span id="page-label">Lưu chuyển tiền tệ</span><span>Chạm vào dòng cần ghi chú</span></footer>
+    </section>
+    <aside id="desk-notes" aria-label="Ghi chú bên cạnh tài liệu">
+      <div class="notebook" id="notebook">
+        <header class="notes-head"><h2>Ghi chú</h2><button class="close-notes" id="close-notes" aria-label="Đóng ghi chú">×</button></header>
+        <div class="notebook-body">
+          <div class="source-strip"><i></i><strong id="location"></strong></div>
+          <blockquote id="quote"></blockquote>
+          <div id="values"></div>
+          <form id="note-form">
+            <label for="body-text">Nhận xét của bạn</label>
+            <textarea id="body-text" rows="4" placeholder="Viết điều bạn muốn nhớ về dòng này…" maxlength="8000"></textarea>
+            <div class="form-foot"><span id="save-status" role="status"></span><button class="save" id="save" type="submit" disabled>Lưu ghi chú</button></div>
+          </form>
+          <section class="saved" aria-labelledby="saved-heading"><header><h3 id="saved-heading">Đã ghi trong báo cáo</h3><span id="count">0</span></header><div id="entries"></div></section>
+        </div>
+      </div>
+    </aside>
+  </main>
+  <dialog id="notes-sheet" aria-label="Ghi chú của bạn"></dialog>
+  <div class="sr" aria-live="polite" id="announcement"></div>
+</body>
+</html>

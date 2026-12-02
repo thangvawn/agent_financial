@@ -1,12 +1,15 @@
 # Local development overrides (hot reload backend + frontend watch build).
 services:
   app:
+    environment:
+      COMMERCIAL_DATA_ONLY: "${COMMERCIAL_DATA_ONLY:-1}"
     ports:
       - "8080:8000"
     volumes:
       - ./src:/app/src
       - ./data:/app/data
       - ./frontend/dist:/app/frontend/dist
+      - ./frontend/src/features/simulation-lab/utils:/app/frontend/src/features/simulation-lab/utils:ro
     command: uvicorn risk_dashboard.api.main:app --host 0.0.0.0 --port 8000 --reload --app-dir src
     depends_on:
       frontend:

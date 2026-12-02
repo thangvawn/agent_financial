@@ -80,7 +80,7 @@ class DataHubService:
         }
 
     def get_topic(self, topic: str) -> TopicSnapshot | None:
-        return next((snapshot for snapshot in self._build_snapshots() if snapshot.topic == topic), None)
+        return next(iter(self._build_snapshots(topic=topic)), None)
 
     def get_global_terminal(self, *, view: str = "dashboard", force_refresh: bool = False) -> dict[str, Any]:
         active_view = view if view in TERMINAL_VIEWS else "dashboard"
@@ -174,7 +174,7 @@ class DataHubService:
             symbol=symbol, period=period, interval=interval, force_refresh=force_refresh
         )
 
-    def _build_snapshots(self, *, cache_only: bool = False) -> tuple[TopicSnapshot, ...]:
+    def _build_snapshots(self, *, cache_only: bool = False, topic: str | None = None) -> tuple[TopicSnapshot, ...]:
         now = utc_now_iso()
         producer = GlobalMarketFeedProducer()
         try:
@@ -195,7 +195,7 @@ class DataHubService:
                 refresh_crypto = getattr(producer, "refresh_crypto_in_background", None)
                 if callable(refresh_crypto):
                     refresh_crypto()
-        news_feed = NewsIntelligenceService().get_feed(limit=40)
+        news_feed = NewsIntelligenceService().get_feed(limit=40) if topic in (None, "global:news:pulse") else {}
         groups = feed.get("groups", {})
         payload_by_topic = {
             "global:indices": {"items": groups.get("indices", [])},
@@ -211,6 +211,8 @@ class DataHubService:
         }
         snapshots: list[TopicSnapshot] = []
         for policy in GLOBAL_TOPIC_POLICIES:
+            if topic is not None and policy.topic != topic:
+                continue
             payload = payload_by_topic[policy.topic]
             freshness = str(feed.get("freshness") or "degraded") if policy.topic.startswith("global:") and policy.topic != "global:news:pulse" else "fresh"
             confidence = "high" if freshness == "fresh" else "limited"

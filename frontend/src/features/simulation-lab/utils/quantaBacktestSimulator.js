@@ -1,3 +1,5 @@
+import { strategyPlots } from './quantaPlots.js'
+import { advanceAccount, newAccount, positionContext, BUY_FEE, SELL_FEE } from './quantaExecution.js'
 import { computeTodaySignal } from './quantaTodaySignalEngine.js'
 import { ema } from './quantaIndicators.js'
 import { compileStrategy, emaStrategy } from './quantaStrategy.js'
@@ -32,7 +34,7 @@ export const calcEMA = (data, length) => ema(data.map(b => b.close), length)
 export const calculateEMA = ema
 export const generateSampleOHLC = generateSyntheticOHLCV
 
-export function runQuantaSimulation({ params = {}, bars, code = '', interval = '1d', slippageBps = 0 }) {
+export function runQuantaSimulation({ params = {}, bars, code = '', interval = '1d', slippageBps = 0, capital = 100000000, evaluationStart = 0, dailyV2 = interval === '1d' }) {
   if (!Array.isArray(bars) || bars.length < 2) throw new Error('Chưa đủ dữ liệu lịch sử để mô phỏng.')
   const data = bars.map(bar => ({ ...bar }))
   data.forEach((bar, i) => {
@@ -40,52 +42,28 @@ export function runQuantaSimulation({ params = {}, bars, code = '', interval = '
   })
   const strategy = compileStrategy(code.trim() || emaStrategy(params), data)
   if (data.length <= strategy.warmup) throw new Error(`Cần ít nhất ${strategy.warmup + 1} nến lịch sử cho chiến lược này; hiện có ${data.length}.`)
-  const capital = 100000000, buyFee = 0.0015, sellFee = 0.0025
+  if (!Number.isInteger(evaluationStart) || evaluationStart < 0 || evaluationStart >= data.length - 1)
+    throw new Error('Khoảng đánh giá cần ít nhất hai nến.')
+  const account = newAccount(capital)
   const cleanSlippageBps = Math.max(0, Number(slippageBps) || 0)
-  const slippageRate = cleanSlippageBps / 10000
-  let cash = capital, position = null, pending = null, session = 0, previousDay = ''
   const trades = [], equityCurve = []
-  function context(price) {
-    const gain = position ? (price / position.entryPrice - 1) * 100 : null
-    return { position: Boolean(position), gain, loss: gain === null ? null : -gain, drawdown_from_peak: position ? (1 - price / position.peak) * 100 : null }
+  for (let index = evaluationStart; index < data.length; index++) {
+    const bar = data[index]
+    const step = advanceAccount(account, bar, index, strategy, { slippageBps: cleanSlippageBps, dailyV2 })
+    if (step.trade) trades.push({ id: 'TR-' + (trades.length + 1), ...step.trade })
+    equityCurve.push({ time: bar.time, equity: step.equity, benchmark: capital * bar.close / data[evaluationStart].close, close: bar.close })
   }
-  for (let i = 0; i < data.length; i++) {
-    const bar = data[i], day = new Date(barTimestamp(bar.time)).toISOString().slice(0, 10)
-    if (day !== previousDay) { session++; previousDay = day }
-    // A close signal may execute only at the next observed open, never on its own close.
-    if (pending?.side === 'buy' && !position) {
-      const execPrice = bar.open * (1 + slippageRate)
-      const shares = Math.floor(cash * pending.allocation / (execPrice * (1 + buyFee) * 100)) * 100
-      if (shares > 0) {
-        const cost = shares * execPrice * (1 + buyFee)
-        cash -= cost; position = { shares, entryPrice: execPrice, entryDate: bar.time, entryIndex: i, entrySession: session, cost, peak: bar.open }
-      }
-    } else if (pending?.side === 'sell' && position && session - position.entrySession >= 2) {
-      const execPrice = bar.open * (1 - slippageRate)
-      const proceeds = position.shares * execPrice * (1 - sellFee), pnl = proceeds - position.cost
-      cash += proceeds
-      trades.push({
-        id: `TR-${trades.length + 1}`, type: 'LONG', entryDate: position.entryDate, entryPrice: position.entryPrice,
-        exitDate: bar.time, exitPrice: execPrice, shares: position.shares, volume: position.shares, pnl,
-        retPct: pnl / position.cost * 100, returnPct: pnl / position.cost * 100, barsHeld: i - position.entryIndex,
-        holdingDays: (barTimestamp(bar.time) - barTimestamp(position.entryDate)) / 86400000,
-        entryFee: position.shares * position.entryPrice * buyFee, exitFee: position.shares * execPrice * sellFee,
-      })
-      position = null
-    }
-    // Keep a requested exit pending while the position is unsettled.
-    const unsettledExit = pending?.side === 'sell' && position && session - position.entrySession < 2
-    if (position) position.peak = Math.max(position.peak, bar.close)
-    pending = unsettledExit ? pending : i >= strategy.warmup ? strategy.signal(i, context(bar.close)) : null
-    equityCurve.push({ time: bar.time, equity: cash + (position?.shares || 0) * bar.close, benchmark: capital * bar.close / data[0].close, close: bar.close })
-  }
-  const openPosition = position ? { ...position, unrealizedPnl: position.shares * data.at(-1).close - position.cost } : null
-  const todaySignal = computeTodaySignal({ bars: data, params: strategy.params, openPosition, strategy, context: context(data.at(-1).close) })
+  const position = account.position
+  const lastPrice = data.at(-1).close
+  const openPosition = position ? { ...position, unrealizedPnl: position.shares * lastPrice - position.cost } : null
+  const todaySignal = computeTodaySignal({ bars: data, params: strategy.params, openPosition, strategy, context: positionContext(position, lastPrice) })
   const markers = trades.flatMap(t => [{ time: t.entryDate, position: 'belowBar', color: '#10b981', shape: 'arrowUp', text: 'BUY' }, { time: t.exitDate, position: 'aboveBar', color: '#ef4444', shape: 'arrowDown', text: 'SELL' }])
   if (openPosition) markers.push({ time: openPosition.entryDate, position: 'belowBar', color: '#10b981', shape: 'arrowUp', text: 'BUY' })
   return {
+    takeProfit: strategy.takeProfit,
+    plots: strategyPlots(code, data, strategy),
     metrics: performanceMetrics(equityCurve, trades, capital, { interval }), trades, markers, equityCurve, bars: data, ohlc: data, todaySignal, openPosition,
-    assumptions: { execution: 'next_bar_open', buyFee, sellFee, settlement: '2 observed trading sessions', slippage: slippageRate, slippageBps: cleanSlippageBps, interval },
+    assumptions: { execution: 'next_bar_open', buyFee: BUY_FEE, sellFee: SELL_FEE, settlement: dailyV2 ? 'next eligible open from T+3' : '2 observed trading sessions', dailyV2, slippage: cleanSlippageBps / 10000, slippageBps: cleanSlippageBps, interval },
   }
 }
 export const runDeterministicBacktest = (code, params, bars, options = {}) => runQuantaSimulation({ code, params, bars, ...options })

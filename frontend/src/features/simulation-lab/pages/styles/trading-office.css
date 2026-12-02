@@ -1,0 +1,13 @@
+.office-workspace {display:flex;flex-direction:column;min-height:240px;height:calc(100dvh - var(--pt-page-top,100px));background:var(--pt-chart)}
+.office-workspace iframe {display:block;flex:1;width:100%;min-height:0;border:0;background:var(--pt-chart)}
+.pt-workspace:fullscreen { display:flex; flex-direction:column; height:100dvh; }
+.pt-workspace:fullscreen .sim-nav-content { flex:1; min-height:0; }
+.pt-workspace:fullscreen :is(.office-workspace,.pt-terminal,.simlab-main-workspace) { height:100%; }
+@media (max-width:420px) {
+  .sim-nav-context:has([href*="mode=office"]) { gap:2px; padding-inline:4px; }
+  .sim-nav-context:has([href*="mode=office"]) :is(a,button) { padding-inline:6px; }
+}
+@media(max-width:385px) {
+  .sim-nav-context:has([href*="mode=office-chat"]) .sim-nav-tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); flex:1;gap:2px; }
+  .sim-nav-context:has([href*="mode=office-chat"]) .sim-nav-tools a { min-height:27px; }
+}

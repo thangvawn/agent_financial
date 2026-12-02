@@ -102,6 +102,11 @@ def get_item(
     return _repo().get(principal.account_id, item_id)
 
 
+from risk_dashboard.modules.learning.api.library_notebook import router as _notebook_router
+
+router.include_router(_notebook_router)
+
+
 @router.patch("/items/{item_id}")
 def update_item(
     item_id: str, req: LibraryPatch, principal: AuthPrincipal = Depends(resolve_principal)

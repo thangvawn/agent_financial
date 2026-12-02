@@ -31,7 +31,7 @@ _DEFAULT_QUOTE_SYMBOLS: tuple[str, ...] = (
 
 _calendar_lock = threading.Lock()
 _quotes_lock = threading.Lock()
-_calendar_cache: dict[str, Any] = {"expires": 0.0, "payload": None, "error": None}
+_calendar_cache: dict[int, dict[str, Any]] = {}
 _quotes_cache: dict[str, Any] = {"expires": 0.0, "payload": None, "error": None}
 
 
@@ -47,12 +47,25 @@ def datetime_now_utc() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _source_error(exc: Exception) -> str:
+    if isinstance(exc, httpx.HTTPStatusError):
+        status = exc.response.status_code
+        if status in (401, 403):
+            return f"Finnhub từ chối quyền truy cập dữ liệu (HTTP {status})."
+        if status == 429:
+            return "Finnhub đang giới hạn số yêu cầu (HTTP 429)."
+        return f"Finnhub trả về lỗi HTTP {status}."
+    if isinstance(exc, httpx.TimeoutException):
+        return "Hết thời gian chờ phản hồi từ Finnhub."
+    return "Chưa đọc được dữ liệu từ Finnhub."
+
+
 def _fetch_calendar(*, key: str, days: int = 14) -> dict[str, Any]:
     today = _utc_today()
     end = today + timedelta(days=max(1, min(days, 30)))
-    params = {"from": today.isoformat(), "to": end.isoformat(), "token": key}
+    params = {"from": today.isoformat(), "to": end.isoformat()}
     with httpx.Client(timeout=8.0) as client:
-        r = client.get(f"{FINNHUB_BASE}/calendar/economic", params=params)
+        r = client.get(f"{FINNHUB_BASE}/calendar/economic", params=params, headers={"X-Finnhub-Token": key})
         r.raise_for_status()
         data = r.json()
     events = data.get("economicCalendar") or []
@@ -83,7 +96,7 @@ def _fetch_calendar(*, key: str, days: int = 14) -> dict[str, Any]:
 
 def _fetch_quote(client: httpx.Client, symbol: str, key: str) -> tuple[str, dict[str, Any] | None, str | None]:
     try:
-        r = client.get(f"{FINNHUB_BASE}/quote", params={"symbol": symbol, "token": key})
+        r = client.get(f"{FINNHUB_BASE}/quote", params={"symbol": symbol}, headers={"X-Finnhub-Token": key})
         r.raise_for_status()
         j = r.json()
         if not j or j.get("c") in (0, None):
@@ -103,7 +116,7 @@ def _fetch_quote(client: httpx.Client, symbol: str, key: str) -> tuple[str, dict
             None,
         )
     except Exception as exc:  # noqa: BLE001
-        return symbol, None, str(exc)[:120]
+        return symbol, None, _source_error(exc)
 
 
 def _fetch_all_quotes(*, key: str, symbols: tuple[str, ...]) -> dict[str, Any]:
@@ -140,28 +153,32 @@ def get_finnhub_desk_snapshot(
 
     calendar_payload: dict[str, Any] | None = None
     calendar_err: str | None = None
+    days = max(1, min(calendar_days, 30))
     with _calendar_lock:
-        if force or _calendar_cache["expires"] <= now or _calendar_cache["payload"] is None:
+        entry = _calendar_cache.setdefault(days, {})
+        if force or entry.get("expires", 0.0) <= now:
             try:
-                _calendar_cache["payload"] = _fetch_calendar(key=key, days=calendar_days)
-                _calendar_cache["error"] = None
-            except Exception as exc:  # noqa: BLE001
-                _calendar_cache["error"] = str(exc)[:200]
-                # keep stale payload if any
-            _calendar_cache["expires"] = now + _CALENDAR_TTL_SEC
-        calendar_payload = _calendar_cache["payload"]
-        calendar_err = _calendar_cache["error"]
+                entry["payload"] = _fetch_calendar(key=key, days=days)
+                entry["updated_at"] = datetime_now_utc().isoformat()
+                entry["error"] = None
+            except Exception as exc:
+                entry["error"] = _source_error(exc)
+            retry = 60 if entry["error"] else _CALENDAR_TTL_SEC
+            entry["expires"] = time.monotonic() + retry
+        calendar_payload = entry.get("payload")
+        calendar_err = entry.get("error")
+        calendar_updated_at = entry.get("updated_at")
 
     quotes_payload: dict[str, Any] | None = None
     quotes_err: str | None = None
     if include_quotes:
         with _quotes_lock:
-            if force or _quotes_cache["expires"] <= now or _quotes_cache["payload"] is None:
+            if force or _quotes_cache["expires"] <= now:
                 try:
                     _quotes_cache["payload"] = _fetch_all_quotes(key=key, symbols=_DEFAULT_QUOTE_SYMBOLS)
                     _quotes_cache["error"] = None
                 except Exception as exc:  # noqa: BLE001
-                    _quotes_cache["error"] = str(exc)[:200]
+                    _quotes_cache["error"] = _source_error(exc)
                 _quotes_cache["expires"] = now + _QUOTES_TTL_SEC
             quotes_payload = _quotes_cache["payload"]
             quotes_err = _quotes_cache["error"]
@@ -178,6 +195,7 @@ def get_finnhub_desk_snapshot(
         "as_of": datetime_now_utc().isoformat(),
         "calendar": calendar_payload,
         "calendar_error": calendar_err,
+        "calendar_updated_at": calendar_updated_at,
         "quotes": quotes_payload,
         "quotes_error": quotes_err,
         "cache": cache_block,

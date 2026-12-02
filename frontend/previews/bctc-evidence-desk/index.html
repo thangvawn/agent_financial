@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FPT · Chất lượng lợi nhuận | Northstar Finance</title>
+  <link rel="icon" href="../../public/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./desk.css">
+  <script src="./desk.js" defer></script>
+</head>
+<body>
+  <header class="top"><div class="top-inner">
+    <div class="brand"><img src="../../public/favicon.svg" alt="" width="36" height="36"><span>Northstar <b>Finance</b></span></div>
+    <span class="product">BCTC Lab</span>
+    <a class="ir" href="https://fpt.com/vi/nha-dau-tu/thong-tin-cong-bo" target="_blank" rel="noreferrer">Công bố của FPT ↗</a>
+  </div></header>
+  <main>
+    <header class="intro">
+      <div class="company"><strong>FPT</strong><span>HOSE</span><i></i><span>Công ty Cổ phần FPT</span></div>
+      <div class="headline"><h1>Chất lượng lợi nhuận</h1><button type="button" id="write" class="primary"><span aria-hidden="true">✎</span> Viết nhận định</button></div>
+      <div class="meta"><span>BCTC hợp nhất</span><span>Năm tài chính 2025</span><span class="verified"><i></i> Đã kiểm toán</span></div>
+    </header>
+    <div class="layout">
+      <section class="analysis" aria-label="Phân tích FPT">
+        <section class="chart-card" aria-labelledby="chart-title">
+          <header><span class="eyebrow light">DÒNG TIỀN / LỢI NHUẬN</span><h2 id="chart-title">Lợi nhuận tăng, dòng tiền giảm</h2></header>
+          <div class="chart-body">
+            <div class="readout"><div class="big">90,2 <span>đồng</span></div>
+              <p>dòng tiền kinh doanh trên mỗi<br class="wide"> 100 đồng lợi nhuận năm 2025.</p>
+              <div class="change"><span>↘ 33,9</span> đồng so với 2024</div>
+              <button class="chart-link" type="button" data-ratio>Xem cách tính <span aria-hidden="true">→</span></button>
+            </div>
+            <figure><figcaption>Tỷ đồng</figcaption><div id="plot" class="plot"></div>
+              <div class="legend"><span><i></i>Lợi nhuận sau thuế</span><span><i></i>Dòng tiền kinh doanh</span></div>
+            </figure>
+          </div>
+        </section>
+        <section class="ledger" aria-labelledby="ledger-title">
+          <header><div><h2 id="ledger-title">Điều gì kéo dòng tiền xuống?</h2><p>Ba khoản mục làm giảm dòng tiền nhiều hơn hoặc đóng góp ít hơn so với 2024.</p></div></header>
+          <table><caption class="sr">Khoản mục lưu chuyển tiền tệ, tỷ đồng. Chọn một dòng để xem nguồn.</caption>
+            <thead><tr><th scope="col">Khoản mục</th><th scope="col">2024</th><th scope="col">2025</th><th scope="col">Chênh lệch</th></tr></thead><tbody id="drivers"></tbody>
+          </table>
+          <p class="table-foot">Đơn vị: tỷ đồng. Mức chênh lệch được tính trước khi làm tròn.</p>
+        </section>
+      </section>
+      <aside id="desktop-panel" aria-label="Đối chiếu báo cáo và ghi nhận định">
+        <section class="inspector" id="inspector">
+          <div class="panel-tabs"><button id="source-tab" type="button" aria-pressed="true">Nguồn số liệu</button><button id="note-tab" type="button" aria-pressed="false">Nhận định của tôi</button><button id="close" class="close" aria-label="Đóng bảng" type="button">×</button></div>
+          <div id="source-pane"></div>
+          <div id="note-pane" class="pane" hidden>
+            <div class="eyebrow">FPT / 2025</div><h2>Nhận định của tôi</h2>
+            <label for="observation">Bạn đọc được gì từ số liệu?</label>
+            <textarea id="observation" rows="4" placeholder="Viết quan sát hoặc giả thuyết của bạn…"></textarea>
+            <label for="followup">Kỳ sau cần kiểm tra gì?</label>
+            <textarea id="followup" rows="2" placeholder="Ví dụ: Khoản phải thu có tiếp tục tăng?"></textarea>
+            <h3>Dòng số đã đính kèm</h3><div id="attachments"></div>
+            <p class="save-state" id="save-state" role="status"></p>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <dialog id="sheet" aria-label="Sổ phân tích FPT"></dialog>
+</body>
+</html>

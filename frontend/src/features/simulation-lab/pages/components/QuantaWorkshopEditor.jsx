@@ -1,8 +1,9 @@
-import { useState } from 'react'
-import { Code2, Check, Copy } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Check, Code2, Copy } from 'lucide-react'
 import { QUANTA_STRATEGY_PRESETS } from '../../content/quantaStrategyPresets'
 
 export default function QuantaWorkshopEditor({ code, onChange, onApplyPreset, onRunBacktest }) {
+  const gutter = useRef(null)
   const [copied, setCopied] = useState(false)
   const lineCount = (code || '').split('\n').length
 
@@ -22,84 +23,49 @@ export default function QuantaWorkshopEditor({ code, onChange, onApplyPreset, on
   return (
     <div className="simlab-editor-box">
       <div className="simlab-editor-toolbar">
-        <div className="flex items-center gap-2">
-          <Code2 size={15} className="text-cyan-400" />
-          <span className="text-xs font-semibold text-slate-200">Quanta Story Script</span>
+        <div className="simlab-editor-title">
+          <Code2 size={14} />
+          <span>Quanta DSL</span>
           <span className={`simlab-status-badge ${isSyntaxValid ? 'is-valid' : 'is-warning'}`}>
-            {isSyntaxValid ? 'Đã có các khối chính' : 'Cần khối act/score'}
+            {isSyntaxValid ? 'Hợp lệ' : 'Thiếu act/score'}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="simlab-editor-actions">
           <select
             className="simlab-preset-select"
+            aria-label="Chọn mẫu chiến lược"
             onChange={(e) => {
               const selected = QUANTA_STRATEGY_PRESETS.find((p) => p.id === e.target.value)
               if (selected) onApplyPreset(selected)
             }}
             defaultValue=""
           >
-            <option value="" disabled>Mẫu chiến lược...</option>
+            <option value="" disabled>Mẫu chiến lược…</option>
             {QUANTA_STRATEGY_PRESETS.map((preset) => (
               <option key={preset.id} value={preset.id}>{preset.name}</option>
             ))}
           </select>
 
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="simlab-btn-tool"
-            title="Sao chép toàn bộ mã"
-          >
-            {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+          <button type="button" onClick={handleCopy} className="simlab-btn-tool" title="Sao chép mã">
+            {copied ? <Check size={13} /> : <Copy size={13} />}
           </button>
         </div>
       </div>
 
-      <div
-        className="simlab-editor-workspace"
-        style={{ display: 'flex', flexDirection: 'row', minHeight: '340px', background: 'var(--bg)' }}
-      >
-        <div
-          className="simlab-editor-lines"
-          style={{
-            width: '44px',
-            textAlign: 'right',
-            padding: '10px 8px',
-            userSelect: 'none',
-            color: 'var(--ink-muted)',
-            fontFamily: 'JetBrains Mono, monospace',
-            fontSize: '12px',
-            lineHeight: '20px',
-            backgroundColor: 'var(--surface-alt)',
-            borderRight: '1px solid var(--line)',
-            whiteSpace: 'pre',
-            boxSizing: 'border-box',
-          }}
-        >
+      <div className="simlab-editor-workspace">
+        <div ref={gutter} className="simlab-editor-lines" aria-hidden="true">
           {Array.from({ length: lineCount }, (_, i) => i + 1).join('\n')}
         </div>
 
         <textarea
+          aria-label="Mã Quanta DSL"
+          wrap="off"
+          onScroll={event => { if (gutter.current) gutter.current.scrollTop = event.currentTarget.scrollTop }}
           value={code}
           onChange={(e) => onChange(e.target.value)}
           className="simlab-editor-textarea"
           spellCheck={false}
-          style={{
-            flex: 1,
-            padding: '10px 12px',
-            background: 'transparent',
-            border: 'none',
-            color: 'var(--ink)',
-            fontFamily: 'JetBrains Mono, monospace',
-            fontSize: '12.5px',
-            lineHeight: '20px',
-            outline: 'none',
-            resize: 'none',
-            whiteSpace: 'pre',
-            tabSize: 2,
-            height: '340px',
-          }}
           onKeyDown={(e) => {
             if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
               e.preventDefault()
@@ -111,15 +77,8 @@ export default function QuantaWorkshopEditor({ code, onChange, onApplyPreset, on
       </div>
 
       <div className="simlab-editor-statusbar">
-        <div className="flex items-center gap-3 text-[11px] text-slate-400">
-          <span>{lineCount} dòng</span>
-          <span>{code.length} ký tự</span>
-          <span className="text-cyan-300 font-mono">Quanta v2.5 DSL</span>
-        </div>
-        <div className="flex items-center gap-2 text-[10px] text-slate-500">
-          <span><kbd className="simlab-kbd">F5</kbd> Chạy</span>
-          <span><kbd className="simlab-kbd">Ctrl+↵</kbd> Compile</span>
-        </div>
+        <span>{lineCount} dòng</span>
+        <span><kbd className="pt-kbd">Ctrl+↵</kbd> Chạy</span>
       </div>
     </div>
   )

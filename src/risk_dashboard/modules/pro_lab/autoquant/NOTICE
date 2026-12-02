@@ -1,0 +1,5 @@
+Contains adapted code from AgentTrading (https://github.com/thangvawn/AgentTrading), based on TauricResearch/TradingAgents. Apache License 2.0.
+Imported from the local working tree (base ceb7170af1e72b693ae9653e27f6e0cd25564132).
+optimizer.py: sha256 5433de4a3394fa9c6d74daed42c8ed474fd620bad917315f0753f5328eb49307
+temporal_validation.py: sha256 cbfbfc1b8705e195d72d1d7cbda85e8427b72a63d4a0b6b8faf81f0cd866c296
+Northstar extracted parameter generation and development-fold indexing; execution, selection and storage are Northstar integrations.

@@ -108,6 +108,6 @@ export async function fetchFinnhubMacroDesk({ force = false, calendarDays = 14, 
     calendar_days: String(calendarDays),
     include_quotes: String(includeQuotes),
   })
-  const response = await fetch(`/api/v1/public/news/desk/finnhub?${params}`)
+  const response = await fetch(`/api/v1/public/news/desk/finnhub?${params}`, { signal: AbortSignal.timeout(includeQuotes ? 45000 : 15000) })
   return expectJson(response)
 }

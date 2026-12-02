@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from risk_dashboard.engines.quant.financial_analysis import analyze_financial_dataset
-from risk_dashboard.schemas.financials import FinancialDataset
+from risk_dashboard.schemas.financials import FinancialDataset, normalize_financial_period
 
 FLOW_FIELDS = {
     "revenue", "gross_profit", "operating_profit", "ebit", "ebitda", "net_income",
@@ -153,26 +153,38 @@ def _raw_periods(dataset: FinancialDataset) -> list[dict[str, Any]]:
     return sorted(periods, key=lambda item: (item.get("year") or 0, item.get("quarter") or 0, item.get("period") or ""))
 
 
+def _aggregate_quarters(items: list[dict[str, Any]]) -> dict[str, Any]:
+    by_quarter = {item["quarter"]: item for item in items}
+    quarters = sorted(by_quarter)
+    result = dict(by_quarter[quarters[-1]])
+    result.update(
+        period=str(result["year"]),
+        quarter=None,
+        quarters=quarters,
+        period_kind="annualized" if len(quarters) == 4 else "year_to_date",
+    )
+    for field in FLOW_FIELDS:
+        values = [item.get(field) for item in by_quarter.values()]
+        result[field] = sum(values) if all(value is not None for value in values) else None
+    return result
+
+
 def _annualize(periods: list[dict[str, Any]]) -> list[dict[str, Any]]:
     years: dict[int, list[dict[str, Any]]] = {}
-    annual_reported = [item for item in periods if item.get("quarter") is None and item.get("year")]
-    if annual_reported:
-        return annual_reported
     for item in periods:
         if item.get("year"):
-            years.setdefault(int(item["year"]), []).append(item)
-    annual: list[dict[str, Any]] = []
-    for year, items in sorted(years.items()):
-        items.sort(key=lambda item: item.get("quarter") or 0)
-        latest = dict(items[-1])
-        latest["period"] = str(year)
-        latest["quarter"] = None
-        latest["period_kind"] = "annualized" if len(items) == 4 else "year_to_date"
-        for field in FLOW_FIELDS:
-            values = [item.get(field) for item in items if item.get(field) is not None]
-            latest[field] = sum(values) if values else None
-        annual.append(latest)
+            years.setdefault(item["year"], []).append(item)
+    annual = []
+    for _, items in sorted(years.items()):
+        reported = next((item for item in items if item.get("quarter") is None), None)
+        annual.append(reported if reported else _aggregate_quarters(items))
     return annual
+
+
+def _period_days(row: dict[str, Any]) -> int:
+    if row.get("period_kind") == "year_to_date":
+        return 90 * len(row["quarters"])
+    return 365 if row.get("quarter") is None else 90
 
 
 def _derive_period(item: dict[str, Any]) -> dict[str, Any]:
@@ -224,7 +236,7 @@ def _derive_period(item: dict[str, Any]) -> dict[str, Any]:
     net_debt = debt - cash if debt is not None and cash is not None else None
     row["net_debt_to_ebitda"] = _safe_div(net_debt, row.get("ebitda"))
     row["asset_turnover"] = _safe_div(revenue, row.get("total_assets"))
-    days = 365 if row.get("quarter") is None else 90
+    days = _period_days(row)
     row["inventory_days"] = _safe_div(row.get("inventory"), row.get("cost_of_goods_sold") / days if row.get("cost_of_goods_sold") else None)
     row["receivable_days"] = _safe_div(row.get("receivables"), revenue / days if revenue else None)
     row["ocf_to_net_income"] = _safe_div(cfo, row.get("net_income"))
@@ -233,11 +245,20 @@ def _derive_period(item: dict[str, Any]) -> dict[str, Any]:
     return row
 
 
-def _same_period_yoy(periods: list[dict[str, Any]], current: dict[str, Any]) -> dict[str, Any] | None:
-    for item in periods:
-        if item.get("year") == (current.get("year") or 0) - 1 and item.get("quarter") == current.get("quarter"):
-            return item
-    return None
+def _same_period_yoy(raw: list[dict[str, Any]], current: dict[str, Any]) -> dict[str, Any]:
+    previous = [item for item in raw if item.get("year") == (current.get("year") or 0) - 1]
+    quarter = current.get("quarter")
+    quarters = current.get("quarters", [1, 2, 3, 4])
+    if quarter is not None or len(quarters) == 4:
+        reported = next((item for item in previous if item.get("quarter") == quarter), None)
+        if reported is not None:
+            return _derive_period(reported)
+        if quarter is not None:
+            return {}
+    matching = [item for item in previous if item.get("quarter") in quarters]
+    if {item["quarter"] for item in matching} != set(quarters):
+        return {}
+    return _derive_period(_aggregate_quarters(matching))
 
 
 def _statement(definitions: Iterable[tuple[str, str, str, bool]], periods: list[dict[str, Any]]) -> dict[str, Any]:
@@ -258,18 +279,18 @@ def _workspace_statements(dataset: FinancialDataset, periods: list[dict[str, Any
     if not dataset.raw_statements:
         return fallback
 
-    is_quarter_mode = any("-Q" in str(item.get("period") or "") for item in periods)
+    is_quarter_mode = any(item.get("quarter") is not None for item in periods)
     result: dict[str, Any] = {}
     for key, fb_statement in fallback.items():
         raw_stmt = dataset.raw_statements.get(key)
         # If in annual mode and raw statement only has quarterly periods, use annualized fallback
-        if not raw_stmt or (not is_quarter_mode and any("-Q" in str(p) for p in (raw_stmt.get("periods") or []))):
+        raw_periods = (raw_stmt or {}).get("periods") or []
+        if not raw_periods or (not is_quarter_mode and any(normalize_financial_period(p)[2] for p in raw_periods)):
             result[key] = fb_statement
             continue
 
         available = sorted(
-            list(raw_stmt.get("periods") or []),
-            key=lambda period: _normalize_workspace_period(period),
+            raw_periods, key=lambda period: normalize_financial_period(period)[0],
         )[-limit:][::-1]
         raw_rows = []
         for row in raw_stmt.get("rows") or []:
@@ -287,14 +308,6 @@ def _workspace_statements(dataset: FinancialDataset, periods: list[dict[str, Any
     for key, statement in fallback.items():
         result.setdefault(key, statement)
     return result
-
-
-def _normalize_workspace_period(period: Any) -> tuple[int, int]:
-    raw = str(period or "")
-    if "-Q" in raw:
-        year, quarter = raw.split("-Q", 1)
-        return (int(year) if year.isdigit() else 0, int(quarter) if quarter.isdigit() else 0)
-    return (int(raw) if raw.isdigit() else 0, 0)
 
 
 def _metric(key: str, label: str, value: Any, unit: str, yoy: Any = None) -> dict[str, Any]:
@@ -364,10 +377,10 @@ def _absolute_signal(field: str, value: float) -> tuple[int, str] | None:
     return None
 
 
-def _evaluation(periods: list[dict[str, Any]], analysis: dict[str, Any], peers: dict[str, Any] | None) -> dict[str, Any]:
-    latest = periods[-1]
-    yoy = _same_period_yoy(periods, latest) or {}
-    prior_yoy = _same_period_yoy(periods, yoy) or {} if yoy else {}
+def _evaluation(
+    latest: dict[str, Any], yoy: dict[str, Any], prior_yoy: dict[str, Any],
+    analysis: dict[str, Any], peers: dict[str, Any] | None,
+) -> dict[str, Any]:
     summary = analysis.get("summary") or {}
     peer_metrics = {
         item.get("field"): item
@@ -387,10 +400,10 @@ def _evaluation(periods: list[dict[str, Any]], analysis: dict[str, Any], peers: 
                 value = summary.get(field)
             reference = yoy.get(field)
             if field == "revenue_growth_yoy_pct":
-                value = _growth(latest.get("revenue"), yoy.get("revenue")) if yoy else value
+                value = _growth(latest.get("revenue"), yoy.get("revenue"))
                 reference = _growth(yoy.get("revenue"), prior_yoy.get("revenue")) if prior_yoy else None
             elif field == "net_income_growth_yoy_pct":
-                value = _growth(latest.get("net_income"), yoy.get("net_income")) if yoy else value
+                value = _growth(latest.get("net_income"), yoy.get("net_income"))
                 reference = _growth(yoy.get("net_income"), prior_yoy.get("net_income")) if prior_yoy else None
             peer = peer_metrics.get(field) or {}
             peer_median = peer.get("peer_median")
@@ -519,7 +532,8 @@ def build_company_financial_workspace(
     if not periods:
         raise ValueError("financial dataset has no periods")
     latest = periods[-1]
-    yoy = _same_period_yoy(periods, latest)
+    yoy = _same_period_yoy(raw, latest)
+    prior_yoy = _same_period_yoy(raw, yoy) if yoy else {}
     analysis = analyze_financial_dataset(dataset).model_dump(mode="json")
     summary = analysis.get("summary") or {}
     headline = [
@@ -548,7 +562,14 @@ def build_company_financial_workspace(
             "latest_period": latest.get("period"),
             "currency": latest.get("currency") or "VND",
         },
-        "controls": {"period_mode": period_mode, "available_period_modes": ["quarter", "year"], "period_limit": len(periods)},
+        "controls": {
+            "period_mode": period_mode,
+            "available_period_modes": ["quarter", "year"],
+            "period_limit": len(periods),
+            "partial_year_quarters": {
+                item["period"]: item["quarters"] for item in periods if item.get("period_kind") == "year_to_date"
+            },
+        },
         "headline_metrics": headline,
         "trend": {
             "periods": [item.get("period") for item in periods],
@@ -570,7 +591,7 @@ def build_company_financial_workspace(
             "altman_z": summary.get("altman_z"),
             "piotroski_f": summary.get("piotroski_f"),
         },
-        "evaluation": _evaluation(periods, analysis, peers),
+        "evaluation": _evaluation(latest, yoy, prior_yoy, analysis, peers),
         "peers": peers or {"metrics": [], "peer_tickers": []},
         "data_provenance": {
             "provider": dataset.source,

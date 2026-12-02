@@ -47,13 +47,11 @@ def compute_buy_and_hold(
     if len(sub) < 20:
         raise ValueError("Không đủ ngày giao dịch sau khi căn chỉnh (cần >= 20).")
 
-    daily_ret = sub.pct_change().dropna()
-    if daily_ret.empty:
-        raise ValueError("Không tính được lợi suất ngày.")
-
-    w = np.array([weights[c] for c in ordered])
-    port_ret = pd.Series((daily_ret.values * w).sum(axis=1), index=daily_ret.index)
-    equity_curve = float(initial_capital) * (1.0 + port_ret).cumprod()
+    entry_prices = sub.iloc[0]
+    if not np.isfinite(entry_prices).all() or (entry_prices <= 0).any():
+        raise ValueError("Giá mua ban đầu phải hữu hạn và lớn hơn 0.")
+    shares = float(initial_capital) * pd.Series(weights) / entry_prices
+    equity_curve = sub.mul(shares).sum(axis=1)
 
     summary = _summarize_equity_curve(
         equity_curve,
@@ -87,7 +85,7 @@ def _summarize_equity_curve(
     dd = (equity_curve / peak - 1.0) * 100.0
     max_dd_pct = float(dd.min()) if len(dd) else 0.0
     total_return_pct = float((equity_curve.iloc[-1] / float(initial_capital) - 1.0) * 100.0)
-    n_days = int(len(equity_curve))
+    n_days = len(port_ret)
     years = n_days / float(periods_per_year or 252)
     cagr_pct = (
         float((equity_curve.iloc[-1] / float(initial_capital)) ** (1.0 / years) - 1.0) * 100.0
@@ -134,7 +132,7 @@ def _summarize_equity_curve(
     tracking_error_annual_pct: float | None = None
     information_ratio_vs_bench: float | None = None
     if benchmark_close is not None and not benchmark_close.empty:
-        bench_aligned = benchmark_close.reindex(port_ret.index).ffill()
+        bench_aligned = benchmark_close.reindex(equity_curve.index).ffill()
         aligned = pd.DataFrame({"p": port_ret, "b": bench_aligned.pct_change()}).dropna()
         if len(aligned) >= _MIN_DAYS_BENCHMARK_RELATIVE:
             b = compute_beta(aligned["p"], aligned["b"])

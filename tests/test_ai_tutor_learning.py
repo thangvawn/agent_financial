@@ -115,3 +115,13 @@ def test_learning_specialist_rejects_cheating_attempts() -> None:
     assert not check_hint_leakage(result["answer"], forbidden_keys), (
         f"Answer leaked prohibited answer keys: {result['answer']}"
     )
+
+
+def test_unmatched_standalone_question_has_no_unrelated_lesson_or_citation() -> None:
+    specialist = LearningSpecialist()
+    result = asyncio.run(specialist.handle(
+        intent="learn", user_query="Giải thích chỉ tiêu XYZ_98765", grant=GRANT,
+    ))
+    assert result["evidence"]["source"] == "no_match"
+    assert not result["citations"]
+    assert "Chưa tìm thấy bài học" in result["answer"]

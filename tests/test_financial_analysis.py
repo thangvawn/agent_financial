@@ -461,6 +461,7 @@ def test_build_dataset_from_vnstock_row_oriented_frames():
                 "Năm": 2025,
                 "Kỳ": 4,
                 "Tăng trưởng doanh thu (%)": 0.15,
+                "Doanh thu bán hàng và cung cấp dịch vụ": 1200,
                 "Doanh thu thuần": 1000,
                 "Lãi gộp": 420,
                 "Lãi/Lỗ từ hoạt động kinh doanh": 180,

@@ -1,266 +1,190 @@
-/* Quanta Simulation Lab - Studio Layout System */
-
+/* Unified Terminal Research Shell (Studio, Visual Builder, Tearsheet share Paper Trading tokens) */
 .quanta-simulation-lab {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
-  background-color: var(--surface);
-  color: var(--ink);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  overflow-x: hidden;
+  min-height: 0;
+  background: var(--pt-chart);
+  color: var(--pt-ink);
+  font: 13px/1.45 var(--font-sans, 'Inter', sans-serif);
 }
 
-.simlab-main-workspace {
-  flex: 1;
+.pt-kbd {
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  background: rgba(127, 127, 127, 0.16);
+}
+
+.pt-terminal .pt-quant-toggle {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px;
+  border: 1px solid var(--pt-rule); font-size: 12px; font-weight: 600; color: var(--pt-ink);
+}
+.pt-terminal .pt-quant-toggle[aria-pressed='true'] {
+  background: var(--pt-control); border-color: var(--pt-muted);
+}
+
+.pt-error-strip {
+  margin: 0;
+  padding: 7px 14px;
+  font-size: 12px;
+  color: var(--pt-down);
+  background: var(--pt-panel);
+  border-bottom: 1px solid var(--pt-rule);
+}
+
+.pt-range-note {
+  font-size: 11px;
+  color: var(--pt-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Modals shared across Studio / Blueprint / Copilot */
+.simlab-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  padding: 20px;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  background: rgba(0, 0, 0, 0.62);
+}
+
+.pt-modal {
+  width: min(640px, 100%);
+  max-height: calc(100dvh - 40px);
   display: flex;
   flex-direction: column;
-  padding: 1rem 1.5rem 2rem;
-  gap: 1.25rem;
+  border: 1px solid var(--pt-rule);
+  border-radius: 10px;
+  background: var(--pt-panel);
+  color: var(--pt-ink);
+  overflow: hidden;
 }
 
-/* Header & Controls */
-.simlab-header {
+.pt-modal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.75rem 1.25rem;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  gap: 1.5rem;
+  gap: 12px;
+  height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--pt-rule);
 }
 
-.simlab-header-left {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-}
-
-.simlab-branding {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.branding-icon {
-  font-size: 1.5rem;
-  background: linear-gradient(135deg, var(--accent), var(--accent));
-  padding: 0.4rem;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.branding-text h2 {
-  font-size: 1.15rem;
-  font-weight: 700;
+.pt-modal-head h3 {
   margin: 0;
-  color: var(--ink);
-  letter-spacing: -0.02em;
+  font-size: 14px;
+  font-weight: 620;
+  color: var(--pt-ink);
 }
 
-.branding-sub {
-  font-size: 0.75rem;
-  color: var(--ink-muted);
-  display: block;
+.pt-modal-badge {
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--pt-control);
+  border: 1px solid var(--pt-rule);
+  color: var(--pt-muted);
+  font-size: 11px;
+  font-family: var(--font-mono, monospace);
 }
 
-.simlab-controls {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.control-group {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.8rem;
-  color: var(--ink-muted);
-}
-
-.simlab-select {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  color: var(--ink);
-  padding: 0.35rem 0.6rem;
-  border-radius: 6px;
-  font-size: 0.85rem;
-  font-weight: 600;
+.pt-modal-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--pt-muted);
   cursor: pointer;
+}
+
+.pt-modal-close:hover {
+  background: var(--pt-control);
+  color: var(--pt-ink);
+}
+
+.pt-modal-body {
+  padding: 16px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.pt-modal-body p {
+  margin: 0 0 12px;
+  color: var(--pt-muted);
+}
+
+.pt-modal-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.pt-modal-input {
+  flex: 1;
+  padding: 7px 10px;
+  border: 1px solid var(--pt-rule);
+  border-radius: 6px;
+  background: var(--pt-chart);
+  color: var(--pt-ink);
+  font-size: 12.5px;
   outline: none;
 }
 
-.simlab-select:hover {
-  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+.pt-modal-input:focus {
+  border-color: var(--pt-muted);
 }
 
-/* Nav Pills */
-.mode-nav-pill {
-  display: flex;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 3px;
-  gap: 2px;
-}
-
-.mode-btn {
-  background: transparent;
-  border: none;
-  color: var(--ink-muted);
-  padding: 0.4rem 0.9rem;
-  font-size: 0.8rem;
-  font-weight: 500;
+.pt-btn-primary {
+  border: 0;
   border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.mode-btn:hover {
-  color: var(--ink);
-}
-
-.mode-btn.active {
-  background: var(--surface-alt);
-  color: var(--accent);
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-}
-
-/* Header Right Buttons */
-.simlab-header-right {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.copilot-action-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line));
-  color: var(--accent);
-  padding: 0.45rem 0.85rem;
-  border-radius: 6px;
-  font-size: 0.82rem;
+  padding: 7px 12px;
+  background: var(--pt-active);
+  color: var(--pt-active-ink);
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
 }
 
-.copilot-action-btn:hover {
-  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
-  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
-}
-
-.run-backtest-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  background: #047857;
-  border: none;
-  color: #ffffff;
-  padding: 0.5rem 1.1rem;
+.pt-btn-ghost {
+  border: 1px solid var(--pt-rule);
   border-radius: 6px;
-  font-size: 0.85rem;
-  font-weight: 600;
+  padding: 5px 10px;
+  background: var(--pt-control);
+  color: var(--pt-ink);
+  font-size: 12px;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(4, 120, 87, 0.28);
-  transition: all 0.2s ease;
 }
 
-.run-backtest-btn:hover:not(:disabled) {
-  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
-  transform: translateY(-1px);
-}
-
-.run-backtest-btn.running {
-  opacity: 0.75;
-  cursor: not-allowed;
-}
-
-.kbd-shortcut {
-  background: color-mix(in srgb, var(--ink) 10%, transparent);
-  padding: 0.15rem 0.35rem;
-  border-radius: 4px;
-  font-size: 0.72rem;
-  font-family: 'JetBrains Mono', monospace;
-}
-
-/* Studio 2-Column Split Layout */
-.studio-split-view {
+.pt-blueprint-list {
   display: grid;
-  grid-template-columns: 460px 1fr;
-  gap: 1.25rem;
-  align-items: start;
+  gap: 6px;
 }
 
-@media (max-width: 1200px) {
-  .studio-split-view {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 760px) {
-  .simlab-main-workspace {
-    padding: 0.75rem 0.75rem 1.5rem;
-  }
-
-  .simlab-header {
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    padding: 0.75rem;
-  }
-
-  .simlab-header-left,
-  .simlab-controls,
-  .simlab-header-right {
-    flex-wrap: wrap;
-    width: 100%;
-    gap: 0.5rem;
-  }
-
-  .mode-nav-pill {
-    flex-wrap: wrap;
-    max-width: 100%;
-  }
-
-  .run-backtest-btn,
-  .copilot-action-btn {
-    flex: 1 1 auto;
-    justify-content: center;
-  }
-}
-
-.studio-left-panel {
+.pt-blueprint-row {
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--pt-rule);
+  border-radius: 6px;
+  background: var(--pt-chart);
 }
 
-.studio-right-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
 
-/* Studio dialogs share the workspace palette in both appearance modes. */
-.simlab-modal-backdrop {
-  position: fixed; inset: 0; z-index: 1100; padding: 24px;
-  display: grid; place-items: center; overflow-y: auto;
-  background: rgb(0 0 0 / 55%);
+@media (max-width: 360px) {
+  .pt-terminal .pt-toolbar { gap: 3px; }
+  .pt-terminal .pt-toolbar-gap { display: none; }
+  .pt-terminal .pt-toolbar .pt-quant-toggle { padding: 4px 5px; flex: none; font-size: 11px; }
+  .pt-terminal .pt-symbol-select { padding-right: 3px; }
+  .pt-terminal .pt-symbol-select select { width: 51px; }
+  .pt-terminal #interval-select { width: 38px; flex: none; }
 }
-.simlab-copilot-modal {
-  width: min(680px, 100%); max-height: calc(100dvh - 48px); overflow-y: auto;
-  border: 1px solid var(--line-strong); border-radius: 12px;
-  background: var(--surface); color: var(--ink);
-}
-.simlab-copilot-modal .modal-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 22px; border-bottom: 1px solid var(--line); }
-.simlab-copilot-modal .modal-header h3 { margin: 0; font-size: 18px; }
-.simlab-copilot-modal .modal-body { padding: 18px 22px; font-size: 14px; line-height: 1.7; }
-.simlab-copilot-modal .modal-body p { margin: 0 0 14px; }
-.simlab-copilot-modal button { color: var(--ink); background: var(--surface-alt); border: 1px solid var(--line-strong); padding: 8px 12px; border-radius: 6px; }
-.simlab-copilot-modal .apply-suggestion-btn { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }

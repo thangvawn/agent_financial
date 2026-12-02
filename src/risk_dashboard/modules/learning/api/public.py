@@ -456,6 +456,13 @@ def learning_catalog(
 
     import json as _json
     for row in rows:
+        # Older catalog DBs referenced a full edition never packaged with this app.
+        missing_edition = "/learning-assets/books/the-intelligent-investor.pdf"
+        if kind == "book" and row.get("url") == missing_edition and not (
+            get_settings().learning_assets_dir / "books" / "the-intelligent-investor.pdf"
+        ).is_file():
+            row.update(url="https://books.apple.com/us/book/the-intelligent-investor-rev-ed/id363689140", download_url=None,
+                       content_role="reference")
         if isinstance(row.get("topics_json"), str):
             try:
                 row["topics"] = _json.loads(row.pop("topics_json"))

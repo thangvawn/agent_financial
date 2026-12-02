@@ -1,3 +1,4 @@
+import SpecialistChat from '../../../shared/agentic/SpecialistChat'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import '../../market-portfolio/pages/market-portfolio-panels.css'
 import { fetchArticleDetail } from '../services'
@@ -21,7 +22,7 @@ const MARKET_LENS_FILTERS = {
   cross_impact: { preset: 'balanced', region: '', sourceGroup: '' },
 }
 
-export default function NewsPage({ onOpenSocial }) {
+export default function NewsPage({ onOpenSocial, sessionId }) {
   // Filter state
   const [marketLens, setMarketLens] = useState(DEFAULT_MARKET_LENS)
   const [category, setCategory] = useState('all')
@@ -145,7 +146,8 @@ export default function NewsPage({ onOpenSocial }) {
 
   return (
     <section className="news-desk">
-      <NewsWorkspaceTabs active="news" onSocial={onOpenSocial} />
+      <div className="sc-news-tools"><NewsWorkspaceTabs active="news" onSocial={onOpenSocial} />
+        <SpecialistChat key={sessionId} agent="news" sessionId={sessionId} context={{article_id:activeArticle?.article_id || ''}} caption={activeArticle?.headline}/></div>
       <NewsFilters
         marketLens={marketLens}
         onLensChange={value => { setMarketLens(value); setActiveArticleId('') }}

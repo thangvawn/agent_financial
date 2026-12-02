@@ -23,7 +23,7 @@ export default function BookTakeawaysModal({ book, onClose }) {
         </div>
         <div className="lh-modal__body">
           <p className="lh-modal__summary">{book.summary}</p>
-          <h4 className="lh-modal__takeaways-title">3 Điểm cốt lõi rút ra</h4>
+          {book.key_takeaways?.length > 0 && <h4 className="lh-modal__takeaways-title">Ý chính</h4>}
           <ul className="lh-modal__takeaways-list">
             {(book.key_takeaways || []).map((t, idx) => (
               <li key={idx}>

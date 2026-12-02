@@ -6,11 +6,23 @@ from risk_dashboard.modules.market_portfolio.domain.entities import PaperOrder, 
 from risk_dashboard.platform.database import open_app_state_db
 
 
-def apply_fill_atomic(order: PaperOrder, fill_price: float, *, now: str) -> None:
+class ExistingPaperOrder(Exception):
+    """The client has already submitted this order."""
+
+
+def apply_fill_atomic(order: PaperOrder, fill_price: float, *, now: str, require_open: bool = False) -> None:
     """Account + holdings + cash + order in one BEGIN IMMEDIATE transaction."""
     notional = fill_price * order.quantity
     with open_app_state_db() as conn:
         conn.execute("BEGIN IMMEDIATE")
+        saved = conn.execute(
+            "SELECT status FROM mp_orders WHERE user_id = ? AND order_id = ?",
+            (order.user_id, order.order_id),
+        ).fetchone()
+        if require_open and (not saved or saved["status"] != "OPEN"):
+            raise ValueError("Lệnh không còn chờ khớp.")
+        if not require_open and saved:
+            raise ExistingPaperOrder(order.order_id)
         row = conn.execute(
             "SELECT cash_balance FROM mp_paper_accounts WHERE user_id = ?",
             (order.user_id,),

@@ -12,6 +12,7 @@ import math
 from typing import Any
 
 from risk_dashboard.modules.financials_product.application.company_workspace import (
+    _annualize,
     _derive_period,
     _raw_periods,
 )
@@ -46,7 +47,10 @@ def _period_key(item: dict[str, Any]) -> tuple[int, int, str]:
 
 
 def _resolve_period(dataset: FinancialDataset, requested: str | None) -> dict[str, Any]:
-    periods = [_derive_period(item) for item in _raw_periods(dataset)]
+    raw = _raw_periods(dataset)
+    # A year selected in the workbook may be assembled from quarterly reports.
+    rows = _annualize(raw) if requested and len(requested) == 4 and requested.isdigit() else raw
+    periods = [_derive_period(item) for item in rows]
     if not periods:
         raise ValueError(f"financial dataset {dataset.ticker} has no periods")
     if requested:

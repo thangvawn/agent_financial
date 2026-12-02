@@ -6,7 +6,7 @@ from typing import Any
 
 import re
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 _PERIOD_AMOUNT_FIELDS = (
@@ -71,6 +71,41 @@ class FinancialPeriodData(BaseModel):
         return value
 
 
+def normalize_financial_period(value: Any) -> tuple[str, int | None, int | None]:
+    raw = str(value or "").strip()
+
+    match = re.search(r"Q([1-4])[-/\s]?(\d{4})", raw, re.IGNORECASE)
+    if match:
+        quarter = int(match.group(1))
+        year = int(match.group(2))
+        return f"{year}-Q{quarter}", year, quarter
+
+    match = re.search(r"(\d{4})[-/\s]?Q([1-4])", raw, re.IGNORECASE)
+    if match:
+        year = int(match.group(1))
+        quarter = int(match.group(2))
+        return f"{year}-Q{quarter}", year, quarter
+
+    year_match = re.search(r"(20\d{2})", raw)
+    if year_match:
+        year = int(year_match.group(1))
+        quarter_match = re.search(r"quý\s*([1-4])", raw, re.IGNORECASE)
+        quarter = int(quarter_match.group(1)) if quarter_match else None
+        period = f"{year}-Q{quarter}" if quarter else str(year)
+        return period, year, quarter
+
+    return raw or "unknown", None, None
+
+
+def is_net_sales_label(label: Any) -> bool:
+    text = re.sub(r"\s*\((đồng|vnd)\)\s*$", "", str(label or "").strip().casefold())
+    return text in {
+        "net sales", "net revenue", "doanh thu thuần",
+        "doanh thu thuần về bán hàng và cung cấp dịch vụ",
+        "doanh thu thuần về hoạt động kinh doanh",
+    }
+
+
 class FinancialDataset(BaseModel):
     ticker: str = Field(..., min_length=1)
     source: str
@@ -81,6 +116,25 @@ class FinancialDataset(BaseModel):
     provider_notes: list[str] = Field(default_factory=list)
     periods: list[FinancialPeriodData] = Field(default_factory=list)
     raw_statements: dict[str, dict[str, Any]] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def reconcile_reported_net_sales(self):
+        """Older DB and JSON caches kept the first sales row, before deductions."""
+        periods = {normalize_financial_period(period.period)[0]: period for period in self.periods}
+        for row in self.raw_statements.get("income", {}).get("rows") or []:
+            if not isinstance(row, dict) or not (
+                row.get("key") == "isa3" or is_net_sales_label(row.get("label"))
+                or is_net_sales_label(row.get("label_en"))
+            ):
+                continue
+            for cell in row.get("values") or []:
+                if not isinstance(cell, dict):
+                    continue
+                period = periods.get(normalize_financial_period(cell.get("period"))[0])
+                value = cell.get("value")
+                if period is not None and (value is None or isinstance(value, (int, float)) and math.isfinite(value)):
+                    period.revenue = value
+        return self
 
     @field_validator("ticker")
     @classmethod

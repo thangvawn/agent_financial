@@ -13,6 +13,7 @@ from risk_dashboard.modules.data_hub.application.stock_screener import (
 from risk_dashboard.modules.data_hub.application.vn_market_feed import VnMarketFeedProducer
 from risk_dashboard.modules.data_hub.domain.market_heatmap import heatmap_items
 from risk_dashboard.modules.data_hub.infrastructure.vn_industries import VnIndustryCatalog
+from risk_dashboard.platform.security.commercial_guard import non_commercial_feed_disabled
 
 router = APIRouter(prefix="/data-hub", tags=["DataHub"])
 
@@ -22,9 +23,13 @@ _screener = StockScreenerService()
 
 
 @router.get("/vn-market/heatmap")
-def get_vn_heatmap() -> dict:
-    # One snapshot for the whole map; no mixed pages or provider requests.
+def get_vn_heatmap(refresh: bool = False, update_if_stale: bool = False) -> dict:
+    # Serve the saved board immediately. Provider I/O belongs to the background producer.
     payload = _vn_market.snapshot(read_only=True)
+    cache_only = non_commercial_feed_disabled()
+    should_update = refresh or (update_if_stale and payload.get("freshness") != "fresh")
+    if should_update and not cache_only:
+        _vn_market.refresh_in_background()
     quotes, _, classification = _industries.enrich(payload.get("items") or [])
     items = heatmap_items(quotes)
     last_success = payload.get("last_success_at") or payload.get("as_of")
@@ -37,7 +42,8 @@ def get_vn_heatmap() -> dict:
         "age_seconds": _age_seconds(last_success),
         "source": payload.get("source"),
         "freshness": payload.get("freshness", "degraded"),
-        "stale_reason": payload.get("stale_reason"),
+        "stale_reason": "non_commercial_feed_disabled" if cache_only and payload.get("freshness") != "fresh" else payload.get("stale_reason"),
+        "refresh_requested": should_update and not cache_only,
         "industry_coverage": classification,
         "market_session": "open" if market_open else "closed",
         "refresh_interval_seconds": 30 if market_open else 300,

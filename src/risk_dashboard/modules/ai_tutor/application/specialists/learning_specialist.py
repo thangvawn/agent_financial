@@ -218,7 +218,15 @@ class LearningSpecialist:
                 logger.info("Video context unavailable, falling back to lesson context: %s", exc)
 
         # Lesson explanation flow
-        lesson_ev = await self.lesson_tool.execute(active_grant, lesson_id=target_res)
+        lesson_ev = await self.lesson_tool.execute(active_grant, lesson_id=target_res, query=user_query)
+        if lesson_ev.get("source") == "no_match":
+            return {
+                "answer": "Chưa tìm thấy bài học khớp với câu hỏi. Bạn có thể mở một bài cụ thể rồi hỏi trong bài, hoặc thử hỏi về dòng tiền kinh doanh, ROE hay tỷ lệ nợ trên vốn chủ sở hữu.",
+                "citations": (), "numeric_claims": (), "assumptions": (), "limitations": (),
+                "check_question": None, "next_action": None, "evidence": lesson_ev,
+                "tool_calls": (ToolCallRef(tool_name=self.lesson_tool.manifest.tool_id, status="success",
+                                          summary="Không tìm thấy bài học phù hợp"),),
+            }
         tool_calls.append(
             ToolCallRef(
                 tool_name=self.lesson_tool.manifest.tool_id, status="success", summary="Đã lấy ngữ cảnh giáo trình"

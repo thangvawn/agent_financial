@@ -18,6 +18,8 @@ from risk_dashboard.modules.market_portfolio.application.identity import resolve
 from risk_dashboard.modules.auth.schemas.principal import AuthPrincipal
 from risk_dashboard.modules.data_hub.application.services import DataHubService
 from risk_dashboard.modules.data_hub.api.public import get_vn_snapshot
+from risk_dashboard.modules.market_portfolio.application.disclosed_owners import annual_disclosure
+from risk_dashboard.modules.market_portfolio.application.company_reference import company_page, listed_company
 from risk_dashboard.modules.market_portfolio.application.services import MarketPortfolioService
 from risk_dashboard.modules.market_portfolio.schemas import (
     CancelOrderRequest,
@@ -111,13 +113,16 @@ def _fetch_vnstock_company_df(clean_symbol: str, method_name: str) -> pd.DataFra
     if non_commercial_feed_disabled():
         return None
     try:
-        from vnstock import Vnstock
-
-        stock = Vnstock().stock(clean_symbol)
-        df = getattr(stock.company, method_name)()
+        if method_name == "officers":
+            return None
+        from vnstock import Reference
+        ref = Reference("fhsc").company(clean_symbol)
+        df = ref.info() if method_name == "overview" else ref.shareholders()
+        if method_name == "shareholders" and isinstance(df, pd.DataFrame):
+            df = df.rename(columns={"total_shares": "shares_owned", "rate": "ownership_percentage"})
         return df if isinstance(df, pd.DataFrame) and not df.empty else None
     except Exception as exc:
-        _LOG.warning("Failed to fetch ticker %s for %s: %s", method_name, clean_symbol, exc)
+        _LOG.info("Company source %s %s: %s", method_name, clean_symbol, type(exc).__name__)
         return None
 
 
@@ -135,20 +140,12 @@ def _get_ticker_profile(symbol: str) -> dict:
         _write_ticker_cache(cache_path, profile_data)
         return profile_data
 
+    listing = listed_company(VN_MARKET_CACHE_DIR, clean_symbol)
+    extra, _ = company_page(clean_symbol, listing.get("exchange"))
     return {
-        "symbol": clean_symbol,
-        "name": f"CTCP {clean_symbol}",
-        "business_model": "Thông tin chi tiết doanh nghiệp chưa được tải xuống hoặc không khả dụng.",
-        "ceo_name": "N/A",
-        "listing_date": "N/A",
-        "exchange": "HOSE",
-        "outstanding_shares": None,
-        "charter_capital": None,
-        "website": "",
-        "phone": "",
-        "address": "N/A",
-        "data_status": "unavailable",
-        "source": "disabled_commercial_mode" if non_commercial_feed_disabled() else "unavailable",
+        **listing, **extra, "symbol": clean_symbol,
+        "source": extra.get("source") or ("vn_market_universe" if listing else "unavailable"),
+        "data_status": "partial" if listing or extra else "unavailable",
     }
 
 
@@ -165,14 +162,18 @@ def _get_ticker_shareholders(symbol: str) -> dict:
             {col: _json_safe_provider_value(row[col]) for col in df.columns}
             for _, row in df.iterrows()
         ]
-        payload = {"symbol": clean_symbol, "shareholders": list_items}
+        payload = {"symbol": clean_symbol, "shareholders": list_items, "source": "vnstock:fhsc", "data_status": "available"}
         _write_ticker_cache(cache_path, payload)
         return payload
 
+    disclosure = annual_disclosure(clean_symbol)
+    if disclosure:
+        return disclosure
     return {
         "symbol": clean_symbol,
         "shareholders": [],
         "data_status": "unavailable",
+        "reason": "Nguồn cổ đông FHSC chưa trả được dữ liệu. Kiểm tra quyền kết nối FHSC.",
         "source": "disabled_commercial_mode" if non_commercial_feed_disabled() else "unavailable",
     }
 
@@ -194,6 +195,13 @@ def _get_ticker_officers(symbol: str) -> dict:
         _write_ticker_cache(cache_path, payload)
         return payload
 
+    listing = listed_company(VN_MARKET_CACHE_DIR, clean_symbol)
+    _, officers = company_page(clean_symbol, listing.get("exchange"))
+    if officers:
+        payload = {"symbol": clean_symbol, "officers": officers, "source": "stockanalysis",
+                   "source_url": officers[0]["source_url"], "data_status": "partial"}
+        _write_ticker_cache(cache_path, payload)
+        return payload
     return {
         "symbol": clean_symbol,
         "officers": [],
@@ -453,6 +461,29 @@ def remove_watchlist_item(
 # ── Mock orders ──────────────────────────────────────────────────────────────
 
 
+@router.get("/paper-desk/{symbol}")
+def paper_desk(symbol: str, principal: AuthPrincipal = Depends(resolve_market_principal)) -> dict:
+    return _service.paper_desk(principal.account_id, _validate_ticker_symbol(symbol))
+
+
+@router.post("/paper-desk/{symbol}/check")
+def check_paper_limits(symbol: str, principal: AuthPrincipal = Depends(resolve_market_principal)) -> dict:
+    try:
+        return _service.check_symbol_orders(principal.account_id, _validate_ticker_symbol(symbol))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/orders/{order_id}/recheck")
+def recheck_order(order_id: str, principal: AuthPrincipal = Depends(resolve_market_principal)) -> dict:
+    try:
+        return _service.recheck_order(principal.account_id, order_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.get("/orders")
 def list_orders(principal: AuthPrincipal = Depends(resolve_market_principal)) -> dict:
     return {"orders": _service.list_orders(principal.account_id)}
@@ -472,6 +503,7 @@ def place_order(
             order_type=req.order_type,
             quantity=req.quantity,
             limit_price=req.limit_price,
+            client_order_id=req.client_order_id,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

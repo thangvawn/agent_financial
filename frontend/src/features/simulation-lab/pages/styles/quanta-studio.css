@@ -1,0 +1,67 @@
+/* Studio shares the terminal, chart and dock styles with Paper Trading. */
+.pt-studio .studio-summary {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  padding: 2px 8px;
+  border-top: 1px solid var(--pt-rule);
+  background: var(--pt-panel);
+}
+
+.pt-studio .studio-summary button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 6px;
+  font-size: 12px;
+}
+
+.studio-strategy-name { min-width: 0; }
+.studio-strategy-name svg { flex: none; color: var(--pt-muted); }
+.studio-strategy-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.studio-result-summary { flex: none; font-variant-numeric: tabular-nums; }
+.studio-result-summary span, .studio-result-summary small { color: var(--pt-muted); }
+.studio-result-summary small { padding-left: 8px; border-left: 1px solid var(--pt-rule); }
+
+.studio-line-key { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; margin-top: 5px; font-size: 11px; }
+.studio-line-key > * { white-space: nowrap; }
+.studio-line-key span { display: inline-flex; align-items: center; gap: 4px; }
+.studio-line-key span::before { content: ''; width: 12px; border-top: 2px solid var(--pt-ink); }
+.studio-line-key span:nth-child(2)::before { border-color: var(--pt-average); }
+.studio-line-key small { color: var(--pt-muted); }
+.studio-line-key .studio-entries { color: var(--pt-up); }
+.studio-line-key .studio-exits { color: var(--pt-down); }
+.pt-studio .pt-legend, .studio-result-summary { font-variant-numeric: tabular-nums; }
+
+.pt-studio .studio-editor-side { width: clamp(320px, 28vw, 440px); }
+.studio-side-tabs { display: flex; gap: 3px; padding: 5px 8px; border-bottom: 1px solid var(--pt-rule); }
+.pt-studio .studio-side-tabs button { padding: 4px 9px; font-size: 12px; color: var(--pt-muted); }
+.pt-studio .studio-side-tabs button[aria-pressed=true] { background: var(--pt-control); color: var(--pt-ink); }
+.studio-editor-side .simlab-editor-box { flex: 1; min-height: 0; }
+.studio-editor-side .simlab-editor-workspace { flex: 1; min-height: 0; }
+.studio-editor-side .simlab-editor-textarea { min-width: 0; width: 100%; border-radius: 0; }
+.studio-editor-side .simlab-editor-lines { flex: none; }
+.studio-editor-side .simlab-editor-toolbar { flex: none; gap: 6px; padding: 0 8px; }
+.studio-editor-side .simlab-editor-title, .studio-editor-side .simlab-status-badge { white-space: nowrap; }
+.studio-editor-side .simlab-editor-actions { flex: 1; min-width: 0; justify-content: flex-end; }
+.pt-studio .simlab-preset-select { width: auto; max-width: 100%; min-width: 0; height: 28px; font-size: 12px; }
+.studio-editor-side .simlab-btn-tool { flex: none; }
+.studio-editor-side .quanta-param-sliders { overflow: auto; }
+.pt-studio .studio-report { display: flex; flex-direction: column; height: clamp(210px, 32dvh, 420px); }
+.studio-report > .pt-panel-head { flex: none; }
+.studio-report-scroll { overflow: auto; min-height: 0; scrollbar-width: thin; }
+.pt-studio .pt-range-note { white-space: normal; padding: 8px 12px; }
+.pt-studio .tearsheet-grid { min-width: 0; }
+
+@media (max-width: 760px) {
+  .pt-studio .studio-editor-side { width: 100%; }
+  .pt-studio .studio-report { height: var(--pt-sheet); }
+  .pt-studio .studio-summary { min-height: 30px; gap: 3px; padding-inline: 4px; }
+  .studio-result-summary span, .studio-result-summary small { display: none; }
+  .pt-studio:is([data-ledger=true], :not([data-pane=none]), [data-quant=true]) .studio-summary { display: none; }
+  .pt-studio .pt-mobilebar .pt-tool { width: 36px; }
+  .studio-report .tearsheet-metric-card { padding: 8px 10px; }
+}

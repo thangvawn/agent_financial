@@ -1,137 +1,76 @@
-import { useState } from 'react'
+import { VISUAL_MODELS } from '../../utils/visualBacktest'
 
-export default function SimLabVisualBuilder({ onApplyToQuantaCode }) {
-  const [fastPeriod, setFastPeriod] = useState(9);
-  const [slowPeriod, setSlowPeriod] = useState(21);
-  const [takeProfit, setTakeProfit] = useState(8);
-  const [stopLoss, setStopLoss] = useState(4);
-  const [trailing, setTrailing] = useState(2.5);
-  const [positionSize, setPositionSize] = useState(30);
+const FIELDS = {
+  fast: ['EMA nhanh (phiên)', 2, 199],
+  slow: ['EMA chậm (phiên)', 3, 200],
+  rsi: ['Chu kỳ RSI', 2, 100],
+  oversold: ['Ngưỡng quá bán', 1, 99],
+  overbought: ['Ngưỡng quá mua', 1, 99],
+  band: ['Chu kỳ Bollinger', 3, 200],
+  multiple: ['Hệ số độ lệch chuẩn', 0.1, 10, 0.1],
+  take: ['Chốt lời (%)', 0.1, 100, 0.1],
+  stop: ['Cắt lỗ (%)', 0.1, 100, 0.1],
+  trailing: ['Dừng lỗ từ đỉnh (%)', 0.1, 100, 0.1],
+  size: ['Tỷ trọng mỗi lệnh (%)', 1, 100, 1],
+}
+const SIGNAL_FIELDS = {
+  ema_cross: ['fast', 'slow'],
+  rsi_reversion: ['rsi', 'oversold', 'overbought'],
+  bb_breakout: ['band', 'multiple'],
+}
 
-  const handleSyncToDSL = () => {
-    const generatedDSL = `strategy "Visual Custom Strategy"
-params:
-  fast_period: ${fastPeriod}
-  slow_period: ${slowPeriod}
-  take_profit_pct: ${takeProfit}
-  stop_loss_pct: ${stopLoss}
-  trailing_stop: ${trailing}
-  position_size: ${positionSize}
-detect:
-  fast = ema(market.close, fast_period)
-  slow = ema(market.close, slow_period)
-  average_volume = sma(market.volume, 20)
-  long_setup = fast crossover slow and market.volume > average_volume * 1.2
-act:
-  when long_setup and not position.is_long:
-    enter long with wnav position_size
-  when position.is_long and (gain >= take_profit_pct or loss >= stop_loss_pct or drawdown_from_peak >= trailing_stop):
-    close long
-`;
-    if (onApplyToQuantaCode) {
-      onApplyToQuantaCode(generatedDSL);
-    }
-  };
-
+export default function SimLabVisualBuilder({ model, onModel, values, onValues, code, onCode }) {
+  const numberField = (key) => {
+    const [label, min, max, step = 1] = FIELDS[key]
+    return (
+      <label key={key}>
+        {label}
+        <input
+          type="number"
+          required
+          min={min}
+          max={max}
+          step={step}
+          value={values[key]}
+          onChange={(e) => onValues({ ...values, [key]: e.target.value })}
+        />
+      </label>
+    )
+  }
   return (
-    <div className="simlab-visual-builder">
-      <div className="builder-header">
-        <div className="builder-title">
-          <h3>Trình Thiết Kế Chiến Lược Trực Quan (Visual Block Builder)</h3>
-          <p>Thiết lập điều kiện vào/ra lệnh bằng khối tham số và tự động dịch sang mã Quanta DSL.</p>
-        </div>
-        <button type="button" className="sync-dsl-btn" onClick={handleSyncToDSL}>
-          <span>Đồng bộ sang Quanta DSL ➔</span>
-        </button>
-      </div>
-
-      <div className="builder-blocks-grid">
-        <div className="builder-card">
-          <div className="card-badge">Khối 01: Vũ trụ & Tín hiệu Vào lệnh</div>
-          <h4>Entry Rules (Tín hiệu Mua)</h4>
-          <div className="card-field">
-            <label>Chu kỳ Đường nhanh (Fast EMA): {fastPeriod}</label>
-            <input
-              type="range"
-              min="3"
-              max="30"
-              value={fastPeriod}
-              onChange={(e) => setFastPeriod(Number(e.target.value))}
-            />
-          </div>
-          <div className="card-field">
-            <label>Chu kỳ Đường chậm (Slow EMA): {slowPeriod}</label>
-            <input
-              type="range"
-              min="10"
-              max="100"
-              value={slowPeriod}
-              onChange={(e) => setSlowPeriod(Number(e.target.value))}
-            />
-          </div>
-          <div className="rule-preview">
-            <code>EMA({fastPeriod}) Cắt lên EMA({slowPeriod}) & Vol &gt; MA20(Vol) * 1.2</code>
-          </div>
-        </div>
-
-        <div className="builder-card">
-          <div className="card-badge">Khối 02: Quản trị Rủi ro & Thoát lệnh</div>
-          <h4>Exit Rules (Chốt lời / Cắt lỗ)</h4>
-          <div className="card-field">
-            <label>Mục tiêu Chốt lời (Take Profit): +{takeProfit}%</label>
-            <input
-              type="range"
-              min="3"
-              max="25"
-              step="0.5"
-              value={takeProfit}
-              onChange={(e) => setTakeProfit(Number(e.target.value))}
-            />
-          </div>
-          <div className="card-field">
-            <label>Ngưỡng Cắt lỗ (Stop Loss): -{stopLoss}%</label>
-            <input
-              type="range"
-              min="2"
-              max="15"
-              step="0.5"
-              value={stopLoss}
-              onChange={(e) => setStopLoss(Number(e.target.value))}
-            />
-          </div>
-          <div className="card-field">
-            <label>Trailing Stop từ đỉnh: {trailing}%</label>
-            <input
-              type="range"
-              min="1"
-              max="8"
-              step="0.5"
-              value={trailing}
-              onChange={(e) => setTrailing(Number(e.target.value))}
-            />
-          </div>
-        </div>
-
-        <div className="builder-card">
-          <div className="card-badge">Khối 03: Phân bổ Vốn & Quy chế Thị trường</div>
-          <h4>Vốn & Chu kỳ T+2</h4>
-          <div className="card-field">
-            <label>Tỷ trọng mỗi lệnh: {positionSize}% danh mục</label>
-            <input
-              type="range"
-              min="10"
-              max="100"
-              step="5"
-              value={positionSize}
-              onChange={(e) => setPositionSize(Number(e.target.value))}
-            />
-          </div>
-          <div className="market-note-box">
-            <div className="note-title">⚡ Quy chuẩn thị trường Việt Nam</div>
-            <p>Khớp lệnh lô chẵn 100 cp, chu kỳ T+2 chiều bán, phí giao dịch 0.15% và thuế TNCN 0.1%.</p>
-          </div>
-        </div>
-      </div>
+    <div className="backtest-rules">
+      <label>
+        Mô hình tín hiệu
+        <select value={model} onChange={(e) => onModel(e.target.value)}>
+          <option value="current">Mã Quanta đang chọn</option>
+          {Object.entries(VISUAL_MODELS).map(([id, label]) => (
+            <option value={id} key={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {model === 'current' ? (
+        <details>
+          <summary>Chỉnh sửa mã Quanta</summary>
+          <textarea
+            aria-label="Quy tắc Quanta"
+            spellCheck={false}
+            value={code}
+            onChange={(e) => onCode(e.target.value)}
+          />
+        </details>
+      ) : (
+        <>
+          <p className="bt-model-note">{model === 'ema_cross'
+            ? 'Mua khi EMA nhanh cắt lên EMA chậm và khối lượng vượt 1,2 lần trung bình 20 phiên.'
+            : model === 'rsi_reversion' ? 'Mua khi RSI xuống dưới ngưỡng quá bán. Thoát khi RSI vượt ngưỡng quá mua hoặc chạm điều kiện quản trị vị thế.'
+            : 'Mua khi giá đóng cửa vượt dải Bollinger trên.'}</p>
+          <div className="backtest-rule-fields">{SIGNAL_FIELDS[model].map(numberField)}</div>
+          <h4 className="bt-rule-heading">Quản trị vị thế</h4>
+          <div className="backtest-rule-fields">{['size', 'take', 'stop', 'trailing'].map(numberField)}</div>
+        </>
+      )}
     </div>
-  );
+  )
 }

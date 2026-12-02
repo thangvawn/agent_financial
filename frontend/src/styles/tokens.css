@@ -6,9 +6,9 @@
 :root {
   color-scheme: light;
 
-  /* Typography — Inter with native Vietnamese diacritic support + JetBrains Mono */
+  /* Typography — Inter + Be Vietnam Pro for Vietnamese diacritics + JetBrains Mono */
   --font-sans:
-    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    "Inter", "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono:
     "JetBrains Mono", "SF Mono", "Fira Code", "Menlo", monospace;
   font-family: var(--font-sans);

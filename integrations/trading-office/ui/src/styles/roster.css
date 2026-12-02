@@ -1,0 +1,73 @@
+/* Team Roster & Agent Avatars */
+.team-label {
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 1.4px;
+  color: var(--accent-cyan);
+  padding: 12px 6px 4px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.roster-agent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 8px;
+  min-height: 46px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  transition: all 0.15s ease;
+}
+.roster-agent:hover {
+  background: rgba(0, 240, 255, 0.05);
+  border-color: rgba(0, 240, 255, 0.12);
+}
+.roster-agent.selected {
+  background: rgba(0, 255, 157, 0.08);
+  border-color: rgba(0, 255, 157, 0.3);
+}
+
+.roster-agent > span:nth-child(2) { flex: 1; min-width: 0; }
+.roster-agent strong { font-size: 11.5px; display: block; font-weight: 550; }
+.roster-agent small {
+  display: block;
+  font-size: 9.5px;
+  color: var(--muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.roster-check { width: 13px; color: var(--accent); }
+
+.agent-avatar {
+  width: 28px;
+  height: 30px;
+  border-radius: 7px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  background: color-mix(in srgb, var(--agent-color) 16%, #0b141d);
+  border: 1px solid color-mix(in srgb, var(--agent-color) 40%, #0b141d);
+  color: var(--agent-color);
+}
+.agent-avatar.large { width: 44px; height: 46px; font-size: 15px; border-radius: 9px; }
+
+.avatar-status {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid #080e15;
+  border-radius: 50%;
+  background: #506673;
+}

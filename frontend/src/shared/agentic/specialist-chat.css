@@ -1,0 +1,169 @@
+.sc-launch,
+.sc-history button,
+.sc-history summary,
+.sc-dialog button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font: inherit;
+  color: inherit;
+  background: var(--pt-control, var(--surface-alt));
+  border: 1px solid var(--pt-rule, var(--surface-sunken));
+  border-radius: 6px;
+  min-height: 32px;
+  padding: 4px 9px;
+  cursor: pointer;
+}
+.sc-launch {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.sc-history {
+  position: relative;
+  flex: none;
+  padding: 6px 10px;
+  color: var(--pt-ink, var(--ink));
+  background: var(--pt-panel, var(--surface));
+  border-bottom: 1px solid var(--pt-rule, var(--surface-sunken));
+  font: 12px/1.45 var(--font-sans, sans-serif);
+  z-index: 2;
+}
+.sc-history-bar,
+.sc-dialog header,
+.sc-dialog form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.sc-history-bar > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--pt-muted, var(--ink-muted));
+}
+.sc-history summary {
+  list-style: none;
+}
+.sc-history summary::-webkit-details-marker {
+  display: none;
+}
+.sc-history-menu {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 100%;
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  background: var(--pt-panel, var(--surface));
+  border: 1px solid var(--pt-rule, var(--surface-sunken));
+  border-radius: 6px;
+  box-shadow: 0 5px 15px #0002;
+}
+.sc-history-menu input,
+.sc-dialog textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 7px;
+  color: inherit;
+  background: var(--pt-chart, var(--surface));
+  border: 1px solid var(--pt-rule, var(--surface-sunken));
+  border-radius: 5px;
+  font: inherit;
+}
+.sc-history-list {
+  display: grid;
+  max-height: min(32vh, 230px);
+  overflow-y: auto;
+}
+.sc-history-list button {
+  justify-content: flex-start;
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: transparent;
+  border: 0;
+}
+.sc-history-list button[aria-pressed='true'] {
+  background: var(--pt-control, var(--surface-alt));
+  font-weight: 650;
+}
+.sc-delete p,
+.sc-history [role='alert'] {
+  margin: 5px 0;
+  overflow-wrap: anywhere;
+}
+.sc-dialog {
+  width: min(490px, calc(100vw - 20px));
+  height: min(620px, calc(100dvh - 30px));
+  padding: 0;
+  border: 1px solid var(--surface-sunken);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--surface);
+  font: 14px/1.5 var(--font-sans, sans-serif);
+}
+.sc-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.sc-dialog::backdrop {
+  background: #0006;
+}
+.sc-dialog header {
+  justify-content: space-between;
+  padding: 12px 16px;
+}
+.sc-dialog header div {
+  min-width: 0;
+}
+.sc-dialog small {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+.sc-thread {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+  padding: 14px;
+}
+.sc-thread article {
+  margin-bottom: 14px;
+}
+.sc-thread article p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 6px 0;
+}
+.sc-thread article .sc-question {
+  background: var(--surface-alt);
+  margin: 0 0 10px auto;
+  padding: 7px 10px;
+  width: fit-content;
+  max-width: 92%;
+  border-radius: 7px;
+}
+.sc-dialog form {
+  padding: 10px 14px;
+  border-top: 1px solid var(--surface-sunken);
+}
+.sc-dialog textarea {
+  resize: vertical;
+  max-height: 110px;
+}
+.sc-dialog button:disabled,
+.sc-history button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.sc-news-tools {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}

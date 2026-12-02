@@ -18,11 +18,9 @@ from risk_dashboard.engines.quant.backtest_strategy_sma import backtest_sma_tren
 from risk_dashboard.engines.quant.backtest_validation import (
     _bars_per_year,
     _clean_strategy_config,
-    _normalize_interval,
-    _validate_interval_date_range,
     normalize_weights,
     parse_ticker_list,
-    validate_date_range,
+    validate_backtest_window,
 )
 
 
@@ -39,9 +37,7 @@ def run_vn_portfolio_backtest(
     interval: str = "1d",
 ) -> dict[str, Any]:
     """Download public market prices and run portfolio backtest."""
-    validate_date_range(start, end)
-    normalized_interval = _normalize_interval(interval)
-    _validate_interval_date_range(start, end, normalized_interval)
+    normalized_interval = validate_backtest_window(start, end, interval)
     tix = parse_ticker_list(tickers)
     requested_tickers = list(tix)
     w = normalize_weights(tix, equal_weight=equal_weight, weights=weights)

@@ -8,14 +8,17 @@ import { useBookReaderState } from './useBookReaderState'
 import './book-reader.css'
 import {useCallback,useRef,useState} from 'react'
 import ReaderLibraryTools from './ReaderLibraryTools'
-import {NotebookPen} from 'lucide-react'
+import { NotebookPen, Sparkles } from 'lucide-react'
+import { ReaderNotebookDrawer } from './ReaderNotebookDrawer'
 import './reader-studio.css'
+import './reader-notebook.css'
 
 export function BookReaderWorkspace({ book, sessionId, onClose, library }) {
   const [depthEnabled,setDepthEnabled]=useState(()=>{try{return localStorage.getItem('learn-reader:depth')!=='off'}catch{return true}})
   function toggleDepth(){setDepthEnabled(current=>{const next=!current;try{localStorage.setItem('learn-reader:depth',next?'on':'off')}catch{ /* Rendering remains usable without storage. */ }return next})}
   const [readingBook]=useState(book)
-  const [initialPage]=useState(book.libraryItem?.current_page || 1)
+  const [initialPage,setInitialPage]=useState(book.libraryItem?.current_page || 1)
+  const [notebookOpen,setNotebookOpen]=useState(Boolean(book.defaultNotebookTab))
   const [eventId]=useState(()=>crypto.randomUUID())
   const [libraryItem,setLibraryItem]=useState(book.libraryItem || null)
   const [historyBusy,setHistoryBusy]=useState(false)
@@ -79,9 +82,24 @@ export function BookReaderWorkspace({ book, sessionId, onClose, library }) {
         openUrl={source.openUrl}
       />
       <div className="br-workspace-bar">
-        {library && <ReaderLibraryTools item={libraryItem} book={book} busy={historyBusy} error={historyError} onRetry={()=>{recorded.current=false;onDocumentReady()}} onUpdate={async(id,patch)=>setLibraryItem(await library.update(id,patch))}/>}
+        {library && <ReaderLibraryTools item={libraryItem} book={book} busy={historyBusy} error={historyError} onRetry={()=>{recorded.current=false;onDocumentReady()}} onUpdate={async(id,patch)=>{const next=await library.update(id,patch);setLibraryItem(next);if(patch?.current_page)setInitialPage(patch.current_page)}}/>}
+        <button type="button" className="br-btn br-nb-toggle" aria-pressed={notebookOpen} onClick={()=>setNotebookOpen((open)=>!open)}><Sparkles size={13}/>Trợ lý & NotebookLM</button>
         <ReaderPanelSwitch panel={panel} onChange={setPanel} />
       </div>
+
+      {notebookOpen && (
+        <ReaderNotebookDrawer
+          sessionId={sessionId}
+          itemId={libraryItem?.id || book.library_id || ''}
+          book={readingBook}
+          activePage={initialPage}
+          defaultTab={book.defaultNotebookTab || 'assist'}
+          onJumpPage={(page)=>{setInitialPage(page);if(panel==='notes')setPanel('split')}}
+          onInsertNote={(text)=>updatePageById(resolvedActivePageId,(pageItem)=>({noteText:pageItem.noteText?`${pageItem.noteText}\n\n${text}`:text}))}
+          onNotebookSaved={(url)=>library?.setNotebookLink?.(libraryItem?.id || book.library_id || '',url)}
+          onClose={()=>setNotebookOpen(false)}
+        />
+      )}
 
       <ReaderSplitPane
         panel={panel}

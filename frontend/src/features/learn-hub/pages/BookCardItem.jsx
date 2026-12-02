@@ -1,36 +1,115 @@
-import {BookIcon} from '../../../shared/Icons'
-import {resolveBookSource,safeBookUrl} from './bookSource'
-import {BOOK_STATUS_LABELS} from '../services/bookAvailability'
+import { BookOpen, Download, ExternalLink, Sparkles } from 'lucide-react'
+import { resolveBookSource, safeBookUrl } from './bookSource'
+import { BOOK_STATUS_LABELS } from '../services/bookAvailability'
 import AddToShelfButton from './AddToShelfButton'
 
-export default function BookCardItem({book,onOpenBook,onShowTakeaways,availability,library}) {
-  const source=resolveBookSource(book)
-  const originUrl=safeBookUrl(book.source_url) || source.openUrl
-  const status=availability?.status || 'unchecked'
-  const isPdf=(availability?.kind || source.kind)==='pdf'
-  const pdfUrl=availability?.status==='ready' && isPdf ? availability.viewUrl || source.viewUrl : ''
-  const role=source.contentRole==='notes'?'Bài ghi chú':source.contentRole==='sample'?'Tài liệu mẫu':isPdf?'PDF · Toàn văn':'Sách / học liệu'
-  const label=status==='ready' ? (source.contentRole==='notes'?'Đọc ghi chú':isPdf?'Đọc PDF':'Đọc tài liệu') : ['unchecked','checking'].includes(status)?'Kiểm tra & đọc':'Kiểm tra nguồn'
-  return <article className="lh-book-card" data-book-id={book.book_id}>
-    <div className="lh-book-card__cover" style={{background:book.cover_color}}>
-      <BookIcon size={32} className="lh-book-card__icon"/>
-      {book.cover_image && <img src={book.cover_image} alt="" className="lh-book-card__img" loading="lazy" referrerPolicy="no-referrer" onError={event=>{event.currentTarget.style.display='none'}}/>}
-      <span className="lh-book-card__rating">{role}</span>
-    </div>
-    <div className="lh-book-card__body">
-      <div className="lh-book-card__header-line"><span className="lh-book-card__author">{book.author}</span><span className="lh-book-card__category-badge">{book.language==='vi'?'Tiếng Việt':book.language==='en'?'Tiếng Anh':''}</span></div>
-      <h3 className="lh-book-card__title"><button type="button" onClick={()=>onOpenBook?.(book)}>{book.title}</button></h3>
-      <span className={`book-source-badge book-source-badge--${status}`}>{BOOK_STATUS_LABELS[status]}</span>
-      <p className="lh-book-card__summary">{book.summary}</p>
-      {availability?.message && status!=='ready' && <p className="book-source-message">{availability.message}</p>}
-      <div className="lh-book-card__meta">{source.contentRole!=='notes' && book.pages && <span>{typeof book.pages==='number'?`${book.pages} trang`:book.pages}</span>}{source.contentRole!=='notes' && book.read_time && <span>~{book.read_time}</span>}{availability?.checked_at && <span>Kiểm tra {new Date(availability.checked_at).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}</span>}</div>
-      <div className="lh-book-card__actions">
-        <button type="button" className="lhc-btn lhc-btn--primary" onClick={()=>onOpenBook?.(book)}><BookIcon size={14}/>{label}</button>
-        {pdfUrl && <a className="lhc-btn lhc-btn--outline" href={pdfUrl} download={book.file_name || 'sach.pdf'}>Tải PDF</a>}
-        <button type="button" className="lhc-btn lhc-btn--outline" onClick={()=>onShowTakeaways?.(book)}>Tóm tắt</button>
-        {originUrl && <a className="lhc-btn lhc-btn--outline" href={originUrl} target="_blank" rel="noreferrer">Nguồn</a>}
-        <AddToShelfButton book={book} library={library}/>
+const COVER_PALETTES = [
+  'linear-gradient(145deg, #134e4a 0%, #0f172a 100%)',
+  'linear-gradient(145deg, #1e3a5f 0%, #0f172a 100%)',
+  'linear-gradient(145deg, #3b2f63 0%, #111827 100%)',
+  'linear-gradient(145deg, #433820 0%, #141418 100%)',
+  'linear-gradient(145deg, #1f4b43 0%, #102022 100%)',
+]
+
+function coverGradient(book) {
+  if (book.cover_color && !book.cover_color.includes('#1e293b')) return book.cover_color
+  const seed = String(book.book_id || book.title || '').split('').reduce((acc, c) => acc + c.charCodeAt(0), 0)
+  return COVER_PALETTES[seed % COVER_PALETTES.length]
+}
+
+export default function BookCardItem({ book, onOpenBook, onShowTakeaways, availability, library }) {
+  const source = resolveBookSource(book)
+  const originUrl = safeBookUrl(book.source_url) || source.openUrl
+  const status = availability?.status || 'unchecked'
+  const isPdf = (availability?.kind || source.kind) === 'pdf'
+  const pdfUrl = availability?.status === 'ready' && isPdf ? availability.viewUrl || source.viewUrl : ''
+  const role = source.contentRole === 'notes' ? 'Ghi chú' : source.contentRole === 'sample' ? 'Bản mẫu' : isPdf ? 'PDF' : 'Tài liệu'
+  const label = status === 'ready'
+    ? (source.contentRole === 'notes' ? 'Đọc ghi chú' : isPdf ? 'Đọc PDF' : 'Đọc tài liệu')
+    : ['unchecked', 'checking'].includes(status) ? 'Mở & đọc' : 'Kiểm tra nguồn'
+  const summary = book.summary || (book.topics?.length ? `Chủ đề: ${book.topics.slice(0, 3).join(' · ')}` : 'Tài liệu nghiên cứu tài chính & kinh tế học.')
+
+  return (
+    <article className="lh-book-card" data-book-id={book.book_id}>
+      <div className="lh-book-card__cover" style={{ background: coverGradient(book) }}>
+        {book.cover_image && (
+          <img
+            src={book.cover_image}
+            alt=""
+            className="lh-book-card__img"
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={(event) => { event.currentTarget.style.display = 'none' }}
+          />
+        )}
+        <span className="lh-book-card__rating">{role}</span>
+        <div className="lh-book-card__editorial">
+          <span>{book.author || 'Northstar'}</span>
+          <strong>{book.title}</strong>
+        </div>
       </div>
-    </div>
-  </article>
+
+      <div className="lh-book-card__body">
+        <div className="lh-book-card__header-line">
+          <span className="lh-book-card__author">{book.author || 'Chưa rõ tác giả'}</span>
+          <span className={`lh-book-card__status-dot lh-book-card__status-dot--${status}`}>
+            {BOOK_STATUS_LABELS[status]}
+          </span>
+        </div>
+
+        <h3 className="lh-book-card__title">
+          <button type="button" onClick={() => onOpenBook?.(book)}>{book.title}</button>
+        </h3>
+
+        <p className="lh-book-card__summary">{summary}</p>
+        {availability?.message && !['ready', 'unchecked'].includes(status) && (
+          <p className="book-source-message">{availability.message}</p>
+        )}
+
+        <div className="lh-book-card__meta">
+          {book.language && <span>{book.language === 'vi' ? 'Tiếng Việt' : 'English'}</span>}
+          {source.contentRole !== 'notes' && book.pages && (
+            <span>{typeof book.pages === 'number' ? `${book.pages} trang` : book.pages}</span>
+          )}
+          {source.contentRole !== 'notes' && book.read_time && <span>~{book.read_time}</span>}
+        </div>
+
+        <div className="lh-book-card__actions">
+          <button type="button" className="lhc-btn lhc-btn--primary" onClick={() => onOpenBook?.(book)}>
+            <BookOpen size={13} />{label}
+          </button>
+          <button
+            type="button"
+            className="lhc-btn lhc-btn--outline"
+            onClick={() => onOpenBook?.({ ...book, defaultNotebookTab: 'notebooklm' })}
+          >
+            <Sparkles size={13} />NotebookLM
+          </button>
+          {pdfUrl && (
+            <a className="lhc-btn lhc-btn--outline" href={pdfUrl} download={book.file_name || 'sach.pdf'}>
+              <Download size={13} />Tải PDF
+            </a>
+          )}
+          {(book.key_takeaways?.length > 0 || book.summary) && (
+            <button type="button" className="lhc-btn lhc-btn--outline" onClick={() => onShowTakeaways?.(book)}>
+              Tóm tắt
+            </button>
+          )}
+          <AddToShelfButton book={book} library={library} />
+          {originUrl && (
+            <a
+              className="lhc-btn lhc-btn--ghost"
+              href={originUrl}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Mở tại nguồn gốc"
+              title="Mở tại nguồn gốc"
+            >
+              <ExternalLink size={13} />
+            </a>
+          )}
+        </div>
+      </div>
+    </article>
+  )
 }

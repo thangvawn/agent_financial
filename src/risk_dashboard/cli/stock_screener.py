@@ -22,13 +22,16 @@ def main():
     group.add_argument("--import-bundle", type=Path)
     group.add_argument("--collect", action="store_true")
     group.add_argument("--build", action="store_true")
+    parser.add_argument("--retry-now", action="store_true", help="Retry collection after provider configuration changes.")
     args = parser.parse_args()
+    if args.retry_now and not args.collect:
+        parser.error("--retry-now requires --collect")
     store = ScreenerStore(args.cache_dir)
     quotes = json.loads(args.quotes.read_text()).get("items", [])
     if args.import_bundle:
         import_bundle(json.loads(args.import_bundle.read_text()), store)
     if args.collect:
-        result = collect(lambda: quotes, store)
+        result = collect(lambda: quotes, store, retry_now=args.retry_now)
     else:
         snap = StockScreenerService(store).rebuild(quotes)
         result = {

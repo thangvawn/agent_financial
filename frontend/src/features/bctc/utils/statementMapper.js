@@ -48,3 +48,9 @@ export function findRowWithAliases(statementRows, key) {
   }
   return undefined
 }
+
+export function periodLabel(period, coverage = {}) {
+  const quarters = coverage[period]
+  if (quarters?.length) return `${period} (${quarters.map(q => 'Q' + q).join(', ')})`
+  return String(period ?? '').replace(/^(\d{4})-?Q([1-4])$/, 'Q$2/$1')
+}

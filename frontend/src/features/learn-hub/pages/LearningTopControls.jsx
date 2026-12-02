@@ -1,25 +1,13 @@
 import { useEffect, useState } from 'react'
 import {
-  BookOpen,
-  CheckSquare,
   ChevronDown,
-  FileText,
   Maximize2,
   Minimize2,
-  Pin,
   Search,
-  Sparkles,
   X,
 } from 'lucide-react'
 
-const LEARN_SUBTABS = [
-  { id: 'courses', label: 'Khóa học', icon: BookOpen },
-  { id: 'docs', label: 'Sách & Tài liệu', icon: FileText },
-  { id: 'shelf', label: 'Kệ sách của tôi', icon: BookOpen },
-  { id: 'quanta_docs', label: 'Quanta Docs', icon: Sparkles },
-  { id: 'ai_tutor', label: 'Hỏi AI Tutor', icon: Pin },
-  { id: 'mock_exam', label: 'CFA Mock', icon: CheckSquare },
-]
+import { LEARN_SUBTABS } from '../content/learnSubTabs'
 
 const LEVEL_OPTIONS = [
   { id: 'all', label: 'Tất cả trình độ' },
@@ -55,9 +43,13 @@ export default function LearningTopControls({
   }
 
   return (
-    <div className="lh-top-bar" role="toolbar" aria-label="Learn Hub toolbar">
-      {/* Navigation Sub-Tab Pills */}
-      <div className="lh-subtabs" role="tablist" aria-label="Learn Hub Sub Tabs">
+    <div className="lh-top-bar" role="toolbar" aria-label="Điều hướng học tập">
+      <label className="lh-mobile-destination">Khu vực học
+        <select aria-label="Chuyển khu vực học" value={activeSubTab} onChange={e => onSubTabChange(e.target.value)}>
+          {LEARN_SUBTABS.map(tab => <option key={tab.id} value={tab.id}>{tab.label}</option>)}
+        </select>
+      </label>
+      <div className="lh-subtabs" role="tablist" aria-label="Khu vực học tập">
         {LEARN_SUBTABS.map((tab) => {
           const Icon = tab.icon
           const isActive = activeSubTab === tab.id
@@ -70,6 +62,16 @@ export default function LearningTopControls({
               aria-selected={isActive}
               aria-controls={`lh-panel-${tab.id}`}
               className={`lh-subtab-pill ${isActive ? 'is-active' : ''}`}
+              tabIndex={isActive ? 0 : -1}
+              onKeyDown={event => {
+                const index = LEARN_SUBTABS.indexOf(tab)
+                const next = { ArrowRight: (index + 1) % LEARN_SUBTABS.length, ArrowLeft: (index - 1 + LEARN_SUBTABS.length) % LEARN_SUBTABS.length, Home: 0, End: LEARN_SUBTABS.length - 1 }[event.key]
+                if (next === undefined) return
+                event.preventDefault()
+                const id = LEARN_SUBTABS[next].id
+                onSubTabChange(id)
+                requestAnimationFrame(() => document.getElementById('lh-tab-' + id)?.focus())
+              }}
               onClick={() => onSubTabChange(tab.id)}
             >
               <Icon size={16} className="lh-subtab-icon" />

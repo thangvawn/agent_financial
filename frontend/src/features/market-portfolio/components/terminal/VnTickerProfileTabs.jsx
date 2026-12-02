@@ -93,6 +93,7 @@ export function VnTickerShareholdersTab({ loadingShareholders, shareholders }) {
     <div className="gt-ticker-shareholders-tab">
       <div className="gt-detail-card">
         <h3>Cổ đông lớn</h3>
+        {shareholders?.source_label && <p><a href={shareholders.source_url} target="_blank" rel="noreferrer">{shareholders.source_label}</a></p>}
         {loadingShareholders ? (
           <div style={{ color: 'var(--ink-muted)', padding: '16px 0', textAlign: 'center' }}>Đang tải danh sách cổ đông...</div>
         ) : !shareholders?.shareholders?.length ? (

@@ -1,0 +1,52 @@
+# Northstar Finance Lab trong ba năm tới
+
+Ngày 26/11/2026 · Đề xuất để quyết định ưu tiên sản phẩm · Phạm vi khảo sát là bản làm việc local trên nền commit `6e7930a`.
+
+**Nên dành 90 ngày đầu để thử Northstar như một phòng thực hành đọc doanh nghiệp Việt Nam cho giảng viên và sinh viên tài chính.** Sau bài đầu, sinh viên phải có thể mở báo cáo của một công ty khác, tự ra kết luận và bảo vệ kết luận bằng số liệu. Sản phẩm đầu tiên để chào bán là một bộ bài thực hành dùng được trong lớp, kèm nguồn đối chiếu và tiêu chí chấm. Khả năng vận dụng của sinh viên và quyết định mua của đơn vị đào tạo là hai giả thuyết cần kiểm tra riêng.
+
+## Tầm nhìn và người dùng
+
+Trong ba năm, Northstar có thể trở thành nơi người Việt rèn khả năng tự đánh giá một nhận định tài chính. Họ bắt đầu bằng một câu hỏi, tìm bằng chứng, thử giả định và lưu lại lý do mình đi đến kết luận. Khi có thông tin mới, họ mở lại bản cũ và giải thích điều gì khiến mình đổi ý. Cách làm này giữ đúng tham vọng phổ cập tài chính trong đề cương gốc. Năm đầu chỉ cần làm tốt một kỹ năng có thể dạy và chấm được là đọc báo cáo doanh nghiệp. [Định hướng giáo dục ban đầu](<../../../research/word/Northstar Finance- Định hướng education.docx>) · [Đề cương học thuật](../../../research/word/De_Cuong_Hoc_Thuat_Ra_Soat_Northstar_Finance_Lab.docx)
+
+Người học đầu tiên nên là sinh viên đã biết ba báo cáo cơ bản và đang phải viết bài phân tích doanh nghiệp. Giảng viên hoặc người hướng dẫn câu lạc bộ là người giao việc và đánh giá. Khoa, trung tâm hoặc đơn vị quản lý ngân sách mới là bên cần xác nhận giá mua. Nhà đầu tư tự học là nhóm thử sau nếu quan sát được họ tự quay lại đọc kỳ mới. Trường Ngoại thương công bố đội tham gia CFA Research Challenge 2026–2027 và Đại học Kinh tế Quốc dân có đội tham gia cuộc thi tình huống tài chính VFCC 2026. Đây là bằng chứng hoạt động học qua tình huống có thật tại Việt Nam. Hai trường là ví dụ về kênh tiếp cận, chưa có quan hệ đối tác nào được xác nhận. [Ngoại thương](https://qtkd.ftu.edu.vn/2026/tin-tuc/chuc-mung-doi-tuyen-ftu-ha-noi-tham-du-cfa-research-challenge-2026-2027/) · [Đại học Kinh tế Quốc dân](https://nhtc.neu.edu.vn/vfcc-2026/)
+
+## Hiện trạng có ý nghĩa đối với quyết định
+
+- **Học và thực hành.** Từ bài học đã có nút mở BCTC, bối cảnh thị trường hoặc mô phỏng theo mã. Workbook có ba báo cáo, chỉ số, kịch bản và ghi chú. Lần chạy này, API workbook FPT và HPG đều trả HTTP 200. Bảy kiểm thử có sẵn của phòng thực hành và lưu workbook đều đạt trong DB tạm, gồm xử lý dữ liệu thiếu, chọn kỳ chung và phát hiện xung đột bản lưu. Bản đọc PDF FPT có ghim ghi chú theo trang nằm ở khu vực thử nghiệm riêng. Việc giao, nộp và chấm trọn bài qua nhiều buổi cần được thử với lớp thật. [Cầu nối từ bài học](../../../../frontend/src/features/learn-hub/pages/components/CoursePracticeBridge.jsx) · [Kiểm thử](../../../../output/qa/isolated-tests/20261126T083938Z-f5101da0/pytest.log) · [Bản thử đọc FPT](../../../../frontend/previews/bctc-report-reader/index.html)
+- **Dữ liệu.** Trong 110 mã có kỳ báo cáo ở cache BCTC, 83 mã có quý gần nhất là Q4/2025, chỉ FPT tới Q3/2026. Trường ngành trống ở cả 110 hồ sơ cache. API trả cùng một danh sách 20 mã đối chiếu cho FPT và HPG, trong đó có ACB và BID. Đây là giới hạn cụ thể của nhóm so sánh mặc định trong workbook. Bài giảng về trung vị ngành cần danh sách doanh nghiệp cùng ngành đã kiểm tra và cùng kỳ. [Trích xuất API và phân bố kỳ](../../../../output/qa/strategy-2026-11-26/local-evidence.json) · [Cách chọn nhóm so sánh](../../../../src/risk_dashboard/engines/quant/peer_compare.py)
+- **Thị trường, mô phỏng và rủi ro.** Bảng giá, watchlist và tin tức có thể giúp tìm một câu hỏi đáng nghiên cứu. Paper Trading đã có bằng chứng local về mua bán giả lập và lịch sử lệnh. Trong lần kiểm tra hiện tại, `/ready` trả 503 vì bộ dữ liệu lịch sử cho mô hình rủi ro chưa nạp, trong khi hai workbook vẫn trả 200. Nên dùng các phần này ở bài cần chúng và xác minh dữ liệu riêng trước khi mở lớp. [Hồ sơ Paper Trading](2026-11-18-simlab-paper.md) · [Readiness và API workbook](../../../../output/qa/strategy-2026-11-26/local-evidence.json)
+- **AI và doanh thu.** Giữ AI cạnh bước học viên đang mắc, chẳng hạn yêu cầu người học mở đúng thuyết minh để kiểm tra một câu trả lời. Trong code đã có hai giá Pro 149.000 đồng/tháng và 399.000 đồng/4 tháng qua VietQR sandbox. Chưa có bằng chứng trong phạm vi nghiên cứu về khách đã thanh toán, tỷ lệ gia hạn hay chi phí phục vụ thực tế. [Chiến lược AI của dự án](../../AI_AGENT_PRODUCT_UPGRADE_STRATEGY.md) · [Dịch vụ thuê bao](../../../../src/risk_dashboard/modules/auth/application/subscription_service.py)
+
+## Bài FPT cho thấy Northstar có thể dạy điều gì
+
+API cho biết doanh thu thuần FPT chín tháng 2026 là khoảng **40.023 tỷ đồng**, giảm **19,77%** so với khoảng **49.887 tỷ đồng** của ba quý 2025 trong chuỗi đang lưu. Trong công bố cho cùng chín tháng 2026, FPT nêu **tăng 12,4%**. Công ty cho biết từ 2026 FPT Telecom được hạch toán theo phương pháp vốn chủ sở hữu và đã trình bày lại số so sánh 2025 trong bản công bố này. Cả hai con số cùng có thể tái hiện khi nêu rõ cơ sở. Nếu bảng chấm chỉ chấp nhận dấu tăng hoặc giảm, nó sẽ thưởng cho việc đoán đáp án. [Dữ liệu và chỉ tiêu local](../../../../output/qa/strategy-2026-11-26/local-evidence.json) · [Công bố chín tháng của FPT](https://fpt.com/en/news/fpt-s-9-months-2026-revenue-and-pbt-increase-12-4-and-17-0)
+
+**Bài tập đề xuất.** Cho người học hai kết quả trên, yêu cầu họ chỉ ra mẫu số của từng phép so sánh, trích đoạn giải thích thay đổi kế toán, rồi viết hai câu trả lời cho câu hỏi “Doanh thu FPT tăng hay giảm?”. Mỗi câu phải ghi cơ sở so sánh mà nó dùng. AI chỉ gợi mở sau lần trả lời đầu. Giảng viên chấm trên bốn điểm có thể quan sát được gồm đúng kỳ và phạm vi, đúng phép tính, truy được nguồn và nêu được giới hạn của kết luận.
+
+Tiếp đó giao HPG với một câu hỏi khác để kiểm tra khả năng vận dụng. Một lựa chọn là đọc chênh lệch giữa lợi nhuận và tiền từ hoạt động kinh doanh, rồi tìm khoản mục vốn lưu động giải thích được một phần chênh lệch. Đối chiếu báo cáo gốc của HPG và đáp án trước buổi dạy. FPT và HPG ở đây là hai bài tập độc lập. [Workbook HPG trong lần kiểm tra](../../../../output/qa/strategy-2026-11-26/local-evidence.json)
+
+## Cạnh tranh và lý do chọn hướng này
+
+| Người dùng đã có thể làm gì | Bằng chứng công khai | Hàm ý cho Northstar |
+| --- | --- | --- |
+| So chỉ tiêu tài chính giữa doanh nghiệp và ngành | [FiinTrade](https://web.fiintrade.vn/nhom-trang-tinh-nang/phan-tich-co-ban/phan-tich-tai-chinh/) | Một màn hình có thêm tỷ số khó thuyết phục lớp học đổi công cụ. |
+| Dùng AI tìm thuyết minh và số liệu trong báo cáo gốc | [FinLens](https://docs.finlens.vn/mcp/bao-cao-goc) | Khả năng dẫn nguồn là mức người dùng đã có thể kỳ vọng. |
+| Học theo báo cáo kiểm toán thật và làm bài tự tính | [Tâm An Chứng Khoán](https://tamanchungkhoan.vn/khoa-hoc-doc-bao-cao-tai-chinh) | Giáo trình tiếng Việt và ví dụ thật đã có lựa chọn thay thế. |
+
+Đối thủ gần nhất trong buổi dạy còn là **PDF + Excel + phản hồi của giảng viên**. Giả thuyết khác biệt của Northstar là giảng viên có thể thấy học viên sai ở đâu và chấm nhanh hơn, trong khi học viên tự làm tốt hơn ở một doanh nghiệp mới. Cần đo cả hai vế với cùng tiêu chí. Các trang sản phẩm công khai xác nhận tính năng nhà cung cấp mô tả. Nghiên cứu này chưa dùng thử các gói trả phí và chưa phỏng vấn người mua.
+
+## 90 ngày để quyết định có nên đầu tư tiếp
+
+Các cỡ mẫu và ngưỡng dưới đây là **mốc quyết định đề xuất** cho thử nghiệm nhỏ. Khi báo kết quả, luôn nêu cả số người đạt và tổng số người bắt đầu.
+
+1. **Ngày 1–30 · Quan sát một lớp đang dạy.** Mời hai giảng viên mang bài tập, đáp án và quy trình chấm hiện tại. Cùng họ chuẩn bị hai bài có độ khó tương đương và đối chiếu từng số với tài liệu gốc. Cho 6–8 sinh viên thử cả workbook và cách quen dùng, đổi thứ tự giữa hai nhóm. Ghi thời gian tìm nguồn, lỗi chọn kỳ, số lần cần trợ giúp và thời gian giảng viên chấm. Nếu người học thường nhầm cơ sở so sánh, sửa bài và cách trình bày bằng chứng trước khi thêm mã.
+2. **Ngày 31–60 · Kiểm tra người học có tự làm lại được.** Thử với một lớp khoảng 20 người. Trong bốn tuần kể từ bài đầu, giao một doanh nghiệp mới, khóa gợi ý đến sau khi nộp bản đầu. Chỉ số chính là tỷ lệ người bắt đầu bài một tự đạt cả bốn tiêu chí ở bài hai. Ngưỡng để thử tiếp là ít nhất 10/20 khi lớp có 20 người bắt đầu, đồng thời điểm vận dụng của nhóm dùng Northstar cao hơn nhóm dùng PDF + Excel trên bài tương đương. Với mẫu nhỏ, xem lại từng bài sai và ảnh hưởng của người hướng dẫn trước khi suy rộng.
+3. **Ngày 61–90 · Kiểm tra người mua và chi phí.** Chào một đợt thực hành kế tiếp cho đơn vị có quyền chi ngân sách. Báo giá theo lớp, ghi rõ số bài, sĩ số và giờ hỗ trợ. Theo dõi tiền thực thu trừ chi phí quyền dữ liệu, soát bài, AI và hỗ trợ. Tách riêng chi phí xây lần đầu, hỏi khi nào họ sẽ mua lại. Mốc mở rộng là có ít nhất một lớp trả phí và phần thu còn lại sau chi phí trực tiếp dương. Nếu lớp học tốt nhưng không có người mua, thử bán bộ bài theo học kỳ cho cá nhân trước khi xây quản trị nhiều trường. Nếu điểm vận dụng không cải thiện, chỉnh cách dạy dù có người sẵn sàng trả.
+
+## Sau thử nghiệm
+
+**6–12 tháng.** Nếu cả kết quả học và khả năng trả phí đạt mốc, xây theo nhu cầu của lớp mua lại: giao bài theo mã/kỳ, phản hồi ngay trên dòng nguồn, lưu phiên bản nhận định và báo cáo lỗi người học thường gặp. Mở thêm từng ngành khi đã có bộ thuật ngữ, kỳ so sánh và tài liệu được phép sử dụng. Giá trị có thể tích lũy nằm ở bộ tình huống đã đối chiếu, tiêu chí chấm thống nhất và hiểu biết về lỗi lập luận thường gặp.
+
+**12–36 tháng.** Mở từ phân tích doanh nghiệp sang đánh giá rủi ro danh mục bằng mô phỏng và thử giả định. Mỗi mô phỏng phải cho biết dùng dữ liệu nào, chi phí nào và giả định nào có thể làm kết quả đổi chiều. Chỉ thử nhánh tài chính cá nhân sau khi quan sát được nhu cầu lặp lại ở người tự học. Việc mở rộng bảng giá, mạng xã hội, môi giới nhãn riêng hoặc nghiên cứu lượng tử có thể chờ đến khi trục giáo dục tự duy trì được. Hướng này cụ thể hóa đề cương dài hạn và các kế hoạch AI/giáo dục đã có. [Định hướng AI](../../AI_AGENT_PRODUCT_UPGRADE_STRATEGY.md) · [Kế hoạch giáo dục tháng 11](../../../../plans/2026-11-16-competitive-education-and-public-readiness.md)
+
+**Quyết định đề nghị ngay:** chọn một người chịu trách nhiệm học thuật, hai giảng viên để phỏng vấn và hai ca đã đối chiếu nguồn. Dành nguồn lực cho buổi dạy thử và quan sát bài làm trước khi cam kết thêm tính năng hay đặt mục tiêu doanh thu.

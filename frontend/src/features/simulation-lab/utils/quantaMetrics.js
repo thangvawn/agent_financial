@@ -1,3 +1,4 @@
+import { drawdownHistory } from './quantaDrawdown.js'
 export const barTimestamp = time => typeof time === 'number' ? time*1000 : Date.parse(time)
 export function performanceMetrics(equityCurve,trades,capital,{interval='1d',riskFreeRate=0.045}={}) {
   const finalEquity=equityCurve.at(-1)?.equity ?? capital
@@ -13,8 +14,7 @@ export function performanceMetrics(equityCurve,trades,capital,{interval='1d',ris
   const varies=returns.length>1 && returns.some(r=>Math.abs(r-returns[0])>1e-12)
   const sharpe=varies&&variance>1e-24?mean/Math.sqrt(variance)*Math.sqrt(periods):null
   const sortino=varies&&downside>1e-12?mean/downside*Math.sqrt(periods):null
-  let peak=capital,maxDrawdown=0
-  for(const point of equityCurve) { peak=Math.max(peak,point.equity);maxDrawdown=Math.max(maxDrawdown,(peak-point.equity)/peak*100) }
+  const maxDrawdown = drawdownHistory(equityCurve, capital).worst
   const wins=trades.filter(t=>t.pnl>0),losses=trades.filter(t=>t.pnl<0)
   const profit=wins.reduce((s,t)=>s+t.pnl,0),loss=-losses.reduce((s,t)=>s+t.pnl,0)
   const winRate=trades.length?wins.length/trades.length*100:0

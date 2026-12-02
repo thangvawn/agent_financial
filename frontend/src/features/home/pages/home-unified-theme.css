@@ -1,0 +1,156 @@
+/* Unified dark space canvas, header typography, Polaris accents and lifted lower-page surfaces. */
+.app-shell.app-shell--home[data-theme][data-home-theme='dark'] {
+  --ns-bg: #0c0e15;
+  --ns-soft: #161822;
+  --ns-ink: #f5f5f3;
+  --ns-muted: #c2c5d0;
+  --ns-line: #2d3140;
+  --ns-button: #f5f5f3;
+  --ns-on-button: #0c0e15;
+  --ns-focus: #efb679;
+  --ns-warm: #8a4b21;
+  color-scheme: dark;
+}
+
+.app-shell.app-shell--home[data-theme][data-home-theme='dark'] .ns-landing {
+  background:
+    radial-gradient(ellipse 75% 420px at 50% 1080px, rgba(245, 158, 66, 0.14), transparent 70%),
+    radial-gradient(ellipse 65% 420px at 20% 2200px, rgba(239, 182, 121, 0.10), transparent 72%),
+    radial-gradient(ellipse 65% 420px at 80% 3450px, rgba(102, 126, 196, 0.12), transparent 72%),
+    linear-gradient(180deg, #050507 0px, #050507 820px, #0d0f17 1120px, #10131d 2200px, #0c0e15 100%);
+}
+
+.app-shell.app-shell--home .connected-nav-shell {
+  border-bottom: 1px solid var(--ns-line);
+  font-family: var(--font-sans);
+}
+
+.app-shell.app-shell--home[data-theme][data-home-theme='dark'] .connected-nav-shell {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+  background: rgba(5, 5, 7, 0.86);
+  backdrop-filter: blur(14px);
+}
+
+.app-shell.app-shell--home .connected-nav {
+  max-width: 1280px;
+  border-bottom: 0;
+}
+
+@media (min-width: 901px) {
+  .app-shell.app-shell--home .connected-nav { height: 64px; }
+  .app-shell.app-shell--home .connected-nav__tab { height: 36px; padding-inline: 14px; font-size: 13.5px; }
+  .app-shell.app-shell--home .theme-toggle { padding-inline: 12px; }
+  .app-shell.app-shell--home .connected-nav__login { padding: 0 18px; font-size: 13px; }
+  .app-shell.app-shell--home .connected-nav__login--ghost { padding-inline: 14px; }
+}
+
+.app-shell.app-shell--home[data-theme][data-home-theme='dark'] .connected-nav--scrolled {
+  background: rgba(5, 5, 7, 0.92) !important;
+}
+
+.app-shell.app-shell--home .connected-nav__tab {
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.app-shell.app-shell--home .connected-nav__tab:hover { background: var(--ns-soft); }
+.app-shell.app-shell--home[data-home-theme='dark'] .connected-nav__tab:hover { background: rgba(255, 255, 255, 0.07); }
+.app-shell.app-shell--home .connected-nav__auth-actions { gap: 8px; }
+
+.app-shell.app-shell--home .theme-toggle {
+  min-width: 36px;
+  min-height: 36px;
+  height: 36px;
+  border-color: var(--ns-line);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.app-shell.app-shell--home[data-home-theme='dark'] .theme-toggle {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: #dcd6cf;
+}
+
+.app-shell.app-shell--home[data-home-theme='dark'] .theme-toggle:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.09);
+  color: #fff;
+}
+
+.app-shell.app-shell--home .connected-nav__login {
+  min-height: 36px;
+  height: 36px;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.app-shell.app-shell--home .connected-nav__login--ghost { font-weight: 500; }
+
+@media (max-width: 600px) {
+  .app-shell.app-shell--home .theme-toggle { width: 36px; padding: 0; }
+  .app-shell.app-shell--home .connected-nav__login { padding: 0 12px; font-size: 12px; }
+  .app-shell.app-shell--home .connected-nav__login--ghost { padding-inline: 8px; }
+  .app-shell.app-shell--home .connected-nav__tab { padding-inline: 9px; font-size: 12px; }
+}
+
+.app-shell.app-shell--home .northstar-logo__name > span { color: var(--ns-focus); }
+.app-shell.app-shell--home[data-home-theme='dark'] .northstar-logo__name > span { color: #efb679; }
+.app-shell.app-shell--home .connected-nav__brand-btn svg .northstar-logo__star { fill: var(--ns-ink); }
+.app-shell.app-shell--home .connected-nav__brand-btn svg .northstar-logo__beam { fill: var(--ns-focus); }
+.app-shell.app-shell--home[data-home-theme='dark'] .connected-nav__brand-btn svg .northstar-logo__beam { fill: #f59e42; }
+
+.app-shell.app-shell--home[data-theme][data-home-theme='dark'] .ns-hero::before {
+  left: 50%;
+  top: 72px;
+  width: min(880px, 92%);
+  height: 480px;
+  transform: translateX(-50%);
+  opacity: .72;
+}
+
+.app-shell.app-shell--home[data-theme][data-home-theme='dark'] .ns-btn--ghost {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: #3a3f54;
+}
+
+.app-shell.app-shell--home[data-theme][data-home-theme='dark'] .ns-btn--ghost:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: #7c839e;
+}
+
+.app-shell.app-shell--home[data-theme][data-home-theme='dark'] .ns-workbench,
+.app-shell.app-shell--home[data-theme][data-home-theme='dark'] .ns-learning-preview {
+  background: #141722;
+  border-color: #34394c;
+  box-shadow: 0 24px 64px -24px rgba(0, 0, 0, 0.8);
+}
+
+.app-shell.app-shell--home[data-theme][data-home-theme='dark'] .ns-price-card {
+  background: rgba(20, 22, 32, 0.78);
+  border-color: #2f3344;
+}
+
+.app-shell.app-shell--home[data-theme][data-home-theme='dark'] .ns-price-card.is-featured {
+  background: linear-gradient(180deg, rgba(239, 182, 121, 0.11), rgba(22, 24, 34, 0.96));
+  border-color: #efb679;
+}
+
+.app-shell.app-shell--home[data-theme][data-home-theme='dark'] .ns-start {
+  background: linear-gradient(135deg, #161824, #12141e);
+  border-color: #323648;
+}
+
+.app-shell.app-shell--home[data-theme][data-home-theme='dark'] .ns-notebook-paper::before {
+  background: #dcd5ca;
+  border-color: #bfb5a6;
+}
+
+.app-shell.app-shell--home[data-theme][data-home-theme='dark'] .ns-notebook-paper::after {
+  background: #ece6dc;
+  border-color: #cec5b7;
+}

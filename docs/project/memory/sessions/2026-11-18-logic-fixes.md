@@ -1,0 +1,11 @@
+# Sửa 9 lỗi logic ngày 18/11/2026
+
+Đã xử lý các ca trong [review ban đầu](2026-11-18-logic-review.md) trên working tree local.
+
+- API workbook FPT trả doanh thu thuần 2025 là 70.112,8 tỷ đồng và giá vốn 44.224,3 tỷ đồng. Sáu tháng đầu 2026 đạt 26.268,5 tỷ đồng, so với 32.682,9 tỷ đồng cùng kỳ 2025, giảm 19,6261%. Workbook ghi rõ Q1, Q2 trên cột 2026. Bộ tính KPI và chấm điểm dùng cùng các quý. Dữ liệu cũ có dòng thuần được đối chiếu khi đọc.
+- Bộ chấm kiểm tra biểu thức theo chỉ tiêu và tính từ toán hạng của kỳ đang chọn. Trong Chromium, phép chia đúng cho biên ròng FPT 2025 là 16% sau làm tròn. Đổi thành phép cộng thì hiện “Công thức chưa đúng” và bỏ kết quả. [Ảnh workbook](../../../../output/qa/logic-fixes-2026-11-18/workbook.png)
+- Engine mua và giữ cố định số lượng từ phiên đầu, đưa vốn đầu kỳ vào chuỗi tính mức sụt giảm. Ca 50/50 có giá quay lại điểm xuất phát cho lợi suất 0%. Ca giảm 10% rồi hồi phục ghi mức sụt giảm tối đa −10%. Ở chiến lược volume/BTC, phiên mở 90 dưới mức dừng 96 khớp bán tại 90. API Pro Lab trả HTTP 400 cho khoảng ngày đảo ngược, trước bước lưu thí nghiệm.
+- Gói Pro dùng tháng lịch, dồn thời hạn còn lại khi gia hạn, xác nhận lại một đơn đã thanh toán giữ nguyên hạn. Bản ghi cũ suy hạn từ ngày kích hoạt. Test có ngày cuối tháng, năm nhuận và thời điểm hết hạn.
+- Ghi chú gắn với tài khoản đã xác minh. Phép chuyển đổi nhận diện ghi chú theo phiên hiện tại, giữ bản đã có nếu nội dung xung đột. Trên Chromium, cùng tài khoản vẫn đọc được ghi chú ở phiên mới và tài khoản khác mở ra trống. Ghi chú của phiên cũ chưa xác minh được chủ sở hữu vẫn ở khóa cũ.
+
+**Bằng chứng.** [61 test backend theo phạm vi với DB tạm, gồm API FPT từ cache](../../../../output/qa/isolated-tests/20261118T070531Z-e56c01e3/pytest.log), [202 test frontend](../../../../output/qa/logic-fixes-2026-11-18/frontend-unit.log), [ESLint](../../../../output/qa/logic-fixes-2026-11-18/frontend-lint.log), [CSS](../../../../output/qa/logic-fixes-2026-11-18/css.log), [build](../../../../output/qa/logic-fixes-2026-11-18/build.log) và [Chromium với component thật](../../../../output/qa/logic-fixes-2026-11-18/ui-check.log) đều đạt. Provider trực tiếp, giao dịch ngân hàng, đăng nhập đầu cuối và toàn bộ suite backend nằm ngoài phạm vi kiểm chứng. Bản build kiểm tra nằm trong thư mục QA.

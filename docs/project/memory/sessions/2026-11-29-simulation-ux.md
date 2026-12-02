@@ -1,0 +1,7 @@
+# UI/UX Simulation Lab, 29/11/2026
+
+**Verified** trong Chromium ở 1440 × 900 và 390 × 844 px trên bản build local với SQLite tạm. Sau khi chạy FPT với 249 phiên ngoài mẫu, tiêu đề kết quả nằm ở 1.192 px trên desktop và 1.881 px trên điện thoại, tính từ đầu trang. Mở báo cáo một biến thể, đóng rồi bấm Back đưa về AutoQuant với ô nghiên cứu đã lưu trống ở cả hai cỡ. Nút Chạy giấy trên hàng kết quả tạo phiên ngay. Theo dõi có nút quay về backtest gốc. [Phép đo và trình tự thao tác](../../../../output/qa/simulation-ux-2026-11-29/inspection.json) · [Kiểm tra kích hoạt](../../../../output/qa/simulation-ux-2026-11-29/follow-up.json)
+
+**Proposed.** Sau khi chạy, ưu tiên tên chiến lược, kỳ ngoài mẫu, đường vốn, lợi suất ròng, sụt giảm tối đa, Sharpe và số lệnh. Trả người dùng về đúng biến thể khi quay lại AutoQuant. Trước khi kích hoạt phiên giấy, hiển thị vốn, phiên bản và điều kiện khớp. Đưa tài sản lên đầu biểu mẫu Office, cho mở cấu hình model khi cần. Thu gọn các thanh công cụ biểu đồ trên điện thoại. [AutoQuant trên điện thoại](../../../../output/qa/simulation-ux-2026-11-29/completed-390.png) · [Theo dõi ngay sau kích hoạt](../../../../output/qa/simulation-ux-2026-11-29/tracking-active-1440.png)
+
+Docker và worker Office đang tắt ở lần đánh giá. Đã xem lỗi kết nối của Office trên bản QA và dùng ảnh ngày 28/11 cùng source hiện tại để đánh giá biểu mẫu tạo phiên. Việc kiểm tra đường đi của người dùng do một người thực hiện, chưa phải nghiên cứu với người dùng cuối. [Ảnh chọn tài sản Office](../../../../output/qa/session-asset-picker/office-assets-390.png)
