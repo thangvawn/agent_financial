@@ -105,7 +105,7 @@ export default function NewsArticleReader({
               <button
                 key={article.article_id}
                 type="button"
-                onClick={() => onSelectRelated(article.article_id)}
+                onClick={() => onSelectRelated(article)}
               >
                 <strong>{article.headline || article.title || 'Không có tiêu đề'}</strong>
                 <span>{article.source} · {formatNewsDate(article.published_at)}</span>

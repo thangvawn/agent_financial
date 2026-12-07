@@ -14,7 +14,8 @@ const CONCEPT_LESSONS = {
 
 function target(courseId, lessonId) {
   const course = DEMO_COURSES.find(item => item.course_id === courseId)
-  const lesson = course?.sections.flatMap(section => section.lessons).find(item => item.lesson_id === lessonId)
+  const lessons = course?.sections.flatMap(section => section.lessons) || []
+  const lesson = lessonId ? lessons.find(item => item.lesson_id === lessonId) : lessons[0]
   return course && lesson ? { course, lesson } : null
 }
 

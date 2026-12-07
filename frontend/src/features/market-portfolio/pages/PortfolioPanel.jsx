@@ -44,7 +44,7 @@ export default function PortfolioPanel({ sessionId }) {
       <header className="mp-panel__head">
         <div>
           <h2>Danh mục mô phỏng và lỗ/lãi</h2>
-          <p>{portfolio?.disclaimer || 'Danh mục giấy phục vụ giáo dục, không dùng tiền thật.'}</p>
+          {null}
         </div>
         <button type="button" onClick={onReset} disabled={busy}>
           {busy ? 'Đang đặt lại…' : 'Đặt lại danh mục'}

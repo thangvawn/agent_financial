@@ -1,4 +1,4 @@
-import {api} from './transport';
+import {api, OfficeUnavailable} from './transport';
 import MarkdownIt from 'markdown-it';
 import {installTabKeyboard} from './components/dom';
 import type { OfficeScene } from './scene';
@@ -392,7 +392,12 @@ async function loadSessions() {
   sessions = res.sessions;
   await syncSessionList();
 }
+let initializing = false;
+let retryWhenVisible = false;
 async function init() {
+  if (initializing || disposed) return;
+  initializing = true;
+  retryWhenVisible = false;
   try {
     const initialView = new URLSearchParams(location.hash.slice(1)).get('view');
     bootstrap = await api<Bootstrap>('/bootstrap');
@@ -413,13 +418,22 @@ async function init() {
     if (embedded) parent.postMessage({ type:'office:ready' }, location.origin);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    $('#notice').hidden = false; $('#notice').textContent = `Lỗi: ${message}.`; setConn('Mất kết nối');
+    retryWhenVisible = err instanceof OfficeUnavailable;
+    $('#notice').hidden = false;
+    $('#notice').textContent = message + (retryWhenVisible ? ' Office sẽ tự kết nối lại. ' : ' ');
+    setConn(retryWhenVisible ? 'Mất kết nối' : 'Chưa mở được Office');
     const retry=document.createElement('button');retry.className='button secondary';
     retry.textContent='Thử kết nối lại';retry.onclick=()=>{retry.remove();void init();};$('#notice').append(' ',retry);
 
+  } finally {
+    initializing = false;
   }
 }
-const pollTimer = setInterval(() => { if (document.hidden || !bootstrap) return;  void loadSessions().catch(() => {}); }, 10000);
+const pollTimer = setInterval(() => {
+  if (document.hidden || initializing) return;
+  if (retryWhenVisible) void init();
+  else if (bootstrap) void loadSessions().catch(() => {});
+}, 10000);
 window.addEventListener('beforeunload', () => { disposed = true; disconnect(); stopReplay(); clearInterval(pollTimer); reportReader.destroy();researchView=null;office?.dispose(); });
 if (embedded) window.addEventListener('message', event => {
   if (event.origin !== location.origin || event.source !== parent || event.data?.type !== 'office:set-view') return;

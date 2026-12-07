@@ -21,19 +21,43 @@
 }
 
 .app-shell.app-shell--home .connected-nav-shell {
-  border-bottom: 1px solid var(--ns-line);
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  border-bottom: 1px solid rgba(24, 24, 24, 0.06);
+  background: rgba(255, 255, 255, 0.58);
+  backdrop-filter: blur(14px) saturate(140%);
+  transition: background 220ms ease, border-color 220ms ease, backdrop-filter 220ms ease, box-shadow 220ms ease;
   font-family: var(--font-sans);
 }
 
-.app-shell.app-shell--home[data-theme][data-home-theme='dark'] .connected-nav-shell {
-  border-bottom-color: rgba(255, 255, 255, 0.08);
-  background: rgba(5, 5, 7, 0.86);
-  backdrop-filter: blur(14px);
+.app-shell.app-shell--home .connected-nav-shell:has(.connected-nav--scrolled) {
+  background: rgba(255, 255, 255, 0.78);
+  border-bottom-color: rgba(24, 24, 24, 0.09);
 }
 
-.app-shell.app-shell--home .connected-nav {
+.app-shell.app-shell--home[data-theme][data-home-theme='dark'] .connected-nav-shell {
+  border-bottom-color: rgba(255, 255, 255, 0.05);
+  background: linear-gradient(180deg, rgba(5, 6, 10, 0.42) 0%, rgba(5, 6, 10, 0.12) 100%);
+  backdrop-filter: blur(12px) saturate(135%);
+}
+
+.app-shell.app-shell--home[data-theme][data-home-theme='dark'] .connected-nav-shell:has(.connected-nav--scrolled) {
+  background: rgba(8, 10, 16, 0.54);
+  backdrop-filter: blur(18px) saturate(150%);
+  border-bottom-color: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.22);
+}
+
+.app-shell.app-shell--home .connected-nav,
+.app-shell.app-shell--home .connected-nav--scrolled {
   max-width: 1280px;
   border-bottom: 0;
+  background: transparent !important;
+  backdrop-filter: none;
+  box-shadow: none;
 }
 
 @media (min-width: 901px) {
@@ -44,15 +68,12 @@
   .app-shell.app-shell--home .connected-nav__login--ghost { padding-inline: 14px; }
 }
 
-.app-shell.app-shell--home[data-theme][data-home-theme='dark'] .connected-nav--scrolled {
-  background: rgba(5, 5, 7, 0.92) !important;
-}
-
 .app-shell.app-shell--home .connected-nav__tab {
   border-radius: 999px;
   font-family: var(--font-sans);
   font-weight: 500;
   letter-spacing: -0.01em;
+  transition: background 180ms ease, color 180ms ease;
 }
 
 .app-shell.app-shell--home .connected-nav__tab:hover { background: var(--ns-soft); }
@@ -70,8 +91,9 @@
 }
 
 .app-shell.app-shell--home[data-home-theme='dark'] .theme-toggle {
-  border-color: rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(8px);
   color: #dcd6cf;
 }
 
@@ -89,13 +111,34 @@
   letter-spacing: -0.01em;
 }
 
+.app-shell.app-shell--home[data-theme][data-home-theme='dark'] .connected-nav__login:not(.connected-nav__login--ghost) {
+  background: rgba(245, 245, 243, 0.92);
+  transition: background 180ms ease, opacity 180ms ease;
+}
+
+.app-shell.app-shell--home[data-theme][data-home-theme='dark'] .connected-nav__login:not(.connected-nav__login--ghost):hover {
+  background: #fff;
+}
+
 .app-shell.app-shell--home .connected-nav__login--ghost { font-weight: 500; }
 
 @media (max-width: 600px) {
-  .app-shell.app-shell--home .theme-toggle { width: 36px; padding: 0; }
-  .app-shell.app-shell--home .connected-nav__login { padding: 0 12px; font-size: 12px; }
-  .app-shell.app-shell--home .connected-nav__login--ghost { padding-inline: 8px; }
-  .app-shell.app-shell--home .connected-nav__tab { padding-inline: 9px; font-size: 12px; }
+  .app-shell.app-shell--home,
+  .app-shell.app-shell--home .ns-home { overflow-x: clip; max-width: 100%; }
+  .app-shell.app-shell--home .connected-nav { padding-inline: 12px; gap: 6px; max-width: 100vw; box-sizing: border-box; }
+  .app-shell.app-shell--home .connected-nav__auth-actions { gap: 5px; }
+  .app-shell.app-shell--home .theme-toggle { min-width: 32px; width: 32px; height: 32px; min-height: 32px; padding: 0; }
+  .app-shell.app-shell--home .connected-nav__login { height: 32px; min-height: 32px; padding: 0 10px; font-size: 11.5px; white-space: nowrap; }
+  .app-shell.app-shell--home .connected-nav__login--ghost { padding-inline: 6px; }
+  .app-shell.app-shell--home .connected-nav__tab { padding-inline: 8px; font-size: 12px; }
+  .app-shell.app-shell--home .northstar-logo__name { font-size: 13.5px; }
+  .app-shell.app-shell--home .northstar-logo__subtitle { display: none; }
+}
+
+@media (max-width: 420px) {
+  .app-shell.app-shell--home .connected-nav { padding-inline: 10px; }
+  .app-shell.app-shell--home .northstar-logo__name > span { display: none; }
+  .app-shell.app-shell--home .connected-nav__login { padding: 0 8px; font-size: 11px; }
 }
 
 .app-shell.app-shell--home .northstar-logo__name > span { color: var(--ns-focus); }

@@ -29,7 +29,12 @@ export default function HomeMarketScene({ activeTicker = 'FPT', className = '' }
   useEffect(() => {
     let cancelled = false
     const container = host.current
-    // Keep Three.js out of the homepage's initial synchronous module graph.
+    const isSmallViewport = typeof window !== 'undefined' && window.innerWidth < 640
+    if (reducedMotion || isSmallViewport) {
+      setStatus('fallback')
+      return undefined
+    }
+    // Keep Three.js out of the homepage's initial synchronous module graph and mobile payloads.
     import('./lifecycle').then(({ mountMarketScene }) => {
       if (cancelled) return
       runtime.current = mountMarketScene(container, preferences.current, next => {
@@ -41,7 +46,7 @@ export default function HomeMarketScene({ activeTicker = 'FPT', className = '' }
       runtime.current?.dispose()
       runtime.current = null
     }
-  }, [])
+  }, [reducedMotion])
 
   return (
     <div className={`home-market-scene ${className}`} data-theme={theme} data-scene-status={status}>
@@ -53,7 +58,6 @@ export default function HomeMarketScene({ activeTicker = 'FPT', className = '' }
       >
         {status !== 'ready' && <StaticNebula />}
       </div>
-      {status === 'fallback' && <span className="home-market-scene__notice" role="status">Chế độ minh họa tĩnh</span>}
     </div>
   )
 }

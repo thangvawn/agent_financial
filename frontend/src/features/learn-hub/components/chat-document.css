@@ -1,0 +1,39 @@
+.chat-document {
+  min-width: 0;
+  max-width: 100%;
+  color: inherit;
+  font: inherit;
+  line-height: 1.6;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.chat-document > * { margin-block: 0; }
+.chat-document > * + * { margin-block-start: .65em; }
+.chat-document :is(h1,h2,h3,h4,h5,h6) { color: inherit; font-weight: 700; line-height: 1.35; }
+.chat-document h1 { font-size: 1.18em; }
+.chat-document h2 { font-size: 1.12em; }
+.chat-document :is(h3,h4,h5,h6) { font-size: 1em; }
+.chat-document p { white-space: normal; }
+.chat-document strong { font-weight: 650; }
+.chat-document em { font-style: italic; }
+.chat-document :is(ul,ol) { padding-inline-start: 1.6em; }
+.chat-document ul { list-style: disc outside; }
+.chat-document ol { list-style: decimal outside; }
+.chat-document li + li { margin-block-start: .25em; }
+.chat-document li > p { margin: 0; }
+.chat-document li > p + p { margin-block-start: .35em; }
+.chat-document a { color: var(--accent, currentColor); text-decoration: underline; text-underline-offset: .15em; }
+.chat-document blockquote { border-inline-start: 3px solid var(--line-strong); padding-inline-start: .8em; margin-inline: 0; }
+.chat-document hr { border: 0; border-top: 1px solid var(--line); }
+.chat-document pre, .chat-document__table, .chat-document .katex-display { max-width: 100%; overflow-x: auto; }
+.chat-document code { font: .92em var(--font-mono, monospace); }
+.chat-document :not(pre) > code { background: var(--surface-alt); border-radius: 3px; padding: .08em .25em; }
+.chat-document pre { padding: .65em .8em; background: var(--surface-alt); border-radius: 5px; white-space: pre; overflow-wrap: normal; }
+.chat-document .katex { font-size: 1.08em; overflow-wrap: normal; }
+.chat-document :not(.katex-display) > .katex { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: middle; }
+.chat-document .katex-display { margin: .4em 0; padding: .25em 0; overflow-y: hidden; }
+.chat-document .katex-display > .katex { width: max-content; min-width: 100%; }
+.chat-document__pending { color: var(--ink-muted); }
+.chat-document table { width: 100%; border-collapse: collapse; overflow-wrap: normal; font-size: .95em; font-variant-numeric: tabular-nums; }
+.chat-document :is(th,td) { text-align: start; vertical-align: top; padding: .4em .55em; border: 1px solid var(--line); min-width: 4em; }
+.chat-document th { background: var(--surface-alt); font-weight: 650; }

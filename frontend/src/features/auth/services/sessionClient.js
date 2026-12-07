@@ -13,7 +13,23 @@ const inFlightVerify = new Map()
 export async function verifySession(sessionId, {fetchImpl = fetch} = {}) {
   if (fetchImpl === fetch && inFlightVerify.has(sessionId)) return inFlightVerify.get(sessionId)
   const task = (async () => {
-    const response = await fetchImpl('/api/v1/public/auth/me', {headers:{Authorization:`Bearer ${sessionId}`}})
+    async function load() {
+      try {
+        return await fetchImpl('/api/v1/public/auth/me', {
+          headers: { Authorization: `Bearer ${sessionId}` }, signal: AbortSignal.timeout(12000),
+        })
+      } catch {
+        throw new Error('Mất kết nối tới máy chủ. Vui lòng thử xác minh lại.')
+      }
+    }
+    let response = await load()
+    if ([502, 503, 504, 530].includes(response.status)) {
+      await new Promise(resolve => setTimeout(resolve, 600))
+      response = await load()
+    }
+    if ([502, 504, 530].includes(response.status)) {
+      throw Object.assign(new Error('Cổng HTTPS chưa kết nối được tới máy chủ. Vui lòng thử lại.'), { status: response.status })
+    }
     if (!response.ok) throw Object.assign(new Error(response.status===401?'Phiên đã hết hiệu lực. Vui lòng đăng nhập lại.':'Chưa xác minh được phiên. Vui lòng thử lại.'),{status:response.status})
     const payload = await response.json()
     if (!payload?.profile?.account_id || payload.session_id !== sessionId) throw new Error('Phản hồi xác thực không hợp lệ.')

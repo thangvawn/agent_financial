@@ -8,7 +8,6 @@ export default function EvidenceSourceDrawer({
   isOpen,
   onClose,
   memo,
-  currentRevisionId,
 }) {
   const drawerRef = useRef(null);
 
@@ -30,11 +29,6 @@ export default function EvidenceSourceDrawer({
   if (!isOpen || !memo) {
     return null;
   }
-
-  const isStale =
-    memo.is_stale ||
-    (currentRevisionId &&
-      memo.report_refs?.some((r) => r.revision_id !== currentRevisionId));
 
   return (
     <aside
@@ -83,23 +77,6 @@ export default function EvidenceSourceDrawer({
           ✕
         </button>
       </header>
-
-      {isStale && (
-        <div
-          role="alert"
-          aria-live="polite"
-          style={{
-            backgroundColor: "var(--warn-soft)",
-            color: "var(--warn)",
-            padding: "0.75rem 1rem",
-            fontSize: "0.875rem",
-            borderBottom: "1px solid #fde68a",
-          }}
-        >
-          ⚠️ <strong>Dữ liệu cũ (Stale):</strong> Báo cáo tài chính đã có phiên
-          bản sửa đổi mới. Hãy làm mới để nhận số liệu mới nhất.
-        </div>
-      )}
 
       <div style={{ padding: "1rem", overflowY: "auto", flex: 1 }}>
         <div style={{ marginBottom: "1.25rem" }}>

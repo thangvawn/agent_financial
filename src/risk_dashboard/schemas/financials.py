@@ -114,6 +114,9 @@ class FinancialDataset(BaseModel):
     exchange: str | None = None
     industry: str | None = None
     provider_notes: list[str] = Field(default_factory=list)
+    publication_dates: dict[str, str] = Field(default_factory=dict)
+    period_sources: dict[str, str] = Field(default_factory=dict)
+    period_fetched_at: dict[str, datetime] = Field(default_factory=dict)
     periods: list[FinancialPeriodData] = Field(default_factory=list)
     raw_statements: dict[str, dict[str, Any]] = Field(default_factory=dict)
 
@@ -134,6 +137,25 @@ class FinancialDataset(BaseModel):
                 value = cell.get("value")
                 if period is not None and (value is None or isinstance(value, (int, float)) and math.isfinite(value)):
                     period.revenue = value
+        # The direct gateway reports statement cells in VND. Match the provider
+        # line code within its statement so a subtotal cannot replace the total.
+        if self.source == "direct-gateway":
+            for section, code, field in (
+                ("balance", "bsa53", "total_assets"),
+                ("cash_flow", "cfa18", "operating_cash_flow"),
+            ):
+                for row in self.raw_statements.get(section, {}).get("rows") or []:
+                    if not isinstance(row, dict) or row.get("key") != code:
+                        continue
+                    for cell in row.get("values") or []:
+                        if not isinstance(cell, dict):
+                            continue
+                        period = periods.get(normalize_financial_period(cell.get("period"))[0])
+                        value = cell.get("value")
+                        if period is not None and period.currency == "VND" and (
+                            value is None or type(value) in (int, float) and math.isfinite(value)
+                        ):
+                            setattr(period, field, value)
         return self
 
     @field_validator("ticker")

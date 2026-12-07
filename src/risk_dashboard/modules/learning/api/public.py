@@ -6,9 +6,11 @@ from typing import Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 
 from risk_dashboard.app.config.settings import get_settings
 from risk_dashboard.modules.auth.application.dependencies import (
+    resolve_principal,
     resolve_surface_principal,
     validate_guest_session_id,
 )
@@ -329,6 +331,21 @@ def complete_learning_lesson(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.get("/progress", tags=["Learning"])
+def course_progress(principal: AuthPrincipal = Depends(resolve_principal)) -> dict:
+    return {"completed": _repo().completed_lessons(principal.account_id)}
+
+
+@router.put("/progress/{lesson_id}", tags=["Learning"])
+def mark_course_lesson_read(lesson_id: str, principal: AuthPrincipal = Depends(resolve_principal)) -> dict:
+    try:
+        lesson = _catalog().get_lesson(lesson_id=lesson_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bài học.") from exc
+    _repo().mark_read(principal.account_id, lesson.lesson_id)
+    return {"lesson_id": lesson.lesson_id}
+
+
 @router.get("/checkpoint", response_model=GetQuizItemOutput, tags=["Learning"])
 def get_learning_checkpoint(
     lesson_id: str = Query(..., min_length=1),
@@ -344,7 +361,7 @@ def get_learning_checkpoint(
             difficulty=difficulty,
         )
     except KeyError as exc:
-        raise HTTPException(status_code=404, detail="Lesson not found.") from exc
+        raise HTTPException(status_code=404, detail="Không tìm thấy bài học.") from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -449,6 +466,22 @@ def learning_catalog(
         return {"kind": kind, "items": [], "count": 0, "warning": "catalog_db_unavailable"}
     try:
         rows = [dict(row) for row in conn.execute(query, params).fetchall()]
+        if kind == "course" and len(rows) < limit:
+            from risk_dashboard.modules.learning.crawlers.sources.open_courses_data import OPEN_COURSES
+            from risk_dashboard.modules.learning.crawlers.topics import tier_for_topic
+
+            known = {item[0] for item in conn.execute("SELECT course_id FROM learning_courses")}
+            for item in OPEN_COURSES:
+                course_id = "course_" + item["code"]
+                item_tier = tier_for_topic(item["topics"][0])
+                if course_id in known or (topic and topic not in item["topics"]):
+                    continue
+                if (language and item.get("language") != language) or (tier and tier != item_tier):
+                    continue
+                rows.append(dict(item, course_id=course_id, external_id=item["code"],
+                                 tier=item_tier, source="northstar_curriculum"))
+                if len(rows) >= limit:
+                    break
     except _sqlite3.DatabaseError:
         rows = []
     finally:
@@ -474,6 +507,19 @@ def learning_catalog(
             except _json.JSONDecodeError:
                 row["authors"] = []
     return {"kind": kind, "items": rows, "count": len(rows)}
+
+
+class _PaperDiscoverRequest(BaseModel):
+    query: str = Field(..., min_length=2, max_length=200)
+    limit: int = Field(default=5, ge=1, le=10)
+
+
+@router.post("/catalog/papers/discover", tags=["Learning"])
+def discover_learning_papers(body: _PaperDiscoverRequest) -> dict:
+    """On-demand discovery & persistence of related finance research papers."""
+    from risk_dashboard.modules.learning.application.paper_discovery import discover_and_store_papers
+
+    return discover_and_store_papers(body.query, limit=body.limit)
 
 
 @router.get("/catalog/topics", tags=["Learning"])

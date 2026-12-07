@@ -10,7 +10,7 @@ services:
       - ./data:/app/data
       - ./frontend/dist:/app/frontend/dist
       - ./frontend/src/features/simulation-lab/utils:/app/frontend/src/features/simulation-lab/utils:ro
-    command: uvicorn risk_dashboard.api.main:app --host 0.0.0.0 --port 8000 --reload --app-dir src
+    command: uvicorn risk_dashboard.api.main:app --host 0.0.0.0 --port 8000 --app-dir src
     depends_on:
       frontend:
         condition: service_started

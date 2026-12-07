@@ -1,4 +1,8 @@
+import { authenticatedFetch } from '../../auth/services/sessionClient.js'
+
 function formatErrorMessage(payload, status) {
+  if (status === 401) return 'Phiên học đã hết hạn. Vui lòng đăng nhập lại.'
+  if (status === 403) return 'Tài khoản này không có quyền thực hiện thao tác.'
   const detail = payload?.detail
   if (Array.isArray(detail)) {
     return detail
@@ -26,8 +30,7 @@ async function expectJson(response) {
 }
 
 export async function prepareVideoAgent(sessionId, lessonId, { sourceUrl, transcriptText, language = 'vi', forceRefresh = false } = {}) {
-  const query = sessionId ? `?session_id=${encodeURIComponent(sessionId)}` : ''
-  const response = await fetch(`/api/v1/public/learning/lessons/${encodeURIComponent(lessonId)}/video-agent/prepare${query}`, {
+  const response = await authenticatedFetch(`/api/v1/public/learning/lessons/${encodeURIComponent(lessonId)}/video-agent/prepare`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -36,29 +39,28 @@ export async function prepareVideoAgent(sessionId, lessonId, { sourceUrl, transc
       language,
       force_refresh: forceRefresh,
     }),
-  })
+  }, sessionId)
   return expectJson(response)
 }
 
 export async function fetchVideoAgentCheckpoint(sessionId, lessonId, { sourceUrl, currentTimeSeconds = 0 } = {}) {
   const params = new URLSearchParams({ current_time_seconds: String(Math.max(0, currentTimeSeconds || 0)) })
-  if (sessionId) params.set('session_id', sessionId)
   if (sourceUrl) params.set('source_url', sourceUrl)
-  const response = await fetch(`/api/v1/public/learning/lessons/${encodeURIComponent(lessonId)}/video-agent/checkpoint?${params.toString()}`)
+  const response = await authenticatedFetch(`/api/v1/public/learning/lessons/${encodeURIComponent(lessonId)}/video-agent/checkpoint?${params.toString()}`, {}, sessionId)
   return expectJson(response)
 }
 
 export async function gradeVideoAgentCheckpoint(sessionId, lessonId, checkpointId, responseText) {
-  const response = await fetch(`/api/v1/public/learning/lessons/${encodeURIComponent(lessonId)}/video-agent/checkpoint/grade${sessionId ? `?session_id=${encodeURIComponent(sessionId)}` : ''}`, {
+  const response = await authenticatedFetch(`/api/v1/public/learning/lessons/${encodeURIComponent(lessonId)}/video-agent/checkpoint/grade`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ checkpoint_id: checkpointId, response: responseText }),
-  })
+  }, sessionId)
   return expectJson(response)
 }
 
 export async function askVideoAgent(sessionId, lessonId, { question, sourceUrl, currentTimeSeconds = 0, windowSeconds = 45 } = {}) {
-  const response = await fetch(`/api/v1/public/learning/lessons/${encodeURIComponent(lessonId)}/video-agent/ask${sessionId ? `?session_id=${encodeURIComponent(sessionId)}` : ''}`, {
+  const response = await authenticatedFetch(`/api/v1/public/learning/lessons/${encodeURIComponent(lessonId)}/video-agent/ask`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -68,7 +70,7 @@ export async function askVideoAgent(sessionId, lessonId, { question, sourceUrl, 
       window_seconds: windowSeconds,
       language: 'vi',
     }),
-  })
+  }, sessionId)
   return expectJson(response)
 }
 
@@ -120,9 +122,8 @@ export async function fetchCheckpoint(sessionIdOrLessonOrOptions, lessonIdOrOpti
   const params = new URLSearchParams()
   if (lessonId) params.set('lesson_id', lessonId)
   if (difficulty) params.set('difficulty', difficulty)
-  if (sessionId) params.set('session_id', sessionId)
 
-  const response = await fetch(`/api/v1/public/learning/checkpoint?${params.toString()}`)
+  const response = await authenticatedFetch(`/api/v1/public/learning/checkpoint?${params.toString()}`, {}, sessionId)
   return expectJson(response)
 }
 
@@ -141,11 +142,7 @@ export async function gradeCheckpoint(sessionIdOrPayload, checkpointId, response
     response = checkpointId
   }
 
-  const url = sessionId
-    ? `/api/v1/public/learning/checkpoint/grade?session_id=${encodeURIComponent(sessionId)}`
-    : '/api/v1/public/learning/checkpoint/grade'
-
-  const res = await fetch(url, {
+  const res = await authenticatedFetch('/api/v1/public/learning/checkpoint/grade', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -153,7 +150,7 @@ export async function gradeCheckpoint(sessionIdOrPayload, checkpointId, response
       checkpoint_id,
       response,
     }),
-  })
+  }, sessionId)
   return expectJson(res)
 }
 
@@ -174,11 +171,7 @@ export async function completeCheckpoint(sessionIdOrPayload, verifiedEventId, id
     idempotency_key = verifiedEventId
   }
 
-  const url = sessionId
-    ? `/api/v1/public/learning/checkpoint/complete?session_id=${encodeURIComponent(sessionId)}`
-    : '/api/v1/public/learning/checkpoint/complete'
-
-  const res = await fetch(url, {
+  const res = await authenticatedFetch('/api/v1/public/learning/checkpoint/complete', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -187,6 +180,13 @@ export async function completeCheckpoint(sessionIdOrPayload, verifiedEventId, id
       idempotency_key,
       confirmation_id: confirmation_id || `conf_${Date.now()}`,
     }),
+  }, sessionId)
+  return expectJson(res)
+}
+
+export async function discoverLearningPapers(query, { limit = 5 } = {}) {
+  const res = await fetch('/api/v1/public/learning/catalog/papers/discover', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, limit }),
   })
   return expectJson(res)
 }

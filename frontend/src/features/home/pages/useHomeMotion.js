@@ -12,9 +12,9 @@ export function useHomeMotion(scope) {
     const media = gsap.matchMedia()
     media.add(MOTION_ALLOWED, () => {
       const root = scope.current
-      const entrance = gsap.timeline({ defaults: { duration: 0.8, ease: 'power3.out' } })
+      const entrance = gsap.timeline({ defaults: { duration: 0.7, ease: 'power3.out' } })
       entrance
-        .from(root.querySelectorAll('[data-home-intro]'), { opacity: 0, y: 22, stagger: 0.1 })
+        .from(root.querySelectorAll('[data-home-intro]:not(.ns-opening__actions)'), { opacity: 0, y: 18, stagger: 0.08 })
         .from(root.querySelector('.ns-opening__stage'), { opacity: 0.45 }, 0.12)
         .from(root.querySelector('.ns-opening__dock'), { opacity: 0 }, 0.35)
 

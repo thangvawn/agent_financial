@@ -18,8 +18,8 @@
 .vn-heatmap__search-results button { display: flex; width: 100%; justify-content: flex-start; text-align: left; border: 0; gap: 10px; }
 .vn-heatmap__search-results button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
 .vn-heatmap__search-results p { margin: 8px; font-size: 12px; }
-.vn-heatmap__search svg { position: absolute; left: 10px; bottom: 10px; pointer-events: none; }
-.vn-heatmap__search input { width: 100%; padding-left: 33px; }
+.vn-heatmap__toolbar .vn-heatmap__search svg { position: absolute; left: 11px; top: 50%; bottom: auto; transform: translateY(-50%); pointer-events: none; }
+.vn-heatmap .vn-heatmap__toolbar .vn-heatmap__search label input[aria-label] { width: 100%; padding: 0 12px 0 36px; }
 .vn-heatmap__search input::placeholder { color: var(--ink-subtle); opacity: 1; }
 .vn-heatmap__summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; padding: 4px 12px 8px; border-bottom: 1px solid var(--line); }
 .vn-heatmap__caption { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; font-size: 11px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
@@ -85,7 +85,6 @@
   .vn-heatmap__toolbar .vn-heatmap__search { width: 100%; min-width: 0; }
   .vn-heatmap :is(input, select), .vn-heatmap button { min-height: 42px; }
   .vn-heatmap__actions button { width: 42px; }
-  .vn-heatmap__search svg { bottom: 13px; }
   .vn-heatmap__summary { padding: 0 8px 6px; flex-wrap: wrap; }
   .vn-heatmap__view-controls { margin-left: auto; }
   .vn-heatmap__view-controls button { min-width: 36px; min-height: 36px; }

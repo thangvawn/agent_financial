@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from typing import Any
 
 import httpx
@@ -61,7 +62,7 @@ def _fallback_response(req: dict[str, Any], snap: dict[str, Any]) -> dict[str, A
 
     if action == "optimize":
         return {"source": "quant_engine", "mode": "analysis", "answer": "Cần model để sửa chiến lược hiện tại. Bạn có thể kiểm định nguyên bản trong Studio."}
-    if action == "strategy" or any(k in prompt for k in ("chiến lược", "strategy", "dsl", "code", "tối ưu", "sửa", "rsi", "ema")):
+    if action == "strategy":
         use_rsi = "rsi" in prompt or "quá bán" in prompt
         if use_rsi == ("ema" in prompt):
             return {"source":"quant_engine", "mode":"analysis", "answer":"Chế độ dự phòng hỗ trợ từng mẫu RSI hoặc EMA. Hãy chọn chỉ báo hoặc thử lại khi có model."}
@@ -91,6 +92,24 @@ def _fallback_response(req: dict[str, Any], snap: dict[str, Any]) -> dict[str, A
             "suggested_dsl": None,
             "suggested_order": None,
         }
+
+    if action != "order_idea":
+        rsi = snap["rsi14"]
+        indicator = f"RSI(14): {rsi:g}" if rsi is not None else "RSI(14): cần tối thiểu 15 nến"
+        answer = f"{ticker} · {indicator}. Giá đóng cửa gần nhất: {snap['last']:,.0f} đ."
+        ema = re.search(r"\bema\s*\(?\s*(\d{1,3})\b", prompt)
+        if ema:
+            period = int(ema[1])
+            closes = [float(bar["close"]) for bar in req.get("bars", []) if bar.get("close") is not None]
+            if period > 0 and len(closes) >= period:
+                value = closes[0]
+                for close in closes[1:]:
+                    value += 2 / (period + 1) * (close - value)
+                answer += f" EMA({period}): {value:,.2f} đ."
+            else:
+                answer += " Chưa đủ nến hoặc chu kỳ EMA chưa hợp lệ."
+        return {"source": "quant_engine", "mode": "analysis", "answer": answer,
+                "bullets": [], "suggested_dsl": None, "suggested_order": None}
 
     lo_buy = int(round(snap["support"] * 1.005))
     lo_sell = int(round(snap["resistance"] * 0.995))
@@ -125,6 +144,13 @@ def _fallback_response(req: dict[str, Any], snap: dict[str, Any]) -> dict[str, A
 
 async def run_quant_copilot(req: dict[str, Any], *, history: list[dict[str, str]] | None = None) -> dict[str, Any]:
     """Execute grounded Quant Agent prompt via OpenAI when configured, else deterministic Quant Engine."""
+    action = req.get("action_type") or "analyze"
+    if action == "analyze" and re.search(
+        r"\b(?:viết|tạo|sinh|lập|write|generate|create)\s+(?:(?:một|a|an)\s+)?(?:chiến lược|strategy|dsl|code)\b",
+        req.get("prompt", ""), re.IGNORECASE,
+    ):
+        action = "strategy"
+    req = {**req, "action_type": action}
     snap = compute_bar_snapshot(req.get("bars") or [])
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
     if not api_key:
@@ -133,6 +159,7 @@ async def run_quant_copilot(req: dict[str, Any], *, history: list[dict[str, str]
     system_msg = (
         "Bạn là Quant AI Agent trong Northstar Finance Lab (tương tự LuxAlgo Vela Quant). "
         "Trả lời bằng tiếng Việt súc tích, chỉ dựa trên số liệu JSON được cung cấp (tuyệt đối không bịa giá). "
+        "Với action_type=analyze, trả mode=analysis và giải thích chỉ báo theo snapshot, suggested_dsl và suggested_order đều null. "
         "Trả về JSON hợp lệ với các trường: answer (string), mode ('analysis'|'strategy'|'order_idea'), "
         "bullets (mảng 2-3 gạch đầu dòng ngắn), suggested_dsl (string hoặc null; nếu là code phải đúng cú pháp Quanta DSL có params:, detect:, act:), "
         "suggested_order (object {side:'BUY'|'SELL', orderType:'LO'|'MP', limitPrice:int, stopLoss:int, takeProfit:int} hoặc null)."
@@ -170,6 +197,10 @@ async def run_quant_copilot(req: dict[str, Any], *, history: list[dict[str, str]
         raw_content = resp.json()["choices"][0]["message"]["content"]
         parsed = json.loads(raw_content)
         if not isinstance(parsed.get("answer"), str) or not parsed["answer"].strip():
+            return _fallback_response(req, snap)
+        if action == "analyze" and (
+            parsed.get("mode") not in (None, "analysis") or parsed.get("suggested_dsl") or parsed.get("suggested_order")
+        ):
             return _fallback_response(req, snap)
         return {
             "source": "openai",

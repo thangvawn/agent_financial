@@ -1,5 +1,17 @@
 # Project memory
 
+- [Tối ưu dòng tin News, đo tải trang và thử bộ lọc, đọc bài trên desktop/mobile local](sessions/2026-12-07-news-optimization.md)
+
+- [Khôi phục Trading Office trên localhost, đã chạy phiên live 54 sự kiện và kiểm tra tự kết nối lại](sessions/2026-12-07-trading-office-local.md)
+
+- [Công thức và bảng Markdown trong khung chat nhỏ, đã thử khi stream và mở lại trên localhost](sessions/2026-12-07-chat-document.md)
+
+- [Sửa 15 lỗi bot và Learn Hub, trải nghiệm trên Chromium và xác nhận gia sư live ở localhost](sessions/2026-12-07-bots-learnhub-fixes.md)
+
+- [Review logic 5 bot chuyên môn và Learn Hub, tái hiện 15 lỗi local ngày 07/12](../../research/bots-learnhub-logic-review-2026-12-07.md)
+
+- [Sửa báo cáo 07/12, đã triển khai VPS và kiểm tra HTTPS trên 108 mã, đang đo độ ổn định](sessions/2026-12-07-report-fixes.md)
+
 - [Lịch sử chat BCTC, Tin tức và Quant đã chạy trên web, kiểm tra truy cập và ngữ cảnh gửi cho model](sessions/2026-11-29-specialist-chat-history.md)
 
 - [Quyết định thiết kế — lịch sử hội thoại độc lập cho trợ lý BCTC, Tin tức và Quant](sessions/2026-11-29-lich-su-tro-ly-theo-muc.md)

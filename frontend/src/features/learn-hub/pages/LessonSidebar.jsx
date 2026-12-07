@@ -31,16 +31,27 @@ export default function LessonSidebar({ course, activeLessonId, completedSet, on
   }
 
   const allLessons = course.sections.flatMap((s) => s.lessons)
+  const doneCount = allLessons.filter((l) => completedSet.has(l.lesson_id)).length
+  const pct = allLessons.length ? Math.round((doneCount / allLessons.length) * 100) : 0
 
   return (
     <aside className="lhs-sidebar" aria-label="Danh sách bài học">
       <div className="lhs-sidebar__header">
-        <h2 className="lhs-sidebar__course-title">{course.title}</h2>
-        {onClose ? (
-          <button type="button" className="lhs-sidebar__close" onClick={onClose} aria-label="Đóng sidebar">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-          </button>
-        ) : null}
+        <div className="lhs-sidebar__head-row">
+          <h2 className="lhs-sidebar__course-title">Nội dung khóa học</h2>
+          {onClose ? (
+            <button type="button" className="lhs-sidebar__close" onClick={onClose} aria-label="Đóng mục lục">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+            </button>
+          ) : null}
+        </div>
+        <div className="lhs-sidebar__progress-meta">
+          <span>{doneCount}/{allLessons.length} bài hoàn thành</span>
+          <span>{pct}%</span>
+        </div>
+        <div className="lhs-sidebar__progress" aria-hidden="true">
+          <span style={{ width: `${pct}%` }} />
+        </div>
       </div>
       <div className="lhs-sidebar__sections">
         {course.sections.map((section) => {

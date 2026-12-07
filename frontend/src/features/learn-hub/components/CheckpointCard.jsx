@@ -5,13 +5,16 @@ const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 export default function CheckpointCard({
   checkpointId,
   lessonId,
+  lessonTitle = '',
   prompt,
   options = [],
+  optionIds = [],
   expiresAt = null,
   selectedOption = null,
   onSelectOption,
   onSubmit,
   onRequestHint,
+  onReload,
   isSubmitting = false,
   disabled = false,
   gradeResult = null,
@@ -48,9 +51,9 @@ export default function CheckpointCard({
         <span className="lh-checkpoint-id-badge mono" data-checkpoint-id={checkpointId || 'cp_default'}>
           Kiểm tra kiến thức
         </span>
-        {lessonId && (
-          <span className="lh-checkpoint-lesson-tag mono" style={{ fontSize: 'var(--fs-xs)', color: 'var(--ink-muted)' }}>
-            {lessonId}
+        {(lessonTitle || lessonId) && (
+          <span className="lh-checkpoint-lesson-tag mono">
+            {lessonTitle || lessonId}
           </span>
         )}
       </header>
@@ -60,7 +63,8 @@ export default function CheckpointCard({
       <div className="lh-checkpoint-options" role="radiogroup" aria-label="Phương án trắc nghiệm">
         {options.map((option, idx) => {
           const letter = OPTION_LETTERS[idx] || `${idx + 1}`
-          const isSelected = selectedOption === option
+          const value = optionIds[idx] || option
+          const isSelected = selectedOption === value
 
           return (
             <button
@@ -69,7 +73,7 @@ export default function CheckpointCard({
               role="radio"
               aria-checked={isSelected}
               className={`lh-checkpoint-option ${isSelected ? 'is-selected' : ''}`}
-              onClick={() => !disabled && onSelectOption?.(option)}
+              onClick={() => !disabled && onSelectOption?.(value)}
               disabled={disabled}
             >
               <span className="lh-checkpoint-option-key mono">{letter}</span>
@@ -80,14 +84,26 @@ export default function CheckpointCard({
       </div>
 
       <footer className="lh-checkpoint-actions">
-        <button
-          type="button"
-          className="lh-btn-secondary"
-          onClick={handleRequestHint}
-          disabled={disabled}
-        >
-          <span>💡 Cần gợi ý Socratic</span>
-        </button>
+        <div className="lh-checkpoint-actions__group">
+          <button
+            type="button"
+            className="lh-btn-secondary"
+            onClick={handleRequestHint}
+            disabled={disabled}
+          >
+            <span>Gợi ý Socratic</span>
+          </button>
+          {gradeResult && !gradeResult.passed && onReload && (
+            <button
+              type="button"
+              className="lh-btn-secondary"
+              onClick={onReload}
+              disabled={isSubmitting}
+            >
+              Câu hỏi khác
+            </button>
+          )}
+        </div>
 
         <button
           type="button"
@@ -105,15 +121,13 @@ export default function CheckpointCard({
           role="status"
           aria-live="polite"
         >
-          <div style={{ fontWeight: 600, marginBottom: 'var(--sp-1)' }}>
+          <div className="lh-checkpoint-feedback__title">
             {gradeResult.passed ? `✓ Chính xác (${gradeResult.score || 100} điểm)` : `Chưa chính xác (${gradeResult.score || 0} điểm)`}
           </div>
           {Array.isArray(gradeResult.rubric_evidence) && gradeResult.rubric_evidence.length > 0 && (
-            <div style={{ fontSize: 'var(--fs-xs)', opacity: 0.9 }}>
+            <div className="lh-checkpoint-feedback__rubric">
               {gradeResult.rubric_evidence.map((rubric, idx) => (
-                <p key={idx} style={{ margin: 'var(--sp-1) 0 0 0' }}>
-                  {rubric}
-                </p>
+                <p key={idx}>{rubric}</p>
               ))}
             </div>
           )}

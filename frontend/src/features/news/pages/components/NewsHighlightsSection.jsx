@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { IMPORTANCE_LABELS, marketLabel, newsQuality } from '../newsLabels'
+import { IMPORTANCE_LABELS, marketLabel } from '../newsLabels'
 import { formatNewsDate } from '../newsFinnhubCalendarUtils.js'
 
 const PERIODS = [
@@ -22,7 +22,6 @@ export default function NewsHighlightsSection({
   const status = buildStatus(payload, items.length)
   const [expanded, setExpanded] = useState(false)
   const visibleItems = expanded ? items : items.slice(0, 3)
-  const quality = newsQuality(payload)
 
   function handleTabKeyDown(event, index) {
     const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End']
@@ -42,10 +41,9 @@ export default function NewsHighlightsSection({
   }
 
   return (
-    <section className={`news-highlights${expanded ? ' is-expanded' : ''}`} aria-labelledby="news-highlights-title" aria-busy={loading}>
+    <section className={`news-highlights${expanded ? ' is-expanded' : ''}`} aria-label="Xếp hạng tin nổi bật" aria-busy={loading}>
       <div className="news-highlights__heading">
         <div>
-          <h2 id="news-highlights-title">Tin nổi bật toàn cầu</h2>
           <p>Tổng hợp độc lập với bộ lọc Dòng tin.</p>
         </div>
         <div className="news-highlights__tabs" role="tablist" aria-label="Kỳ tổng hợp tin nổi bật">
@@ -70,7 +68,6 @@ export default function NewsHighlightsSection({
 
       <div className="news-highlights__status" aria-live="polite">
         <span>{status}</span>
-        {payload && quality.stale ? <span>Dữ liệu cũ / nguồn chưa đầy đủ</span> : null}
         {loading ? <span>Đang cập nhật…</span> : null}
       </div>
 
@@ -119,7 +116,7 @@ function HighlightItem({ item, rank, active, onSelect }) {
   return (
     <article className={`news-highlight${active ? ' is-active' : ''}`}>
       <span className="news-highlight__rank" aria-label={`Hạng ${rank}`}>{String(rank).padStart(2, '0')}</span>
-      <button type="button" className="news-highlight__open" onClick={() => onSelect(item.article_id)}>
+      <button type="button" className="news-highlight__open" onClick={() => onSelect(item)}>
         <span className="news-highlight__meta">
           {item.source || 'Nguồn tổng hợp'} · {formatNewsDate(item.published_at)}
           {item.importance_label ? ` · ${IMPORTANCE_LABELS[item.importance_label] || item.importance_label}` : ''}

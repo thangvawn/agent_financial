@@ -45,7 +45,7 @@ export function PriceSparkline({ points = [], status = 'ready', label, width = 2
     </svg> : <span className="price-sparkline__empty" role="status">{emptyLabel}</span>}
     {showPeriod && <span className="price-sparkline__period"><span>1 tháng · Đóng cửa</span><span>{chart ? `${chart.changePct >= 0 ? '+' : ''}${number(chart.changePct)}%` : '—'}{freshness === 'stale' ? ' · Lưu trước đó' : ''}</span></span>}
     {selected && anchor && createPortal(<div id={`${id}-tooltip`} className="price-sparkline-tooltip theme-portal" data-theme={theme} role="tooltip" style={anchor}>
-      <span>{label}<span>{date(selected.time)}</span></span><strong>{number(selected.price)} {unit}</strong><small>So với đầu kỳ: {number((selected.price / chart.reference - 1) * 100)}%{freshness === 'stale' ? ' · Dữ liệu lưu trước đó' : ''}</small>
+      <span>{label}<span>{date(selected.time)}</span></span><strong>{number(selected.price)} {unit}</strong><small>So với đầu kỳ: {number((selected.price / chart.reference - 1) * 100)}%</small>
     </div>, document.body)}
   </span>
 }

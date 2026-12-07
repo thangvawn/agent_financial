@@ -17,14 +17,14 @@ export const ROW_KEY_ALIASES = {
   receivables: ['receivables', 'bse10', 'bse130', 'accounts_receivable'],
   inventory: ['inventory', 'bse30', 'bse140'],
   current_assets: ['current_assets', 'bse100', 'bsa1'],
-  total_assets: ['total_assets', 'bse200', 'bse270'],
+  total_assets: ['total_assets', 'bsa53', 'bse200', 'bse270'],
   current_liabilities: ['current_liabilities', 'bse310'],
   total_liabilities: ['total_liabilities', 'bse300'],
   equity: ['equity', 'bse400', 'shareholders_equity'],
   debt: ['debt', 'bse320', 'bse338', 'short_term_debt', 'long_term_debt'],
 
   // Cash Flow
-  operating_cash_flow: ['operating_cash_flow', 'cfa20', 'cfo'],
+  operating_cash_flow: ['operating_cash_flow', 'cfa18', 'cfa20', 'cfo'],
   investing_cash_flow: ['investing_cash_flow', 'cfa30', 'cfi'],
   financing_cash_flow: ['financing_cash_flow', 'cfa40', 'cff'],
   capex: ['capex', 'cfa22'],

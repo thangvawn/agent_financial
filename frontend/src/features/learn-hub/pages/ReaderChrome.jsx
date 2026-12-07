@@ -1,31 +1,39 @@
-import {ArrowLeft,BookOpen,Box,Check,Columns2,Eraser,ExternalLink,ImagePlus,NotebookPen,PenLine,Plus,Save,Type} from 'lucide-react'
-import ReaderDeskScene from './ReaderDeskScene'
+import {ArrowLeft,BookOpen,Box,Check,Columns2,Eraser,ExternalLink,ImagePlus,MoreHorizontal,NotebookPen,PenLine,Plus,Save,Type} from 'lucide-react'
 import {useEffect,useRef} from 'react'
 
 const MODES = [['type','Gõ',Type],['draw','Vẽ',PenLine],['erase','Tẩy',Eraser]]
 
-export function ReaderTopBar({ title, author, savedAt, onBack, onSave, openUrl, depthEnabled=true, onToggleDepth }) {
+export function ReaderTopBar({ title, author, savedAt, onBack, onSave, openUrl, depthEnabled=true, onToggleDepth, centerSlot = null, toolsSlot = null }) {
+  const fullLabel = [title, author].filter(Boolean).join(' — ')
+  const savedTime = savedAt ? new Date(savedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : ''
   return (
     <header className="br-top">
-      <button type="button" className="br-top__back" onClick={onBack} aria-label="Quay lại thư viện">
-        <ArrowLeft size={16}/><span>Thư viện</span>
-      </button>
-      <div className="br-top__center">
-        <ReaderDeskScene enabled={depthEnabled}/>
-        <div className="br-top__book-info">
-        <h1 className="br-top__title" title={[title,author].filter(Boolean).join(' — ')}>{title}</h1>
-        {author && <p className="br-top__author">{author}</p>}</div>
+      <div className="br-top__left">
+        <button type="button" className="br-top__back" onClick={onBack} aria-label="Quay lại thư viện">
+          <ArrowLeft size={15}/><span>Thư viện</span>
+        </button>
+        <h1 className="br-top__title" title={fullLabel}>{title}</h1>
       </div>
+
+      {centerSlot}
+
       <div className="br-top__actions">
-        <span className="br-top__saved" aria-live="polite">
-          {savedAt && <Check size={13}/>} {savedAt ? `Đã lưu · ${new Date(savedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : 'Ghi chú chưa lưu'}
-        </span>
-        {openUrl ? (
-          <a className="br-btn br-btn--ghost br-top__source" href={openUrl} target="_blank" rel="noreferrer"><ExternalLink size={14}/>Nguồn</a>
-        ) : null}
-        <button type="button" className="br-btn br-depth-toggle" aria-label="Hiệu ứng 3D" aria-pressed={depthEnabled} title="Bật hoặc tắt chiều sâu 3D" onClick={onToggleDepth}><Box size={16}/><span>3D</span></button>
-        <button type="button" className="br-btn br-btn--solid" onClick={onSave} title="Lưu ghi chú"><Save size={14}/>Lưu</button>
-        <button type="button" className="br-btn br-btn--ghost" onClick={onBack}>Xong</button>
+        {toolsSlot}
+        <button type="button" className="br-btn br-btn--solid br-top__save" onClick={onSave} title={savedAt ? `Đã lưu lúc ${savedTime}` : 'Lưu ghi chú'}>
+          {savedAt ? <Check size={14}/> : <Save size={14}/>}
+          <span>{savedAt ? 'Đã lưu' : 'Lưu'}</span>
+        </button>
+        <details className="br-more-menu">
+          <summary className="br-btn br-btn--ghost" aria-label="Tùy chọn khác"><MoreHorizontal size={15}/></summary>
+          <div className="br-more-menu__list">
+            {openUrl ? (
+              <a href={openUrl} target="_blank" rel="noreferrer"><ExternalLink size={13}/>Mở tại nguồn</a>
+            ) : null}
+            <button type="button" aria-label="Hiệu ứng 3D" aria-pressed={depthEnabled} onClick={onToggleDepth}>
+              <Box size={13}/><span>Hiệu ứng 3D: {depthEnabled ? 'Bật' : 'Tắt'}</span>
+            </button>
+          </div>
+        </details>
       </div>
     </header>
   )

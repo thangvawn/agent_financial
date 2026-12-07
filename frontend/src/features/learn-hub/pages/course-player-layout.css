@@ -1,0 +1,142 @@
+/* Modern Course Player layout: framed video stage, unified lesson card, clean sidebar */
+.lhp-header {
+  height: 56px;
+  padding: 0 24px;
+  gap: 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.lhp-back, .lhp-sidebar-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.lhp-header__title { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.01em; }
+.lhp-header__progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-alt);
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.lhp-header__progress-bar, .lhs-sidebar__progress {
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+.lhp-header__progress-bar { width: 56px; height: 5px; }
+.lhp-header__progress-fill, .lhs-sidebar__progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 220ms ease;
+}
+.lhp-workspace { grid-template-columns: minmax(0, 1fr) 360px; background: var(--bg); }
+.lhp-workspace--no-sidebar { grid-template-columns: 1fr; }
+.lhp-main {
+  padding: 20px 28px 36px;
+  background: radial-gradient(ellipse 80% 340px at 50% 0, rgba(56, 189, 248, 0.05), transparent 70%);
+}
+.lhp-stage {
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.lhp-player-wrap {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 62vh;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #000;
+  box-shadow: 0 16px 40px -20px rgba(0, 0, 0, 0.55);
+}
+.lhp-player-wrap iframe, .lhp-player-wrap video { width: 100%; height: 100%; border: 0; display: block; }
+.lhp-lesson-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.lhp-lesson-card__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.lhp-lesson-card__heading { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 320px; }
+.lhp-lesson-card__badges { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lhp-lesson-info__num {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft, rgba(56, 189, 248, 0.14));
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.lhp-lesson-dur-chip { font-size: 0.75rem; color: var(--ink-muted); }
+.lhp-lesson-info__title { margin: 0; font-size: 1.08rem; font-weight: 600; line-height: 1.35; }
+.lhp-lesson-info__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lhp-lesson-info__actions .lhc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px;
+  font-size: 0.8125rem;
+}
+.lhp-course-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-subtle, var(--line));
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+.lhp-course-meta p { margin: 0; flex: 1 1 360px; line-height: 1.5; }
+.lhp-course-meta__stats { display: inline-flex; flex-wrap: wrap; gap: 8px 14px; }
+.lhp-course-meta__stats strong { color: var(--ink); font-weight: 600; }
+.lhs-sidebar { background: var(--surface); border-left: 1px solid var(--line); }
+.lhs-sidebar__header { display: block; padding: 14px 16px 12px; border-bottom: 1px solid var(--line); }
+.lhs-sidebar__head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lhs-sidebar__course-title { margin: 0; font-size: 0.88rem; font-weight: 600; }
+.lhs-sidebar__progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+.lhs-sidebar__progress { margin-top: 6px; height: 4px; }
+.lhs-sidebar__sections { padding-bottom: 84px; }
+@media (max-width: 1024px) {
+  .lhp-workspace { grid-template-columns: 1fr; }
+  .lhp-main { padding: 14px 16px 28px; }
+  .lhp-header { padding: 0 14px; }
+  .lhp-header__progress { display: none; }
+}

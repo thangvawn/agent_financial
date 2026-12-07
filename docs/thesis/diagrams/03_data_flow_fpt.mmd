@@ -1,0 +1,26 @@
+sequenceDiagram
+    autonumber
+    actor ND as Người dùng
+    participant UI as Giao diện Phân tích
+    participant HUB as Dịch vụ Dữ liệu
+    participant QUANT as Lõi Định lượng & SHAP
+    participant AI as Trợ lý AI Kiểm chứng
+
+    ND->>UI: Chọn xem phân tích mã FPT
+    UI->>HUB: Yêu cầu dữ liệu giá, BCTC và tin tức FPT
+    alt Dữ liệu đệm còn hạn
+        HUB-->>UI: Trả snapshot kèm nhãn độ tươi
+    else Cần làm mới nền
+        HUB->>HUB: Tách luồng mạng ngoài giao dịch ghi
+        HUB-->>UI: Cập nhật dữ liệu mới từ bộ nhớ đệm
+    end
+
+    UI->>QUANT: Yêu cầu chỉ số rủi ro và đóng góp đặc trưng
+    QUANT-->>UI: Trả điểm rủi ro, trạng thái thị trường và Top-5 SHAP
+    UI-->>ND: Hiển thị biểu đồ, BCTC và bảng giải thích XAI
+
+    ND->>UI: Đặt câu hỏi phân tích FPT qua khung hội thoại
+    UI->>AI: Gửi truy vấn kèm ngữ cảnh số liệu FPT hiện tại
+    AI->>AI: Rà soát bằng chứng và từ chối suy diễn ngoài dữ liệu
+    AI-->>UI: Phát luồng câu trả lời trực tuyến (SSE) có dẫn chứng
+    UI-->>ND: Hiển thị nhận định minh bạch kèm nguồn đối chiếu

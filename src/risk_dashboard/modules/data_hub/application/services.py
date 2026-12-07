@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 from datetime import datetime, timezone
 from typing import Any
@@ -7,6 +8,8 @@ from typing import Any
 from risk_dashboard.modules.data_hub.application.global_market_feed import GlobalMarketFeedProducer
 from risk_dashboard.modules.data_hub.domain.entities import TopicPolicy, TopicSnapshot, utc_now_iso
 from risk_dashboard.modules.news_intelligence.application.services import NewsIntelligenceService
+
+logger = logging.getLogger(__name__)
 
 
 GLOBAL_TOPIC_POLICIES: tuple[TopicPolicy, ...] = (
@@ -195,7 +198,22 @@ class DataHubService:
                 refresh_crypto = getattr(producer, "refresh_crypto_in_background", None)
                 if callable(refresh_crypto):
                     refresh_crypto()
-        news_feed = NewsIntelligenceService().get_feed(limit=40) if topic in (None, "global:news:pulse") else {}
+        news_feed: dict[str, Any] = {}
+        if topic in (None, "global:news:pulse"):
+            news_service = NewsIntelligenceService()
+            try:
+                news_feed = news_service.get_feed(limit=40, allow_refresh=False)
+            except TypeError as exc:
+                if "allow_refresh" not in str(exc):
+                    raise
+                news_feed = news_service.get_feed(limit=40)
+            except Exception:
+                logger.warning("Failed reading cached news feed for global terminal", exc_info=True)
+                news_feed = {}
+            if not cache_only and news_feed.get("freshness") != "fresh":
+                refresh_bg = getattr(news_service, "refresh_in_background", None)
+                if callable(refresh_bg):
+                    refresh_bg()
         groups = feed.get("groups", {})
         payload_by_topic = {
             "global:indices": {"items": groups.get("indices", [])},

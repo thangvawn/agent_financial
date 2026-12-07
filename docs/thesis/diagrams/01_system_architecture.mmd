@@ -1,0 +1,29 @@
+flowchart LR
+    subgraph C1["1. Nguồn dữ liệu & Lưu trữ"]
+        direction TB
+        SRC["Nguồn bên ngoài\n(VNStock, VCI, Vĩ mô,\nRSS, Học liệu mở)"]
+        HUB["Thu thập & Chuẩn hóa\n(Lập lịch nền & Bộ nhớ đệm)"]
+        DB[("SQLite (WAL & FTS5)\n& Kho chuỗi thời gian")]
+        SRC --> HUB --> DB
+    end
+
+    subgraph C2["2. Lõi định lượng & Hệ đa tác tử"]
+        direction TB
+        QUANT["Lõi Định lượng & XAI\n(VAR, XGBoost, GARCH,\nHMM & TreeSHAP)"]
+        SIM["Mô phỏng & Kiểm định\n(Quanta DSL T+2.5\n& AutoQuant Holdout)"]
+        AGENT["Hệ Đa tác tử AI\n(Kiểm chứng LangGraph,\n5 Trợ lý SSE & Phòng 12 Tác tử)"]
+    end
+
+    subgraph C3["3. Cổng dịch vụ & Giao diện"]
+        direction TB
+        API["Cổng Dịch vụ HTTP / SSE\n(Xác thực, Bảo mật\n& Giới hạn tải)"]
+        UI["6 Không gian làm việc Web\n(Trang chủ, Học, BCTC,\nThị trường, Tin tức, Sim Lab)"]
+        API <--> UI
+    end
+
+    DB --> QUANT
+    DB --> SIM
+    DB --> AGENT
+    QUANT --> API
+    SIM --> API
+    AGENT --> API

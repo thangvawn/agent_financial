@@ -1,0 +1,58 @@
+erDiagram
+    direction TB
+    TAI_KHOAN {
+        string ma_tai_khoan PK
+        string email
+        string vai_tro
+        datetime ngay_tao
+    }
+    HOC_LIEU_TIEN_DO {
+        string ma_hoc_lieu PK
+        string loai_tai_lieu
+        string tieu_de
+        string trang_thai_duyet
+        float diem_kiem_tra
+    }
+    BAO_CAO_TAI_CHINH {
+        string ma_co_phieu PK
+        string ky_bao_cao PK
+        float doanh_thu
+        float loi_nhuan_sau_thue
+        float tong_tai_san
+    }
+    TIN_TUC_VI_MO {
+        string ma_ban_tin PK
+        string tieu_de
+        string nguon_tin
+        string cam_xuc
+        datetime thoi_diem
+    }
+    HOI_THOAI_AI {
+        string ma_phien PK
+        string loai_tro_ly
+        string ngu_canh
+        string cau_hoi
+        string cau_tra_loi
+    }
+    GIAO_DICH_GIAY {
+        string ma_lenh PK
+        string ma_co_phieu
+        int khoi_luong_lo_chan
+        float gia_khop
+        date phien_duoc_ban_T3
+    }
+    CHIEN_LUOC_BACKTEST {
+        string ma_chien_luoc PK
+        string ma_co_phieu
+        float loi_nhuan_ngoai_mau
+        float sharpe
+        float max_drawdown
+    }
+
+    TAI_KHOAN ||--o{ HOC_LIEU_TIEN_DO : "hoc_va_kiem_tra"
+    TAI_KHOAN ||--o{ HOI_THOAI_AI : "tuong_tac"
+    TAI_KHOAN ||--o{ GIAO_DICH_GIAY : "dat_lenh"
+    TAI_KHOAN ||--o{ CHIEN_LUOC_BACKTEST : "kiem_dinh"
+    BAO_CAO_TAI_CHINH ||--o{ HOI_THOAI_AI : "cung_cap_bang_chung"
+    TIN_TUC_VI_MO ||--o{ HOI_THOAI_AI : "lam_ngu_canh"
+    CHIEN_LUOC_BACKTEST ||--o{ GIAO_DICH_GIAY : "sinh_lenh_mau"

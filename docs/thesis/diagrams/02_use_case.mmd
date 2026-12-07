@@ -1,0 +1,35 @@
+flowchart LR
+    subgraph COL_A["Học tập & Phân tích Cơ bản"]
+        direction TB
+        G1["1. Trang chủ\n(Định hướng Onboarding,\nĐề xuất bước tiếp)"]
+        G2["2. Học viện Learn Hub\n(Sách, Video, Checkpoint,\nGia sư AI Socratic)"]
+        G3["3. Phân tích BCTC\n(BCTC đa kỳ, Tỷ số,\nChuyên gia BCTC)"]
+        G7["Quản trị & Kiểm duyệt\n(Quản lý học liệu, Chấm bài,\nGiám sát hệ thống)"]
+    end
+
+    subgraph ACTORS["Tác nhân"]
+        direction TB
+        SV(["Sinh viên /\nNgười học"])
+        NDT(["Nhà đầu tư\ncá nhân"])
+        GV(["Giảng viên /\nQuản trị viên"])
+    end
+
+    subgraph COL_B["Thị trường, Tin tức & Mô phỏng"]
+        direction TB
+        G4["4. Thị trường & Danh mục\n(Bản đồ nhiệt, Sàng lọc,\nTrợ lý Thị trường)"]
+        G5["5. Tin tức & Vĩ mô\n(Dòng tin chuẩn hóa,\nChuyên gia Tin tức)"]
+        G6["6. Simulation Lab\n(Giao dịch giấy, Backtest T+2.5,\nAutoQuant & Phòng 12 Tác tử)"]
+    end
+
+    G1 --- SV
+    G2 --- SV
+    G3 --- SV
+    SV --- G6
+
+    G3 --- NDT
+    NDT --- G4
+    NDT --- G5
+    NDT --- G6
+
+    G2 --- GV
+    G7 --- GV

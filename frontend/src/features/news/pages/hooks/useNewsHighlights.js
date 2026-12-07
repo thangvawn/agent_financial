@@ -16,7 +16,7 @@ function normalizePayload(payload, period) {
   }
 }
 
-export default function useNewsHighlights({ initialPeriod = 'day', limit = 8 } = {}) {
+export default function useNewsHighlights({ initialPeriod = 'day', limit = 8, enabled = true } = {}) {
   const [period, setPeriodState] = useState(PERIODS.has(initialPeriod) ? initialPeriod : 'day')
   const [payloads, setPayloads] = useState({})
   const [loading, setLoading] = useState(true)
@@ -53,9 +53,10 @@ export default function useNewsHighlights({ initialPeriod = 'day', limit = 8 } =
   }, [limit])
 
   useEffect(() => {
+    if (!enabled) return
     load(period)
     return () => { requestRef.current.controller?.abort(); requestRef.current.sequence += 1 }
-  }, [load, period])
+  }, [enabled, load, period])
 
   const setPeriod = useCallback((nextPeriod) => {
     if (PERIODS.has(nextPeriod)) {

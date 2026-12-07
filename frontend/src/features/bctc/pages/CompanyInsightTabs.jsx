@@ -229,7 +229,7 @@ export function AnalysisView({ workspace }) {
   const alerts = workspace?.quality?.alerts || []
   return <section className="bctc-insight-surface bctc-analysis-grid">
     <article className="bctc-analysis-panel"><header><Gauge /><div><strong>Sức khỏe tài chính</strong><span>Thang điểm định lượng 0–100</span></div></header><div className="bctc-health-list">{Object.entries(workspace?.health?.radar || {}).map(([key, value]) => <div key={key}><span>{({ profitability: 'Sinh lời', growth: 'Tăng trưởng', efficiency: 'Hiệu quả', liquidity: 'Thanh khoản', leverage: 'Đòn bẩy', cash_quality: 'Dòng tiền' })[key] || key}</span><i><b style={{ '--value': `${Math.max(0, Math.min(100, number(value) || 0))}%` }} /></i><strong>{Math.round(number(value) || 0)}</strong></div>)}</div></article>
-    <article className="bctc-analysis-panel"><header><AlertTriangle /><div><strong>Cảnh báo cần kiểm tra</strong><span>Suy ra từ BCTC, không phải khuyến nghị</span></div></header>{alerts.length ? <div className="bctc-alert-list">{alerts.map((alert) => <div key={alert.code}><AlertTriangle /><p><strong>{alert.title}</strong><span>{alert.detail}</span></p></div>)}</div> : <Unavailable compact title="Chưa kích hoạt cảnh báo" detail="Không đồng nghĩa doanh nghiệp không có rủi ro." />}</article>
+    <article className="bctc-analysis-panel"><header><AlertTriangle /><div><strong>Cảnh báo cần kiểm tra</strong></div></header>{alerts.length ? <div className="bctc-alert-list">{alerts.map((alert) => <div key={alert.code}><AlertTriangle /><p><strong>{alert.title}</strong><span>{alert.detail}</span></p></div>)}</div> : <Unavailable compact title="Chưa kích hoạt cảnh báo" detail="Chưa ghi nhận tín hiệu rủi ro nổi bật ở kỳ hiện tại." />}</article>
     {(workspace?.ratio_groups || []).map((group) => <article className="bctc-analysis-panel" key={group.key}><header><ShieldCheck /><div><strong>{group.label}</strong><span>Kỳ báo cáo mới nhất</span></div></header><div className="bctc-ratio-list">{group.metrics.map((metric) => <div key={metric.key}><span>{metric.label}</span><strong>{metric.value === null ? '—' : `${Number(metric.value).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}${metric.unit === '%' ? '%' : metric.unit === 'x' ? 'x' : ''}`}</strong></div>)}</div></article>)}
   </section>
 }
@@ -565,8 +565,6 @@ export function EvaluationView({ workspace, ticker }) {
       <div className="bctc-evaluation-summary">
         <span className="bctc-report-kicker">ĐÁNH GIÁ ĐA TIÊU CHÍ TOÀN DIỆN</span>
         <h2>{workspace?.company?.name || ticker}</h2>
-        <p>Tổng hợp sức khỏe tài chính, xu hướng cùng kỳ và vị thế tương đối với doanh nghiệp so sánh. Độ phủ dữ liệu {overall.coverage_pct ?? 0}% · độ tin cậy {({ high: 'cao', medium: 'trung bình', low: 'thấp' })[overall.confidence] || 'chưa xác định'}.</p>
-        <div className="bctc-evaluation-notice"><Scale />Đây là công cụ sàng lọc và học tập, không phải khuyến nghị mua hoặc bán.</div>
       </div>
     </header>
 
@@ -654,7 +652,7 @@ export function DocumentsView({ ticker, workspace, onImported }) {
     <article className="bctc-document-upload"><FileUp /><div><strong>Thêm báo cáo doanh nghiệp</strong><span>PDF, XLSX hoặc CSV · backend sẽ lưu nguồn và trích xuất khoản mục</span></div><button type="button" onClick={() => inputRef.current?.click()} disabled={uploadState.status === 'loading'}>{uploadState.status === 'loading' ? 'Đang xử lý…' : 'Chọn tài liệu'}</button><input ref={inputRef} type="file" accept=".pdf,.xlsx,.xls,.csv" hidden onChange={(event) => upload(event.target.files?.[0])} /></article>
     {uploadState.message && <div className={`bctc-upload-status is-${uploadState.status}`}>{uploadState.message}</div>}
     <article className="bctc-document-table"><header><Database /><div><strong>Kỳ dữ liệu đang lưu</strong><span>Nguồn {workspace?.data_provenance?.provider || '—'}</span></div></header><table><thead><tr><th>Kỳ báo cáo</th><th>Phạm vi</th><th>Trạng thái dữ liệu</th></tr></thead><tbody>{periods.map((period) => <tr key={period}><td>{period}</td><td>Hợp nhất</td><td><i />Đã chuẩn hóa</td></tr>)}</tbody></table></article>
-    <div className="bctc-source-warning"><AlertTriangle /><p><strong>Chưa kết nối kho công bố chính thức</strong><span>Cần hợp đồng hoặc connector HOSE/HNX/SSC để tự động tải PDF, nghị quyết và báo cáo kiểm toán. Hệ thống không giả lập liên kết tài liệu.</span></p></div>
+    {null}
   </section>
 }
 

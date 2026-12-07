@@ -83,3 +83,14 @@ mcp_config.json
 .mcp.json
 skills-lock.json
 *.pdf
+*.rar
+*.zip
+*.tar.gz
+*.docx
+*.pptx
+*.xlsx
+integrations/trading-office/ui/
+integrations/trading-office/tests/
+package.json
+package-lock.json
+

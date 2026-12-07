@@ -73,7 +73,7 @@ export default function DerivativesPanel() {
         <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--neg)' }}>Lỗi: {error}</div>
       ) : data?.freshness === 'unavailable' ? (
         <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--ink-muted)' }}>
-          Chưa nhận được quote phái sinh từ nguồn dữ liệu. Backend sẽ tự thử lại ở lần cập nhật tiếp theo.
+          Dữ liệu phái sinh đang được cập nhật.
           {data?.errors?.length ? <div style={{ fontSize: '11px', marginTop: '8px', color: 'var(--neg)' }}>Nguồn hiện không kết nối được.</div> : null}
         </div>
       ) : (

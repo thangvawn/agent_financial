@@ -72,7 +72,7 @@ export function finnhubEventInstantUtc(ev) {
 export function formatFinnhubEconTimeCell(ev) {
   const t = ev.time
   if (t == null || t === '') {
-    return { main: '—', utcLabel: null, vnLine: null, sub: 'Cả ngày' }
+    return { main: 'Chưa có giờ', utcLabel: null, vnLine: null, sub: '' }
   }
   const ms = finnhubEventInstantUtc(ev)
   if (!Number.isFinite(ms) || ms <= 0) {

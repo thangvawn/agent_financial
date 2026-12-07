@@ -1,6 +1,8 @@
 """Private Office bridge. Only the analysis API is exposed to Northstar accounts."""
 import hashlib
+import os
 import re
+import sys
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -10,9 +12,13 @@ import httpx
 
 from risk_dashboard.modules.auth.application.dependencies import resolve_principal
 from risk_dashboard.modules.auth.schemas.principal import AuthPrincipal
+from risk_dashboard.platform.database.config import project_root
 
 router = APIRouter(prefix="/simulation/office", tags=["Trading Office"])
-SOCKET = "/run/northstar-office/engine.sock"
+SOCKET = os.getenv("NORTHSTAR_OFFICE_SOCKET") or (
+    str(project_root() / ".local-dev/trading-office/engine.sock")
+    if sys.platform == "darwin" else "/run/northstar-office/engine.sock"
+)
 
 
 OfficeProvider = Literal["openai", "google", "anthropic", "deepseek"]
@@ -34,15 +40,35 @@ def room_id(account_id: str) -> str:
     return hashlib.sha256(("northstar-office-v1:"+account_id).encode()).hexdigest()
 
 
+_OFFICE_CLIENTS: dict[tuple[str, int], httpx.AsyncClient] = {}
+
+
+def _get_office_client() -> httpx.AsyncClient:
+    key = (SOCKET, id(httpx.AsyncHTTPTransport))
+    client = _OFFICE_CLIENTS.get(key)
+    if client is None or client.is_closed:
+        transport = httpx.AsyncHTTPTransport(uds=SOCKET)
+        client = httpx.AsyncClient(
+            transport=transport,
+            base_url="http://office",
+            timeout=20,
+            limits=httpx.Limits(max_connections=32, max_keepalive_connections=16),
+        )
+        _OFFICE_CLIENTS[key] = client
+    return client
+
+
 async def room_response(principal, path, *, method=None, payload=None, params=None):
-    transport = httpx.AsyncHTTPTransport(uds=SOCKET)
     try:
-        async with httpx.AsyncClient(transport=transport,base_url="http://office",timeout=20) as client:
-            r = await client.request(method or ("POST" if payload is not None else "GET"),
-                                     f"/rooms/{room_id(principal.account_id)}/{path}",
-                                     json=payload, params=params)
-            value = r.json()
-    except (httpx.RequestError,ValueError) as exc:
+        client = _get_office_client()
+        r = await client.request(
+            method or ("POST" if payload is not None else "GET"),
+            f"/rooms/{room_id(principal.account_id)}/{path}",
+            json=payload,
+            params=params,
+        )
+        value = r.json()
+    except (httpx.RequestError, ValueError) as exc:
         raise HTTPException(503, "Chưa kết nối được bộ chạy Trading Office.") from exc
     if r.status_code >= 500:
         raise HTTPException(503, "Trading Office tạm thời chưa xử lý được yêu cầu.")

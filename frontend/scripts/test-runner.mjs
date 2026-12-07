@@ -41,7 +41,7 @@ if (testFiles.length === 0) {
   process.exit(1)
 }
 
-const testStream = run({ files: testFiles })
+const testStream = run({ files: testFiles, concurrency: true })
 testStream.compose(spec).pipe(process.stdout)
 
 testStream.on('error', () => {

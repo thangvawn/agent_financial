@@ -1,6 +1,34 @@
-.news-workspace-tabs { display: flex; gap: 24px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
-.news-workspace-tabs a { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; color: var(--ink-muted); text-decoration: none; border-bottom: 2px solid transparent; font-size: 14px; }
-.news-workspace-tabs a[aria-current] { border-bottom-color: var(--accent); color: var(--ink); font-weight: 600; }
+.news-workspace-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  border-bottom: 0;
+}
+.news-workspace-tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  color: var(--ink-muted);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+  transition: color var(--t-fast) var(--ease), background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+.news-workspace-tabs a:hover {
+  color: var(--ink);
+  background: var(--surface-alt);
+}
+.news-workspace-tabs a[aria-current] {
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 500;
+}
 .social-desk { min-width: 0; max-width: 100%; }
 .social-desk :is(button, input, select) { font: inherit; font-size: 13px; }
 .social-desk button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--ink); background: var(--surface); cursor: pointer; }

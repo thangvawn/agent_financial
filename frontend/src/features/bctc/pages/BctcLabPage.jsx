@@ -4,7 +4,7 @@ import { useWorkbookModel } from '../hooks/useWorkbookModel'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight, BookOpen, ChevronDown, ChevronLeft, ClipboardList,
-  FileSpreadsheet, FileText, FolderOpen, Maximize2, Minimize2, PanelRightClose,
+  FileSpreadsheet, FileText, Maximize2, Minimize2, PanelRightClose,
   RefreshCw, Save, Search, Share2, SlidersHorizontal, Upload, X,
 } from 'lucide-react'
 import WorkbookTrends from './WorkbookTrends'
@@ -61,7 +61,7 @@ function WorkbookTable({ workspace, sheet, tab, unit, selectedCell, onSelectCell
     <div className="bcl-table-scroll" role="region" aria-label="Bảng số liệu theo kỳ" tabIndex={0}>
       <table className="bcl-table" style={{ '--periods': periods.length }}>
         <caption className="bcl-sr-only">{WORKBOOK_TABS.find(([key]) => key === tab)?.[1]}</caption>
-        <thead><tr><th scope="col">Chỉ tiêu</th>{periods.map(period =>
+        <thead><tr><th scope="col">Chỉ tiêu<small className="bcl-partial">{UNIT_LABELS[unit]}</small></th>{periods.map(period =>
           <th scope="col" key={period}>{periodLabel(period)}
             {mode !== 'actual' && periodKey(scenarioResult?.base?.period) === periodKey(period) &&
               <small className="bcl-partial">Dự phóng</small>}
@@ -77,7 +77,7 @@ function WorkbookTable({ workspace, sheet, tab, unit, selectedCell, onSelectCell
           const cellKey = `${key}:${period}`
           const selected = selectedCell === cellKey
           const value = values.get(period)
-          return <td key={period} className={selected ? 'is-selected' : ''}><button type="button" onClick={() => onSelectCell(cellKey, key, label, period, value, metricUnit)} aria-label={`${label} ${period}`} aria-pressed={selected} title={value == null ? 'Không có dữ liệu từ nguồn cho kỳ này; dấu — không có nghĩa là 0.' : undefined}>{formatNumber(value, unit, metricUnit)}</button></td>
+          return <td key={period} className={selected ? 'is-selected' : ''}><button type="button" onClick={() => onSelectCell(cellKey, key, label, period, value, metricUnit)} aria-label={`${label} ${period}`} aria-pressed={selected} title={[`${label} · ${periodLabel(period)}`, metricUnit === 'VND' ? UNIT_LABELS[unit] : metricUnit, workspace.data_provenance?.period_sources?.[period] || workspace.data_provenance?.provider, workspace.data_provenance?.period_fetched_at?.[period] || workspace.data_provenance?.fetched_at, value == null && 'Nguồn chưa cung cấp giá trị cho kỳ này'].filter(Boolean).join(' · ')}>{formatNumber(value, unit, metricUnit)}</button></td>
         })}
       </tr>
     })}
@@ -108,6 +108,8 @@ function TutorPanel({ workspace, selected, projection, formula, onFormulaChange,
     <h3>{selected.label}</h3>
     <div className="bcl-reading">{formatNumber(selected.value, unit, selected.unit)} <small>{selected.unit === 'VND' ? UNIT_LABELS[unit] : ''}</small></div>
     <p className="bcl-muted">{workspace.company.ticker} · {periodLabel(selected.period, workspace.controls?.partial_year_quarters)}</p>
+    <p className="bcl-muted">{sourceLabel(workspace.data_provenance?.period_sources?.[selected.period] || workspace.data_provenance?.provider)} · {workspace.data_provenance?.period_fetched_at?.[selected.period] || workspace.data_provenance?.fetched_at}</p>
+    {selected.value == null && <p className="bcl-muted">Nguồn chưa cung cấp giá trị cho kỳ này.</p>}
     <div className="bcl-formula-card"><span>Công thức chuẩn</span><code>{expected}</code></div>
     <label className="bcl-formula-field">Công thức của bạn
       <input value={formula} spellCheck={false} onChange={e => onFormulaChange(e.target.value)} />
@@ -146,7 +148,9 @@ function WhatIfPanel({ ticker, period, periods, coverage, onPeriodChange, scenar
 
 export default function BctcLabPage(props) {
   const workflow = useFinancialWorkflow()
-  const effectiveInitial = (workflow.activeTicker || props.initialTicker || 'HPG').toUpperCase()
+  const [tickerParam] = useState(() => new URLSearchParams(window.location.search).get('ticker') || '')
+  const linkedTicker = /^[A-Za-z0-9]{1,10}$/.test(tickerParam) ? tickerParam : ''
+  const effectiveInitial = (linkedTicker || workflow.activeTicker || props.initialTicker || 'HPG').toUpperCase()
   const scopeKey = `${props.sessionId || ''}:${effectiveInitial}`
   const viewport = useRef(null)
   const [fullscreen, setFullscreen] = useState(false)
@@ -282,6 +286,9 @@ function BctcLabWorkspace({ initialTicker = 'HPG', effectiveInitial, onBack, ses
     }
     if (symbol !== ticker) { changeData(); setTicker(symbol) }
     else if (status === 'error') refreshData()
+    const url = new URL(window.location.href)
+    url.searchParams.set('ticker', symbol)
+    window.history.replaceState(window.history.state, '', url)
   }
 
   async function saveModel() {
@@ -318,22 +325,24 @@ function BctcLabWorkspace({ initialTicker = 'HPG', effectiveInitial, onBack, ses
 
   const ready = status === 'ready'
   const coverage = workspace?.controls?.partial_year_quarters || {}
-  const currentTab = WORKBOOK_TABS.find(([key]) => key === activeTab) || WORKBOOK_TABS[0]
+  const [linkedTab, setLinkedTab] = useState(() => new URLSearchParams(window.location.search).get('tab'))
+  const currentTab = WORKBOOK_TABS.find(([key]) => key === (linkedTab || activeTab)) || WORKBOOK_TABS[0]
   const tab = currentTab[0]
   const isModel = tab === 'model'
   const isNotes = tab === 'notes'
   const sheet = useMemo(() => ready ? buildWorkbookSheet(workspace, tab, mode, scenarioResult) : null,
     [ready, workspace, tab, mode, scenarioResult])
   const periods = sheet?.periods || []
-  const fetchedAt = workspace?.data_provenance?.fetched_at
-  const date = fetchedAt ? new Date(fetchedAt) : null
-  const fetchedLabel = date && Number.isFinite(date.getTime()) ? date.toLocaleDateString('vi-VN') : ''
   function chooseTab(key) {
     if (isModel && key !== 'model' && scenarioStatus === 'loading') {
       scenarioRequest.current++
       setScenarioStatus('idle')
     }
+    setLinkedTab(null)
     setActiveTab(key)
+    const url = new URL(window.location.href)
+    url.searchParams.set('tab', key)
+    window.history.replaceState(window.history.state, '', url)
     resetSelection()
     setMode(key === 'model' && scenarioResult ? 'scenario' : 'actual')
   }
@@ -446,8 +455,6 @@ function BctcLabWorkspace({ initialTicker = 'HPG', effectiveInitial, onBack, ses
         <button type="button" onClick={() => setActiveView('analysis')}><ClipboardList size={17} /> Báo cáo chi tiết <ArrowRight size={15} /></button>
         <button type="button" onClick={() => setActiveView('practice')}><BookOpen size={17} /> Bài tập thực hành <ArrowRight size={15} /></button>
       </nav>}
-      {ready && <footer className="bcl-source"><FolderOpen size={14} /> {sourceLabel(workspace.data_provenance?.provider)}
-        {fetchedLabel && <span>· Lấy dữ liệu ngày {fetchedLabel}</span>}</footer>}
     </div>
   </main>
 }

@@ -60,3 +60,15 @@
   .news-highlight,
   .news-header__refresh { transition-duration: 0ms; }
 }
+
+@media (max-width: 899px) {
+  .news-feed__categories {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    padding: 6px 10px;
+  }
+  .news-feed__categories button { flex: 0 0 auto; }
+}

@@ -10,9 +10,10 @@ import './video-agent.css'
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D']
 
-function formatTime(seconds) {
-  const value = Math.max(0, Math.round(Number(seconds) || 0))
-  return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`
+const SOURCE_LABELS = {
+  youtube_captions: 'phụ đề YouTube',
+  provided: 'bản chép lời được cung cấp',
+  lesson_body: 'giáo trình',
 }
 
 export default function VideoLearningAgentPanel({ lessonId, lesson, sessionId, currentTimeSeconds = 0 }) {
@@ -25,7 +26,7 @@ export default function VideoLearningAgentPanel({ lessonId, lesson, sessionId, c
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
 
-  const sourceUrl = lesson?.video_url || null
+  const sourceUrl = /^https:\/\/(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\//i.test(lesson?.video_url || '') ? lesson.video_url : null
 
   const prepare = useCallback(async () => {
     if (!lessonId) return
@@ -108,12 +109,8 @@ export default function VideoLearningAgentPanel({ lessonId, lesson, sessionId, c
     <div className="lh-video-agent" role="region" aria-label="Video Learning Agent">
       <div className="lh-video-agent__intro">
         <div>
-          <span className="lh-video-agent__eyebrow">VIDEO LEARNING AGENT</span>
-          <h3>Học cùng transcript của video</h3>
-          <p>
-            Agent đọc transcript, tạo câu hỏi ngắn theo đúng nội dung và trả lời có mốc thời gian.
-            Mốc đang xem: <strong>{formatTime(currentTimeSeconds)}</strong>.
-          </p>
+          <h3>Hỏi theo tài liệu của bài</h3>
+          <p>Chọn một câu hỏi hoặc nhập chủ đề bạn muốn làm rõ.</p>
         </div>
         <button type="button" className="lhc-btn lhc-btn--outline" onClick={prepare} disabled={loading}>
           {loading ? 'Đang chuẩn bị…' : 'Chuẩn bị nội dung'}
@@ -122,7 +119,7 @@ export default function VideoLearningAgentPanel({ lessonId, lesson, sessionId, c
 
       {preparation ? (
         <div className="lh-video-agent__status" role="status">
-          <span>✓ Đã sẵn sàng từ {preparation.source === 'youtube_captions' ? 'phụ đề YouTube' : 'nội dung bài học'}</span>
+          <span>✓ Đã sẵn sàng từ {SOURCE_LABELS[preparation.source] || 'tài liệu'}</span>
           <span>{preparation.segment_count} đoạn · {preparation.quiz_count} câu hỏi</span>
           {preparation.warnings?.map((warning) => <small key={warning}>⚠ {warning}</small>)}
         </div>
@@ -169,7 +166,7 @@ export default function VideoLearningAgentPanel({ lessonId, lesson, sessionId, c
         </section>
 
         <section className="lh-video-agent__card">
-          <div className="lh-video-agent__card-head"><div><span className="lh-video-agent__number">02</span><h4>Hỏi theo mốc đang xem</h4></div></div>
+          <div className="lh-video-agent__card-head"><div><span className="lh-video-agent__number">02</span><h4>Hỏi về bài học</h4></div></div>
           <form onSubmit={ask}>
             <textarea value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Ví dụ: Vì sao dòng tiền quan trọng ở đoạn này?" maxLength={1000} rows={4} />
             <button type="submit" className="lhc-btn lhc-btn--primary" disabled={loading || !question.trim()}>Hỏi agent</button>
@@ -177,7 +174,7 @@ export default function VideoLearningAgentPanel({ lessonId, lesson, sessionId, c
           {answer ? (
             <div className="lh-video-agent__answer" role="status">
               <p>{answer.answer}</p>
-              {answer.citations?.length ? <div className="lh-video-agent__citations">{answer.citations.map((citation) => <span key={citation.segment_id}>◷ {citation.label}</span>)}</div> : null}
+              {answer.citations?.length ? <div className="lh-video-agent__citations">{answer.citations.map((citation) => <span key={citation.segment_id}>{citation.start_seconds != null ? '◷ ' : ''}{citation.label}</span>)}</div> : null}
               {answer.limitations?.map((limitation) => <small key={limitation}>⚠ {limitation}</small>)}
             </div>
           ) : null}

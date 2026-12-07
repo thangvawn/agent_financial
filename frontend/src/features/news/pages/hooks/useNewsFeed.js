@@ -51,9 +51,8 @@ export default function useNewsFeed(filters) {
   }, [key])
 
   useEffect(() => {
-    const timer = setTimeout(() => load(), 250)
+    void load()
     return () => {
-      clearTimeout(timer)
       request.current.controller?.abort()
       request.current.controller = null
       request.current.sequence += 1

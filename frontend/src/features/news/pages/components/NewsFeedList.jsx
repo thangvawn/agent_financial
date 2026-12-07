@@ -19,7 +19,6 @@ const CATEGORIES = Object.keys(CATEGORY_MAP)
 
 export default function NewsFeedList({
   articles,
-  feedArticles,
   activeArticleId,
   onSelectArticle,
   category,
@@ -36,11 +35,8 @@ export default function NewsFeedList({
   return (
     <section className="news-feed" aria-busy={loading}>
       <header className="news-feed__header">
-        <div>
-          <h2>Dòng tin</h2>
-          <p>{feedArticles.length}/{total} tin đang hiển thị</p>
-        </div>
-        <span data-loading={loading}>{loading ? 'Đang tải…' : `${total} tin phù hợp`}</span>
+        <h2>Dòng tin</h2>
+        <span data-loading={loading}>{loading ? 'Đang tải…' : `${articles.length}/${total} tin`}</span>
       </header>
 
       <div className="news-feed__categories" aria-label="Danh mục tin tức">
@@ -62,12 +58,13 @@ export default function NewsFeedList({
           <p className="news-feed__notice">Không tìm thấy tin tức phù hợp với bộ lọc hiện tại.</p>
         ) : null}
 
-        {feedArticles.map((article) => (
+        {articles.map((article) => (
           <button
             key={article.article_id}
             type="button"
             className={`news-feed__item${article.article_id === activeArticleId ? ' is-active' : ''}`}
-            onClick={() => onSelectArticle(article.article_id)}
+            aria-current={article.article_id === activeArticleId ? 'true' : undefined}
+            onClick={() => onSelectArticle(article)}
           >
             <strong>{article.headline || article.title || 'Không có tiêu đề'}</strong>
             <span className="news-feed__meta">

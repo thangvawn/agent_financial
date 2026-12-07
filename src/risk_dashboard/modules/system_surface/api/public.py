@@ -11,13 +11,6 @@ from fastapi.responses import FileResponse, HTMLResponse
 
 from risk_dashboard.app.config.settings import get_settings
 from risk_dashboard.data import cross_asset_prices as cross_asset_prices_mod
-from risk_dashboard.engines.quant.advanced_engine import (
-    compute_garch_volatility,
-    compute_market_regime,
-    optimize_portfolio_allocation,
-)
-from risk_dashboard.engines.quant.eod_pipeline import _get_cached_trained_model
-from risk_dashboard.engines.quant.xgb_engine import predict_decision_scores, predict_horizons, prepare_features
 from risk_dashboard.platform.model_runtime.registry import model_runtime_health
 from risk_dashboard.platform.runtime.panel_store import (
     PanelUnavailableError,
@@ -193,6 +186,13 @@ def dashboard_history(limit: int = 150):
     if panel.empty:
         return {"data": []}
 
+    from risk_dashboard.engines.quant.eod_pipeline import _get_cached_trained_model
+    from risk_dashboard.engines.quant.xgb_engine import (
+        predict_decision_scores,
+        predict_horizons,
+        prepare_features,
+    )
+
     df = panel.copy()
     df["date"] = pd.to_datetime(df["date"])
     df = df.sort_values("date")
@@ -254,6 +254,14 @@ def dashboard_live():
     last_row["vn_index"] = current_vn_index
     last_row["date"] = pd.to_datetime(market_time, unit="s")
     df = pd.concat([df, pd.DataFrame([last_row])], ignore_index=True)
+
+    from risk_dashboard.engines.quant.advanced_engine import (
+        compute_garch_volatility,
+        compute_market_regime,
+        optimize_portfolio_allocation,
+    )
+    from risk_dashboard.engines.quant.eod_pipeline import _get_cached_trained_model
+    from risk_dashboard.engines.quant.xgb_engine import predict_horizons, prepare_features
 
     trained_model, _ = _get_cached_trained_model(
         df, df["date"].max(), "skhgb-v4-hybrid", None, None, None

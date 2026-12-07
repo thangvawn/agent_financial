@@ -78,7 +78,8 @@ def _pro_lab_local_test_open() -> bool:
 def _has_admin_or_pro_access(request: Request, path: str, secret: str) -> tuple[bool | None, str]:
     """Fail-closed gate for /admin/trading-lab, /admin/pro-lab, and /api/v1/pro/*."""
     api_key_ok = bool(secret) and _secrets_match(request.headers.get("X-API-Key", ""), secret)
-    token = get_token_scopes(request.headers.get("X-Access-Token", "").strip())
+    raw_token = request.headers.get("X-Access-Token", "").strip()
+    token = get_token_scopes(raw_token) if raw_token else None
     lab = os.getenv("ADMIN_TRADING_LAB_KEY", "").strip()
     provided_lab = request.headers.get("X-Admin-Trading-Lab-Key", "").strip()
     if path.startswith("/admin/trading-lab"):
@@ -102,7 +103,7 @@ def _has_admin_or_pro_access(request: Request, path: str, secret: str) -> tuple[
 
 _KNOWN_ADMIN_PREFIXES = (
     "/admin/cms", "/admin/trust-safety", "/admin/analytics",
-    "/admin/internal-ops", "/admin/load-panel", "/admin/learning-cms",
+    "/admin/load-panel", "/admin/learning-cms",
 )
 
 

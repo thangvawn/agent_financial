@@ -1,0 +1,83 @@
+[
+  {
+    "filename": "01_home_dashboard.png",
+    "outPath": "/Users/mac/Documents/Agent_DATN/docs/thesis/assets/screenshots/01_home_dashboard.png",
+    "sizeBytes": 2233051,
+    "sizeKb": "2180.7",
+    "path": "/home",
+    "textLen": 5568,
+    "title": "Mở góc nhìn.Hiểu bản chất."
+  },
+  {
+    "filename": "02_market_heatmap.png",
+    "outPath": "/Users/mac/Documents/Agent_DATN/docs/thesis/assets/screenshots/02_market_heatmap.png",
+    "sizeBytes": 835551,
+    "sizeKb": "816.0",
+    "path": "/markets",
+    "textLen": 9846,
+    "title": "Bản đồ thị trường"
+  },
+  {
+    "filename": "03_bctc_analysis.png",
+    "outPath": "/Users/mac/Documents/Agent_DATN/docs/thesis/assets/screenshots/03_bctc_analysis.png",
+    "sizeBytes": 381592,
+    "sizeKb": "372.6",
+    "path": "/bctc",
+    "textLen": 1800,
+    "title": "Báo cáo tài chính"
+  },
+  {
+    "filename": "04_learn_hub.png",
+    "outPath": "/Users/mac/Documents/Agent_DATN/docs/thesis/assets/screenshots/04_learn_hub.png",
+    "sizeBytes": 2166621,
+    "sizeKb": "2115.8",
+    "path": "/learn",
+    "textLen": 2460,
+    "title": "Khóa học"
+  },
+  {
+    "filename": "05_news_intelligence.png",
+    "outPath": "/Users/mac/Documents/Agent_DATN/docs/thesis/assets/screenshots/05_news_intelligence.png",
+    "sizeBytes": 420368,
+    "sizeKb": "410.5",
+    "path": "/news",
+    "textLen": 5379,
+    "title": "Tin nổi bật toàn cầu"
+  },
+  {
+    "filename": "06_simlab_paper_trading.png",
+    "outPath": "/Users/mac/Documents/Agent_DATN/docs/thesis/assets/screenshots/06_simlab_paper_trading.png",
+    "sizeBytes": 385157,
+    "sizeKb": "376.1",
+    "path": "/simulation-lab?mode=paper",
+    "textLen": 890,
+    "title": "Northstar Finance Lab"
+  },
+  {
+    "filename": "07_simlab_quanta_studio.png",
+    "outPath": "/Users/mac/Documents/Agent_DATN/docs/thesis/assets/screenshots/07_simlab_quanta_studio.png",
+    "sizeBytes": 580887,
+    "sizeKb": "567.3",
+    "path": "/simulation-lab?mode=studio",
+    "textLen": 885,
+    "title": "Northstar Finance Lab"
+  },
+  {
+    "filename": "08_simlab_autoquant.png",
+    "outPath": "/Users/mac/Documents/Agent_DATN/docs/thesis/assets/screenshots/08_simlab_autoquant.png",
+    "sizeBytes": 388583,
+    "sizeKb": "379.5",
+    "path": "/simulation-lab?mode=research",
+    "textLen": 3230,
+    "title": "Nghiên cứu chiến lược"
+  },
+  {
+    "filename": "09_ai_specialist_chat.png",
+    "outPath": "/Users/mac/Documents/Agent_DATN/docs/thesis/assets/screenshots/09_ai_specialist_chat.png",
+    "sizeBytes": 531323,
+    "sizeKb": "518.9",
+    "path": "/bctc",
+    "textLen": 4216,
+    "title": "Báo cáo tài chính"
+  }
+]

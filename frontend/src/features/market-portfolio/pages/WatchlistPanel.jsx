@@ -104,7 +104,7 @@ export default function WatchlistPanel({ sessionId }) {
         <div>
           <span className="mp-watchlist-head__eyebrow">MARKET / WATCHLIST</span>
           <h2>Watchlist</h2>
-          <p>Theo dõi cổ phiếu, chỉ số, ngoại hối, tài sản số, hàng hóa và phái sinh.</p>
+          {null}
         </div>
         <span className="mp-watchlist-head__count">{items.length} mã</span>
       </header>

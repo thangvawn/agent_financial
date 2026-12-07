@@ -14,7 +14,6 @@ from risk_dashboard.app.registry.product_domains import (
 )
 from risk_dashboard.modules.analytics_monitoring.module import module as analytics_monitoring_module
 from risk_dashboard.modules.admin_cms.module import module as admin_cms_module
-from risk_dashboard.modules.internal_ops.module import module as internal_ops_module
 from risk_dashboard.modules.agentic_core.module import module as agentic_core_module
 from risk_dashboard.modules.ai_tutor.module import module as ai_tutor_module
 from risk_dashboard.modules.auth.module import module as auth_module
@@ -22,7 +21,6 @@ from risk_dashboard.modules.data_hub.module import module as data_hub_module
 from risk_dashboard.modules.financials_product.module import module as financials_product_module
 from risk_dashboard.modules.home_onboarding.module import module as home_module
 from risk_dashboard.modules.learning.module import module as learning_module
-from risk_dashboard.modules.legacy_gate.module import module as legacy_gate_module
 from risk_dashboard.modules.market_portfolio.module import module as market_portfolio_module
 from risk_dashboard.modules.news_intelligence.module import module as news_intelligence_module
 from risk_dashboard.modules.pro_lab.module import module as simulation_lab_module
@@ -44,13 +42,11 @@ def get_registered_modules() -> tuple[ModuleDefinition, ...]:
     return (
         # Platform
         system_surface_module,
-        legacy_gate_module,
         quant_risk_module,
         auth_module,
         analytics_monitoring_module,
         trust_safety_module,
         admin_cms_module,
-        internal_ops_module,
         # Product domains
         agentic_core_module,
         ai_tutor_module,

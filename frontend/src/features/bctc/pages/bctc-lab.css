@@ -226,3 +226,7 @@ body:has(.bcl-viewport.is-expanded) { overflow: hidden; }
   .bcl-tools summary { min-width: 40px; }
   .bcl-tools summary span, .bcl-tools summary svg:last-child { display: none; }
 }
+
+.bcl-publications { margin: 8px 0; font-size: 13px; color: var(--ink-muted); }
+.bcl-publications summary { cursor: pointer; }
+.bcl-publications ul { max-height: 220px; overflow: auto; padding-inline-start: 20px; }

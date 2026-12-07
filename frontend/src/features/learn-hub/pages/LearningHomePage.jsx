@@ -2,7 +2,8 @@ import { resolveLearningTarget } from '../content/newsLessonLinks'
 import { useAccountId } from '../../../shared/auth/accountContext'
 import { useEffect, useMemo, useState } from 'react'
 
-import { DEMO_COURSES, filterCourses, normalizeDbCourse } from '../content/courseCatalogData'
+import { useCourseProgress } from '../hooks/useCourseProgress'
+import { DEMO_COURSES, getAllLessons, filterCourses, normalizeDbCourse } from '../content/courseCatalogData'
 import { useCourseBookmarks } from '../hooks/useCourseBookmarks'
 import { fetchLearningCatalog } from '../services/learningApi'
 import { BookReaderWorkspace } from './BookReaderWorkspace'
@@ -18,28 +19,15 @@ import CourseSectionHeader from './CourseSectionHeader'
 import LearningTopControls from './LearningTopControls'
 import { LEARN_SUBTABS } from '../content/learnSubTabs'
 import { AgentRunPanel } from '../../../shared/agentic/AgentRunPanel'
+import SpecialistChat from '../../../shared/agentic/SpecialistChat'
 import './learn-hub.css'
 import './learn-hub-catalog.css'
 import './learn-subtabs.css'
 
-function progressKey(sessionId) {
-  return `northstar.learn-hub.progress:${sessionId || 'anonymous'}`
-}
-
-function readAllProgress(sessionId) {
-  try { return JSON.parse(localStorage.getItem(progressKey(sessionId)) || '{}') } catch { return {} }
-}
-
-function getCourseProgress(courseId, totalLessons, sessionId) {
-  const saved = readAllProgress(sessionId)
-  const done = (saved[courseId] || []).length
-  if (!done) return null
-  return { pct: totalLessons > 0 ? (done / totalLessons) * 100 : 0 }
-}
-
 export default function LearningHomePage({ sessionId, onBack, initialSubTab = 'courses', initialSearch = '' }) {
   const accountId = useAccountId()
-  const [activeSubTab, setActiveSubTab] = useState(() => LEARN_SUBTABS.find(tab => tab.id === initialSubTab)?.id ?? 'courses')
+  const progress = useCourseProgress(accountId, sessionId)
+  const [activeSubTab, setActiveSubTab] = useState(() => LEARN_SUBTABS.find(tab => tab.id === (new URLSearchParams(window.location.search).get('tab') || initialSubTab))?.id ?? 'courses')
   const [search, setSearch] = useState(initialSearch)
   const [difficulty, setDifficulty] = useState('all')
   const [sortBy, setSortBy] = useState('latest')
@@ -65,11 +53,7 @@ export default function LearningHomePage({ sessionId, onBack, initialSubTab = 'c
         if (cancelled) return
         if (Array.isArray(res?.items) && res.items.length > 0) {
           const normalized = res.items.map(normalizeDbCourse)
-          const dbIds = new Set(
-            normalized.flatMap((c) => [c.course_id, c.external_id, c.code].filter(Boolean))
-          )
-          const extras = DEMO_COURSES.filter((c) => !dbIds.has(c.course_id))
-          setDbCourses([...extras, ...normalized])
+          setDbCourses(normalized)
         } else {
           setDbCourses(DEMO_COURSES)
         }
@@ -100,7 +84,7 @@ export default function LearningHomePage({ sessionId, onBack, initialSubTab = 'c
   }, [allCourses, search, difficulty, sortBy, bookmarks])
 
   const selectedCourse = useMemo(
-    () => (activeCourseId ? allCourses.find((c) => c.course_id === activeCourseId) || null : null),
+    () => (activeCourseId ? allCourses.find((c) => (c.course_id === activeCourseId || c.external_id === activeCourseId)) || null : null),
     [activeCourseId, allCourses]
   )
 
@@ -118,7 +102,7 @@ export default function LearningHomePage({ sessionId, onBack, initialSubTab = 'c
 
   if (activeCourseId) {
     return <CoursePlayerPage key={`${activeCourseId}:${deepLink?.lesson.lesson_id || ''}`} courseId={activeCourseId}
-      course={deepLink?.course || selectedCourse} initialLessonId={deepLink?.lesson.lesson_id} sessionId={sessionId}
+      course={selectedCourse || deepLink?.course} initialLessonId={deepLink?.lesson.lesson_id} sessionId={sessionId} progress={progress}
       onBack={() => { setActiveCourseId(null); setDeepLink(null); window.history.replaceState(window.history.state, '', window.location.pathname) }} />
   }
 
@@ -143,6 +127,11 @@ export default function LearningHomePage({ sessionId, onBack, initialSubTab = 'c
         {content}
       </div>
       {showUpload && <UploadDocumentDialog onClose={()=>setShowUpload(false)} onUpload={library.upload} onAdded={()=>setActiveSubTab('shelf')}/>}
+      <SpecialistChat
+        bubbleOnly
+        key={sessionId} agent="learn" sessionId={sessionId} caption={selectedCourse?.title || 'Học viện Northstar'}
+        context={{ subtab: activeSubTab, course_id: activeCourseId || '', courses: allCourses.slice(0, 30).map((c) => ({ title: c.title, difficulty: c.difficulty, lesson_count: c.lesson_count, instructor: c.instructor, description: String(c.description || '').slice(0, 120) })) }}
+      />
     </section>
     {activeBook && <BookReaderWorkspace key={`${accountId}:${activeBook.library_id || activeBook.book_id || activeBook.paper_id}`} book={toReadableBook(activeBook)} sessionId={sessionId} library={library} onClose={() => setActiveBook(null)} />}
     </>
@@ -151,6 +140,7 @@ export default function LearningHomePage({ sessionId, onBack, initialSubTab = 'c
   return renderHub(<>
         {activeSubTab === 'courses' ? (
           <div className="lh-catalog-container">
+            {null}
             <CourseSectionHeader count={filteredCourses.length} sortBy={sortBy} onSortChange={setSortBy} />
             {filteredCourses.length === 0 ? (
               <div className="lh-empty-state">
@@ -165,8 +155,12 @@ export default function LearningHomePage({ sessionId, onBack, initialSubTab = 'c
                   <CourseCard
                     key={course.course_id}
                     course={course}
-                    progress={getCourseProgress(course.course_id, course.lesson_count, sessionId)}
-                    onClick={setActiveCourseId}
+                    progress={{ pct: 100 * getAllLessons(course).filter(lesson => progress.completed.has(lesson.lesson_id)).length / (course.lesson_count || 1) }}
+                    onClick={() => {
+                      setActiveCourseId(course.course_id)
+                      const params = new URLSearchParams({ course: course.external_id || course.course_id })
+                      window.history.replaceState(window.history.state, '', window.location.pathname + '?' + params)
+                    }}
                     isBookmarked={bookmarks.includes(course.course_id)}
                     onToggleBookmark={toggleBookmark}
                   />

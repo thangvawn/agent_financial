@@ -1,8 +1,5 @@
 from __future__ import annotations
 
-import pandas as pd
-
-from risk_dashboard.engines.quant.var_engine import fit_var_summary, var_impulse_note
 from risk_dashboard.modules.agentic_core.application.tool_registry import get_default_tool_registry
 from risk_dashboard.modules.agentic_core.domain.tools import RiskClass, ToolGrant, ToolManifest
 
@@ -26,6 +23,10 @@ class QuantRiskReadOnlyTool:
         self.manifest = manifest
 
     async def execute(self, grant: ToolGrant) -> dict[str, str]:
+        import pandas as pd
+
+        from risk_dashboard.engines.quant.var_engine import fit_var_summary, var_impulse_note
+
         df = pd.DataFrame(
             {
                 "vn_index": [1200.0 + (i * 1.5) + (i % 3) for i in range(30)],

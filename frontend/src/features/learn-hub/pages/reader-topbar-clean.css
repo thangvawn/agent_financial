@@ -1,0 +1,157 @@
+/* Clean single-row 54px BookReader header & reading popover */
+.br-studio .br-top {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  height: 54px;
+  min-height: 54px;
+  padding: 0 16px;
+  background: var(--studio-panel, var(--surface)) !important;
+  border-bottom: 1px solid var(--studio-border, var(--line)) !important;
+}
+.br-top__left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.br-studio .br-top__back {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+.br-studio .br-top__title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--studio-ink, var(--ink));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.br-studio .br-top__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.br-studio .br-top__actions .br-btn,
+.br-studio .br-more-menu > summary {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.br-studio .br-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border: 1px solid var(--studio-border, var(--line));
+  border-radius: 999px;
+  background: var(--studio-panel-raised, var(--surface-alt));
+  gap: 2px;
+}
+.br-studio .br-switch button {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--studio-muted, var(--ink-muted));
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.br-studio .br-switch button.is-on {
+  background: var(--accent, #0d9488);
+  color: var(--accent-ink, #fff);
+}
+.br-studio .pl-reading-tools {
+  position: relative;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+.br-reading-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 60;
+  width: 280px;
+  padding: 12px;
+  border: 1px solid var(--studio-border, var(--line));
+  border-radius: 12px;
+  background: var(--studio-panel, var(--surface));
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
+  display: grid;
+  gap: 10px;
+  font-size: 0.8rem;
+}
+.br-reading-popover label,
+.br-reading-popover form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.br-reading-popover select,
+.br-reading-popover input {
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--studio-border, var(--line));
+  background: var(--studio-panel-raised, var(--surface-alt));
+  color: inherit;
+  font: inherit;
+}
+.br-reading-popover input { width: 72px; }
+.br-more-menu { position: relative; }
+.br-more-menu > summary { list-style: none; width: 32px; justify-content: center; padding: 0; cursor: pointer; }
+.br-more-menu > summary::-webkit-details-marker { display: none; }
+.br-more-menu__list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 60;
+  min-width: 170px;
+  padding: 6px;
+  border: 1px solid var(--studio-border, var(--line));
+  border-radius: 12px;
+  background: var(--studio-panel, var(--surface));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.br-more-menu__list :is(button, a) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.78rem;
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+}
+.br-more-menu__list :is(button, a):hover { background: var(--studio-panel-raised, var(--surface-alt)); }
+@media (max-width: 960px) {
+  .br-studio .br-top { grid-template-columns: 1fr auto; height: auto; padding: 8px 12px; gap: 8px; }
+  .br-studio .br-switch { grid-column: 1 / -1; justify-self: start; }
+}

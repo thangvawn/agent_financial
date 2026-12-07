@@ -58,7 +58,7 @@ export default function HomeProductPreview({ preview, ticker, sample, onOpenLear
           </div>}
           <div className="ns-workbench__footer">
             <span><Check size={14} aria-hidden="true" />{id === 'bctc' ? 'Đối chiếu nguồn & kỳ báo cáo' : 'Học → Tự kiểm tra → Thực hành'}</span>
-            <button type="button" className="ns-product__link" onClick={id === 'bctc' ? onOpenBctc : onOpenLearning}>{id === 'bctc' ? 'Mở BCTC Lab' : id === 'learn' ? 'Mở Learn Hub' : 'Học cùng gia sư AI'}<ArrowRight size={15} aria-hidden="true" /></button>
+            <button type="button" className="ns-product__link" onClick={id === 'bctc' ? onOpenBctc : () => onOpenLearning('bctc-301')}>{id === 'bctc' ? 'Mở BCTC Lab' : id === 'learn' ? 'Mở Learn Hub' : 'Học cùng gia sư AI'}<ArrowRight size={15} aria-hidden="true" /></button>
           </div>
         </div>
         <aside className="ns-insight-card" aria-label={id === 'bctc' ? 'Ba nguồn để đối chiếu' : id === 'learn' ? 'Checkpoint minh họa' : 'Ghi chú minh họa'}>
@@ -66,7 +66,6 @@ export default function HomeProductPreview({ preview, ticker, sample, onOpenLear
           {id === 'bctc' ? <><h4>Một con số.<br />Ba nguồn kiểm chứng.</h4><div className="ns-source-pages" aria-hidden="true"><span><i />Cân đối</span><span><i />Kết quả</span><span><i />Dòng tiền</span></div><p>Liên kết bảng cân đối, kết quả kinh doanh và lưu chuyển tiền tệ.</p></> : id === 'learn' ? <><h4>Hiểu rồi?<br />Thử giải thích.</h4><p>Doanh thu tăng, nhưng khách hàng đã thanh toán chưa?</p><span className="ns-insight-card__annotation">Đối chiếu khoản phải thu →</span></> : <><h4>Điều cần<br />kiểm chứng.</h4><p>{ticker === 'VCB' ? 'NIM, CASA và dự phòng rủi ro tín dụng.' : 'So sánh CFO với LNST. Đọc biến động khoản phải thu.'}</p><span className="ns-insight-card__annotation">Ghi chú cá nhân / A4</span></>}
         </aside>
       </div>}
-      <p className="ns-product__disclosure">{id === 'bctc' ? 'Số liệu minh họa, không cập nhật trực tiếp. Đối chiếu nguồn và kỳ báo cáo trong BCTC Lab.' : id === 'learn' ? 'Học lý thuyết, trả lời checkpoint rồi đối chiếu với doanh nghiệp.' : 'Câu hỏi minh họa. Mở không gian học tập để trao đổi với gia sư AI.'}</p>
     </div>
     )
   })

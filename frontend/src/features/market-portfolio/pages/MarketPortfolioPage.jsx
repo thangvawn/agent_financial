@@ -6,8 +6,6 @@ import {
   Activity,
   Layers,
   Bitcoin,
-  Wheat,
-  Globe2,
   FileText,
   Briefcase,
   LockKeyhole,
@@ -19,7 +17,7 @@ import TradePanel from './TradePanel'
 import WatchlistPanel from './WatchlistPanel'
 import DerivativesPanel from './DerivativesPanel'
 import CryptoPanel from './CryptoPanel'
-import CommoditiesPanel from './CommoditiesPanel'
+import SpecialistChat from '../../../shared/agentic/SpecialistChat'
 import './market-portfolio-panels.css'
 
 const TABS = [
@@ -27,10 +25,8 @@ const TABS = [
   { id: 'co_phieu', label: 'Cổ phiếu', icon: TrendingUp, group: 'main' },
   { id: 'watchlist', label: 'Watchlist', icon: Star, group: 'main' },
   { id: 'chi_so', label: 'Chỉ số', icon: Activity, group: 'main' },
-  { id: 'ngoai_te', label: 'Ngoại hối', icon: Globe2, group: 'main' },
   { id: 'phai_sinh', label: 'Phái sinh', icon: Layers, group: 'main' },
   { id: 'tai_san_so', label: 'Tài sản số', icon: Bitcoin, group: 'main' },
-  { id: 'hang_hoa', label: 'Hàng hóa', icon: Wheat, group: 'main' },
   { id: 'lenh_giay', label: 'Lệnh giấy', icon: FileText, group: 'utility' },
   { id: 'danh_muc', label: 'Danh mục', icon: Briefcase, group: 'utility' },
 ]
@@ -59,8 +55,8 @@ export default function MarketPortfolioPage({ sessionId, onOpenProLab, onOpenNew
   const needsSession = ['watchlist', 'lenh_giay', 'danh_muc'].includes(tab)
   const sessionMissing = needsSession && !sessionId
 
-  const isTerminalTab = ['tong_quan', 'co_phieu', 'chi_so', 'ngoai_te'].includes(tab)
-  const terminalActiveTab = tab === 'tong_quan' ? 'market_overview' : tab === 'chi_so' ? 'indices' : tab === 'ngoai_te' ? 'fx' : 'dashboard'
+  const isTerminalTab = ['tong_quan', 'co_phieu', 'chi_so'].includes(tab)
+  const terminalActiveTab = tab === 'tong_quan' ? 'market_overview' : tab === 'chi_so' ? 'indices' : 'dashboard'
 
   const otherBody = useMemo(() => {
     if (sessionMissing) {
@@ -81,7 +77,6 @@ export default function MarketPortfolioPage({ sessionId, onOpenProLab, onOpenNew
     if (tab === 'danh_muc') return <PortfolioPanel sessionId={sessionId} />
     if (tab === 'phai_sinh') return <DerivativesPanel />
     if (tab === 'tai_san_so') return <CryptoPanel />
-    if (tab === 'hang_hoa') return <CommoditiesPanel />
     return null
   }, [tab, sessionId, sessionMissing, onOpenLogin])
 
@@ -139,6 +134,14 @@ export default function MarketPortfolioPage({ sessionId, onOpenProLab, onOpenNew
           )
         })}
       </div>
+      <SpecialistChat
+        hideBubble
+        key={sessionId || 'guest'}
+        agent="market"
+        sessionId={sessionId}
+        context={{ tab }}
+        caption="Thị trường & Danh mục"
+      />
 
       </div>
 

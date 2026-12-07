@@ -1,26 +1,67 @@
-import { ChevronDown, SlidersHorizontal, Search, Sparkles } from 'lucide-react'
-import { POPULAR_TICKERS } from '../../content/simulationTickers'
+import { Check, Columns2, Share2, SlidersHorizontal, Sparkles } from 'lucide-react'
+import TickerCombobox from './TickerCombobox'
 
-export default function SimLabHeader({ ticker, onChoose, interval, onInterval, quantOpen, onToggleQuant, onDesign, children }) {
-  const symbols = POPULAR_TICKERS.includes(ticker) ? POPULAR_TICKERS : [ticker, ...POPULAR_TICKERS]
+const INTERVALS = [
+  ['1h', '1H'],
+  ['1d', '1D'],
+  ['1wk', '1W'],
+]
+
+export default function SimLabHeader({
+  ticker, onChoose, interval, onInterval, quantOpen, onToggleQuant,
+  onDesign, splitView = false, onToggleSplit, onShare, shareCopied = false, children,
+}) {
   return (
     <header className="pt-toolbar" aria-label="Thanh điều khiển Simulation Lab">
-      <button type="button" className="pt-quant-toggle" aria-label="Mở hoặc đóng Quant" aria-pressed={quantOpen} onClick={onToggleQuant}>
-        <Sparkles size={13} /> Quant
+      <button type="button" className="pt-quant-toggle" aria-label="Mở hoặc đóng AI Quant" aria-pressed={quantOpen} onClick={onToggleQuant}>
+        <Sparkles size={13} aria-hidden="true" /> AI Quant
       </button>
-      <label className="pt-symbol-select">
-        <Search size={15} />
-        <select id="ticker-select" aria-label="Mã cổ phiếu" value={ticker} onChange={(e) => onChoose(e.target.value)}>
-          {symbols.map(symbol => <option key={symbol}>{symbol}</option>)}
-        </select>
-        <ChevronDown size={12} />
-      </label>
-      <select id="interval-select" aria-label="Khung nến" value={interval} onChange={(e) => onInterval(e.target.value)}>
-        <option value="1h">1H</option><option value="1d">1D</option><option value="1wk">1W</option>
-      </select>
+
+      <TickerCombobox ticker={ticker} onChoose={onChoose} />
+
+      <div className="pt-interval-pills" role="group" aria-label="Khung nến">
+        {INTERVALS.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={interval === value}
+            onClick={() => onInterval(value)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {onToggleSplit && (
+        <button
+          type="button"
+          className="pt-split-toggle"
+          aria-pressed={splitView}
+          onClick={onToggleSplit}
+          title="So sánh 2 khung biểu đồ song song"
+        >
+          <Columns2 size={13} aria-hidden="true" /> 2 khung
+        </button>
+      )}
+
       <span className="pt-toolbar-gap" />
       <div className="pt-header-actions">
-        <button type="button" className="pt-design-entry" onClick={onDesign}><SlidersHorizontal size={14}/> Thiết kế backtest</button>
+        {onShare && (
+          <button
+            type="button"
+            className={`pt-share-btn ${shareCopied ? 'is-copied' : ''}`}
+            onClick={onShare}
+            title="Sao chép liên kết chia sẻ biểu đồ & chiến lược"
+          >
+            {shareCopied ? <Check size={13} aria-hidden="true" /> : <Share2 size={13} aria-hidden="true" />}
+            {shareCopied ? 'Đã sao chép' : 'Chia sẻ'}
+          </button>
+        )}
+        {onDesign && (
+          <button type="button" className="pt-design-entry" onClick={onDesign}>
+            <SlidersHorizontal size={14} aria-hidden="true" /> Thiết kế backtest
+          </button>
+        )}
         {children}
       </div>
     </header>

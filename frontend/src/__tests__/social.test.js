@@ -55,19 +55,16 @@ test('filtered empty feed offers filter recovery instead of implying no saved po
   assert.match(empty, /<button[^>]*disabled=""[^>]*>Thu thập bài viết/)
 })
 
-test('collection history exposes failures even when the newest job succeeded', async () => {
+test('social activity hides internal collector banners and only surfaces request errors', async () => {
   const server = await getViteServer()
   const { default: Activity } = await server.ssrLoadModule('/src/features/news/pages/components/SocialActivity.jsx')
   const { jobLabel } = await server.ssrLoadModule('/src/features/news/pages/socialLabels.js')
-  const status = { collector_configured: true, worker_active: false, sources: [{ id: 'source', label: 'Nguồn đã chọn', enabled: 1 }], jobs: [
-    { id: 'new', source_id: 'source', platform: 'youtube', status: 'succeeded', result_count: 0, updated_at: 1700000000 },
+  const status = { collector_configured: false, worker_active: false, sources: [{ id: 'source', label: 'Nguồn đã chọn', enabled: 1 }], jobs: [
     { id: 'old', action: 'read', platform: 'reddit', status: 'failed', message: 'Nguồn đang chặn truy cập.', updated_at: 1700000000 },
   ] }
-  const markup = renderToString(React.createElement(Activity, { status }))
-  assert.ok(markup.includes('Không tìm thấy bài phù hợp'))
-  assert.ok(markup.includes('Nguồn đang chặn truy cập.'))
-  assert.ok(markup.includes('Liên kết Reddit'))
-  assert.ok(markup.includes('1 lượt chưa thành công'))
+  assert.equal(renderToString(React.createElement(Activity, { status })), '')
+  const errMarkup = renderToString(React.createElement(Activity, { status, error: 'Mất kết nối' }))
+  assert.ok(errMarkup.includes('Thử lại'))
   assert.equal(jobLabel({ status: 'queued', attempts: 0 }, false), 'Đang chờ bộ thu thập hoạt động')
   assert.match(jobLabel({ status: 'queued', attempts: 1, next_run_at: 1700000000 }, true), /^Đang chờ thử lại/)
 })

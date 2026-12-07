@@ -12,8 +12,8 @@ class VideoTranscriptSegmentResponse(BaseModel):
 
 class VideoEvidenceResponse(BaseModel):
     segment_id: str
-    start_seconds: float = Field(ge=0)
-    end_seconds: float = Field(gt=0)
+    start_seconds: float | None = Field(default=None, ge=0)
+    end_seconds: float | None = Field(default=None, gt=0)
     label: str = Field(min_length=1, max_length=160)
 
 
@@ -105,14 +105,15 @@ class VideoAgentAskRequest(BaseModel):
 
 class VideoAgentCitationResponse(BaseModel):
     segment_id: str
-    start_seconds: float = Field(ge=0)
-    end_seconds: float = Field(gt=0)
+    start_seconds: float | None = Field(default=None, ge=0)
+    end_seconds: float | None = Field(default=None, gt=0)
     label: str
     text: str = Field(min_length=1, max_length=2000)
 
 
 class VideoAgentAskResponse(BaseModel):
     lesson_id: str
+    source: str
     answer: str
     grounded: bool
     citations: tuple[VideoAgentCitationResponse, ...] = ()

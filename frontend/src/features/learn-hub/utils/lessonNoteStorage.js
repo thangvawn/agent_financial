@@ -11,9 +11,13 @@ export function lessonNoteKeys(accountId, sessionId, courseId, lessonId) {
 
 export function migrateSessionNotes(storage, sessionId, verifiedAccountId) {
   if (!sessionId || !verifiedAccountId) return
-  const from = legacyPrefix(sessionId)
+  migratePrefix(storage, legacyPrefix(sessionId), accountPrefix(verifiedAccountId))
+  migratePrefix(storage, `learn-reader:${sessionId}:`, accountStorageKey(verifiedAccountId, 'reader-a4:'))
+}
+
+function migratePrefix(storage, from, destination) {
   for (const key of Object.keys(storage).filter(key => key.startsWith(from))) {
-    const to = accountPrefix(verifiedAccountId) + key.slice(from.length)
+    const to = destination + key.slice(from.length)
     const original = storage.getItem(key)
     if (original === null) continue
     if (storage.getItem(to) === null) storage.setItem(to, original)

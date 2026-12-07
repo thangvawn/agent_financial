@@ -1,0 +1,24 @@
+flowchart LR
+    REQ(["Truy vấn người dùng\n& Ngữ cảnh màn hình"]) --> L1
+
+    subgraph L1["Lớp 1: Kiểm soát & Đối chiếu Bằng chứng"]
+        direction TB
+        G["1. Kiểm tra an toàn\n& Giới hạn ngân sách"]
+        R["2. Phân luồng tác vụ\n& Chọn chuyên gia"]
+        S["3. Thu thập bằng chứng\ntừ dữ liệu gốc"]
+        V["4. Hậu kiểm số liệu\n(Đối chiếu đơn vị & nguồn)"]
+        D{"Đủ bằng chứng?"}
+        OK(["Phát hành nhận định\nkèm tham chiếu nguồn"])
+        NO(["Từ chối trung thực\nkhi thiếu dữ liệu"])
+        G --> R --> S --> V --> D
+        D -->|Đạt| OK
+        D -->|Thiếu| NO
+    end
+
+    subgraph L2["Lớp 2: Hệ Trợ lý Thực thi"]
+        direction TB
+        SP["5 Trợ lý Chuyên biệt (SSE)\nGia sư, BCTC, Thị trường, Tin tức, Quant"]
+        TO["Phòng Giao dịch 12 Tác tử\nPhân tích → Tranh luận → Quản trị rủi ro"]
+    end
+
+    L1 <--> L2

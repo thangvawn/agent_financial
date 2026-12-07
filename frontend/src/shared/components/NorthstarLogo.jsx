@@ -63,7 +63,7 @@ export default function NorthstarLogo({ size = 32, showText = true, className = 
       <div className="northstar-logo__wordmark flex flex-col text-left" style={{ lineHeight: 1.12 }}>
         <span
           className="northstar-logo__name flex items-baseline gap-1 text-white"
-          style={{ fontSize: '15px', fontWeight: 600, letterSpacing: '-0.025em' }}
+          style={{ fontWeight: 600, letterSpacing: '-0.025em' }}
         >
           Northstar <span style={{ fontWeight: 500, color: '#efb679' }}>Finance</span>
         </span>

@@ -12,7 +12,6 @@ export const TAB_MAP = {
   market_overview: { view: 'vn_stocks', default_symbol: 'VNINDEX' },
   dashboard: { view: 'vn_stocks', default_symbol: 'FPT' },
   indices: { view: 'indices', default_symbol: 'VNINDEX' },
-  fx: { view: 'fx', default_symbol: 'DXY' },
 }
 
 export const DEFAULT_TABS = [
@@ -63,15 +62,6 @@ export const GLOBAL_SYMBOL_VIEWS = {
   NEAR: 'crypto', BCH: 'crypto', UNI: 'crypto', HBAR: 'crypto', LTC: 'crypto', AVAX: 'crypto',
   SUI: 'crypto', TON: 'crypto', CRO: 'crypto', SHIB: 'crypto', DOT: 'crypto', PEPE: 'crypto',
   ICP: 'crypto', ARB: 'crypto', FIL: 'crypto', APT: 'crypto', OP: 'crypto', MKR: 'crypto', INJ: 'crypto',
-  XAU: 'commodities', SILVER: 'commodities', COPPER: 'commodities', PLATINUM: 'commodities',
-  PALLADIUM: 'commodities', WTI: 'commodities', BRENT: 'commodities', NATGAS: 'commodities',
-  CORN: 'commodities', WHEAT: 'commodities', SOYBEAN: 'commodities', SUGAR: 'commodities',
-  COFFEE: 'commodities', COCOA: 'commodities', COTTON: 'commodities', HEATINGOIL: 'commodities',
-  GASOLINE: 'commodities', OATS: 'commodities', RICE: 'commodities', LIVE_CATTLE: 'commodities',
-  FEEDER_CATTLE: 'commodities', LEAN_HOGS: 'commodities', ORANGE_JUICE: 'commodities',
-  DXY: 'fx', EURUSD: 'fx', USDJPY: 'fx', AUDUSD: 'fx', USDCNH: 'fx', GBPUSD: 'fx',
-  USDCHF: 'fx', USDCAD: 'fx', NZDUSD: 'fx', USDHKD: 'fx', USDMXN: 'fx', USDTRY: 'fx',
-  USDINR: 'fx', EURGBP: 'fx', EURJPY: 'fx',
 }
 
 export const INDEX_REGIONS = [

@@ -101,6 +101,9 @@ def _client_key(request: Request) -> str:
     trusted = _trusted_proxy_ips()
     if host not in trusted:
         return host
+    cf_ip = request.headers.get("CF-Connecting-IP", "").strip()
+    if cf_ip:
+        return cf_ip
     raw_xff = request.headers.get("X-Forwarded-For", "")
     hops = [ip.strip() for ip in raw_xff.split(",") if ip.strip()]
     for ip in reversed(hops):
@@ -132,6 +135,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             or "/ai-tutor" in path
             or "/video-agent/" in path
             or path.endswith("/pro-lab/runs")
+            or path.endswith("/simulation/office/sessions")
+            or path.endswith("/library/uploads")
             or path.endswith("/financials/upload")
             or path.endswith("/financials/import")
             or path.startswith("/api/v1/public/learning/tutor")
@@ -141,7 +146,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         )
         if is_auth_post:
             limiter = _AUTH_LIMITER
-            limit = _env_int("AUTH_RATE_LIMIT_MAX_REQUESTS", 60)
+            limit = _env_int("AUTH_RATE_LIMIT_MAX_REQUESTS", 15)
             bucket_key = f"auth:{_client_key(request)}"
         elif is_ai_or_compute_post or is_reader_get:
             limiter = _AI_LIMITER

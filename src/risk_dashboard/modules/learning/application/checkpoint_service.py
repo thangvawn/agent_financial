@@ -5,7 +5,7 @@ import random
 import re
 import unicodedata
 from datetime import datetime, timedelta, timezone
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from risk_dashboard.modules.learning.domain.entities import (
     CheckpointRecord,
@@ -65,25 +65,9 @@ class LearningCheckpointService:
         if not lesson_id:
             raise ValueError("lesson_id is required")
 
-        try:
-            lesson = self.catalog.get_lesson(lesson_id=lesson_id)
-        except Exception as exc:
-            logger.warning("Failed to resolve lesson %s for checkpoint: %s", lesson_id, exc)
-            lesson = None
-
-        if not lesson or not lesson.quiz_questions:
-            fallback_lesson = None
-            try:
-                for cand_lesson in self.catalog.list_lessons():
-                    if cand_lesson.quiz_questions:
-                        fallback_lesson = cand_lesson
-                        break
-            except Exception:
-                pass
-            if fallback_lesson and fallback_lesson.quiz_questions:
-                lesson = fallback_lesson
-            else:
-                raise ValueError(f"Lesson '{lesson_id}' has no quiz questions available.")
+        lesson = self.catalog.get_lesson(lesson_id=lesson_id)
+        if not lesson.quiz_questions:
+            raise ValueError("Bài học này chưa có câu hỏi kiểm tra.")
 
         # Question selection (can filter by difficulty if matching questions exist)
         candidates = lesson.quiz_questions
@@ -92,6 +76,7 @@ class LearningCheckpointService:
             if matching:
                 candidates = matching
         question = random.choice(candidates)
+        options = tuple(random.sample(question.options, k=len(question.options)))
         checkpoint_id = f"cp_{uuid4().hex}"
         now = datetime.now(timezone.utc)
         expires_at = (now + timedelta(seconds=ttl_seconds)).isoformat()
@@ -103,7 +88,7 @@ class LearningCheckpointService:
             lesson_id=lesson.lesson_id,
             question_id=question.question_id,
             prompt=question.prompt,
-            options=tuple(question.options),
+            options=options,
             correct_answer=question.correct_answer,
             explanation=question.explanation,
             expires_at=expires_at,
@@ -116,7 +101,8 @@ class LearningCheckpointService:
             checkpoint_id=checkpoint_id,
             lesson_id=lesson.lesson_id,
             prompt=question.prompt,
-            options=tuple(question.options),
+            options=options,
+            option_ids=tuple(_option_id(checkpoint_id, option) for option in options),
             expires_at=expires_at,
         )
 
@@ -150,23 +136,28 @@ class LearningCheckpointService:
         # Grade evaluation
         clean_response = _normalize_response(response)
         clean_correct = _normalize_response(checkpoint.correct_answer)
-        resolved = _resolve_response(clean_response, options=checkpoint.options)
-        passed = resolved.lower() == clean_correct.lower() or resolved == clean_correct
+        if clean_response.startswith("opt_"):
+            resolved = next((choice for choice in checkpoint.options if _option_id(checkpoint_id, choice) == clean_response), None)
+            if resolved is None:
+                raise ValueError("Phương án không thuộc câu hỏi hiện tại.")
+        else:
+            resolved = _resolve_response(clean_response, options=checkpoint.options)
+        passed = _normalize_response(resolved).casefold() == clean_correct.casefold()
 
         score = 100 if passed else 0
         if passed:
             rubric_evidence = (
-                f"Đáp án chính xác: phương án '{clean_response}' giải quyết đúng yêu cầu câu hỏi.",
+                f"Đáp án chính xác: phương án '{resolved}' giải quyết đúng yêu cầu câu hỏi.",
                 checkpoint.explanation,
             )
             misconceptions = ()
         else:
             rubric_evidence = (
-                f"Phương án '{clean_response}' chưa chính xác theo nội dung bài giảng.",
+                f"Phương án '{resolved}' chưa chính xác theo nội dung bài giảng.",
                 checkpoint.explanation,
             )
             misconceptions = (
-                f"Học viên chọn '{clean_response}', cần làm rõ nguyên lý: {checkpoint.explanation}",
+                f"Học viên chọn '{resolved}', cần làm rõ nguyên lý: {checkpoint.explanation}",
             )
 
         event_id = f"ev_{uuid4().hex}"
@@ -293,6 +284,10 @@ class LearningCheckpointService:
             quiz_score=event.score,
             updated_at=now_str,
         )
+
+
+def _option_id(checkpoint_id: str, choice: str) -> str:
+    return "opt_" + uuid5(NAMESPACE_URL, checkpoint_id + ":" + choice).hex
 
 
 def _normalize_response(value: str | None) -> str:

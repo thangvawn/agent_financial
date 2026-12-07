@@ -63,6 +63,8 @@ export function ReaderNotebookDrawer({
     if (!sessionId || !itemId) return
     if (mode === 'qa' && !question.trim()) { setError('Hãy nhập câu hỏi cho trang này.'); return }
     setBusy(true); setError(''); setStatus('')
+    setAssistResult(null)
+    stopSpeech()
     try {
       const res = await assistItemPage(sessionId, itemId, {
         mode,
@@ -83,10 +85,14 @@ export function ReaderNotebookDrawer({
     event.preventDefault()
     if (!sessionId || !itemId || !searchQ.trim()) return
     setBusy(true); setError(''); setStatus('')
+    setSearchResult(null)
     try {
       const res = await searchItemPages(sessionId, itemId, searchQ.trim())
       setSearchResult(res)
-      setStatus(`Tìm thấy ${res.hits.length} kết quả trong ${res.total_pages} trang (0đ).`)
+      const covered = res.indexed_pages ?? res.total_pages
+      setStatus(covered < res.total_pages
+        ? `Đã tìm trong ${covered} trang đầu của tài liệu ${res.total_pages} trang. Có ${res.hits.length} kết quả.`
+        : `Tìm thấy ${res.hits.length} kết quả trong ${res.total_pages} trang.`)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -133,12 +139,12 @@ export function ReaderNotebookDrawer({
       ) : tab === 'search' ? (
         <div>
           <form className="br-nb-row" onSubmit={runSearch}>
-            <input className="br-nb-input" value={searchQ} onChange={(e) => setSearchQ(e.target.value)} placeholder="Tìm từ khóa không dấu hoặc có dấu trong toàn bộ PDF (0đ)..." />
+            <input className="br-nb-input" value={searchQ} onChange={(e) => setSearchQ(e.target.value)} placeholder="Tìm từ khóa không dấu hoặc có dấu trong văn bản PDF đã lập chỉ mục..." />
             <button type="submit" className="br-btn br-btn--solid" disabled={busy}>Tìm trang</button>
           </form>
           {searchResult && (
             <div className="br-nb-hits">
-              {searchResult.hits.length === 0 ? <p className="br-nb-meta">Không thấy từ khóa khớp trong văn bản PDF.</p>
+              {searchResult.hits.length === 0 ? <p className="br-nb-meta">Không thấy từ khóa trong các trang đã lập chỉ mục.</p>
                 : searchResult.hits.map((hit) => (
                   <div className="br-nb-hit" key={hit.page}>
                     <button type="button" className="br-btn br-btn--solid" onClick={() => { setPageNum(hit.page); onJumpPage?.(hit.page) }}>Trang {hit.page}</button>

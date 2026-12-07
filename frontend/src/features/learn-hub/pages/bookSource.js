@@ -1,4 +1,4 @@
-const PROXY_HOSTS = ['archive.org','gutenberg.org','arxiv.org','openlibrary.org','wikipedia.org','wikimedia.org','cloudfront.net','gutenberg.net.au']
+const PROXY_HOSTS = ['archive.org','openstax.org','gutenberg.org','arxiv.org','openlibrary.org','wikipedia.org','wikimedia.org','cloudfront.net','gutenberg.net.au']
 export const isPrivateLibraryUrl = value => typeof value === 'string' && /^\/api\/v1\/public\/learning\/library\/items\/[a-f0-9]{32}\/file\.pdf$/.test(value)
 export function safeBookUrl(value) {
   if (typeof value !== 'string' || !value.trim() || value.trim().startsWith('//')) return ''

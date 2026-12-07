@@ -1,2 +1,0 @@
-"""Legacy gate module package."""
-

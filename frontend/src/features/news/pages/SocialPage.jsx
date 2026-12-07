@@ -154,8 +154,9 @@ function SocialWorkspace({ sessionId, onOpenNews }) {
   }
 
   return <section className="news-desk social-desk">
-    <NewsWorkspaceTabs active="news_social" onNews={onOpenNews} />
-    <header className="social-header"><div><h1>Thảo luận thị trường</h1><p>Đọc góc nhìn cộng đồng, lưu bài và đối chiếu với nguồn gốc.</p></div>
+    <div className="sc-news-tools"><NewsWorkspaceTabs active="news_social" onNews={onOpenNews} /></div>
+    <div className="news-desk__body">
+    <header className="social-header"><div><h1>Thảo luận thị trường</h1></div>
       <div className="social-header-actions">
         <button onClick={() => setImportOpen(v => !v)} aria-expanded={importOpen} aria-controls="social-import"><Link2 size={16} />Thêm liên kết</button>
         <button onClick={() => setSourcesOpen(v => !v)} aria-expanded={sourcesOpen} aria-controls="social-sources"><SlidersHorizontal size={16} />Nguồn theo dõi</button>
@@ -187,7 +188,7 @@ function SocialWorkspace({ sessionId, onOpenNews }) {
     </div>
     <div className="social-scope-bar"><div className="social-scopes" role="group" aria-label="Danh sách bài">
       {[['all', 'Khám phá'], ['watchlist', 'Theo watchlist'], ['saved', 'Đã lưu']].map(([value, label]) => <button key={value} aria-pressed={feed.filters.scope === value} onClick={() => filters({ scope: value })}>{label}</button>)}
-    </div><span>Bài công khai từ 6 nền tảng · Mẫu tìm kiếm, chưa đại diện toàn thị trường</span></div>
+    </div></div>
     <div className={`social-grid${mobileReader ? ' is-reading' : ''}`}>
       <div className="social-stream"><SocialFeed {...feed} selected={activeId} scope={feed.filters.scope} filtered={hasFilters}
         onSelect={(id, button) => { selectedButton.current = button; setSelected({ id, scope: filterKey }); setReadingScope(filterKey) }}
@@ -199,6 +200,7 @@ function SocialWorkspace({ sessionId, onOpenNews }) {
           onSave={save} saving={saving} saveFeedback={saveFeedback} retryLabel={detailError?.status === 410 ? 'Tải lại danh sách' : 'Thử lại'}
           onRetry={() => detailError?.status === 410 ? feed.refresh() : setDetailVersion(v => v + 1)} />
       </div>
+    </div>
     </div>
   </section>
 }

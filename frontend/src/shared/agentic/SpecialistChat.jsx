@@ -1,78 +1,95 @@
 import { useEffect, useRef, useState } from 'react'
-import { MessageSquareText, X } from 'lucide-react'
-import TutorMessageContent from '../../features/learn-hub/components/TutorMessageContent'
+import { MessageSquareText, Send, X } from 'lucide-react'
+import AssistantMessage from './AssistantMessage'
 import ChatBubble from './ChatBubble'
 import ChatHistoryControls from './ChatHistoryControls'
+import {
+  SPECIALIST_NAMES,
+  SPECIALIST_STARTERS,
+} from './specialistPresets'
 import { useSpecialistChat } from './useSpecialistChat'
 
-const names = { bctc: 'Trợ lý BCTC', news: 'Trợ lý Tin tức' }
-const suggestions = {
-  bctc: 'Hướng dẫn tôi đọc báo cáo đang mở',
-  news: 'Tóm tắt bài đang đọc và cho biết nguồn',
-}
-function ChatDialog({ agent, sessionId, context, caption, onClose, floating = false }) {
+function ChatDialog({ agent, sessionId, context, caption, onClose, floating = false, embedded = false }) {
   const state = useSpecialistChat(agent, sessionId)
   const [prompt, setPrompt] = useState('')
   const dialog = useRef(null)
   const thread = useRef(null)
+  const streaming = state.streaming
   useEffect(() => {
-    if (!floating) dialog.current.showModal()
-  }, [floating])
+    if (!floating && !embedded) dialog.current.showModal()
+  }, [floating, embedded])
   useEffect(() => {
     thread.current.scrollTop = thread.current.scrollHeight
-  }, [state.chat?.id, state.chat?.revision])
+  }, [state.chat?.id, state.chat?.revision, streaming?.answer])
   const send = async (text) => {
-    if (text.trim() && !state.busy && (await state.send(text.trim(), context))) setPrompt('')
+    const trimmed = text.trim()
+    if (!trimmed || state.busy) return
+    setPrompt('')
+    if (!(await state.send(trimmed, context))) setPrompt(trimmed)
   }
-  const Frame = floating ? 'div' : 'dialog'
+  const turns = state.chat?.turns || []
+  const Frame = floating || embedded ? 'div' : 'dialog'
   return (
     <Frame
       ref={dialog}
-      className="sc-dialog"
-      aria-label={floating ? undefined : names[agent]}
-      onClose={floating ? undefined : onClose}
+      className={`sc-dialog${embedded ? ' sc-dialog--embedded' : ''}`}
+      aria-label={floating || embedded ? undefined : SPECIALIST_NAMES[agent]}
+      onClose={floating || embedded ? undefined : onClose}
     >
       <header>
         <div>
-          <strong>{names[agent]}</strong>
+          <strong>{SPECIALIST_NAMES[agent]}</strong>
           {caption && <small>{caption}</small>}
         </div>
-        <button
-          type="button"
-          aria-label="Đóng trợ lý"
-          onClick={() => (floating ? onClose() : dialog.current.close())}
-        >
-          <X size={18} />
-        </button>
+        {!embedded && (
+          <button
+            type="button"
+            aria-label="Đóng trợ lý"
+            onClick={() => (floating ? onClose() : dialog.current.close())}
+          >
+            <X size={18} />
+          </button>
+        )}
       </header>
       <ChatHistoryControls state={state} onSwitch={() => setPrompt('')} />
       <div className="sc-thread" ref={thread} role="log" aria-label="Trao đổi">
-        {!state.chat?.turns.length && (
-          <button type="button" disabled={state.busy} onClick={() => send(suggestions[agent])}>
-            {suggestions[agent]}
-          </button>
+        {!turns.length && !streaming && (
+          <div className="sc-suggestions">
+            {(SPECIALIST_STARTERS[agent] || []).map((item) => (
+              <button key={item} type="button" disabled={state.busy} onClick={() => send(item)}>
+                {item}
+              </button>
+            ))}
+          </div>
         )}
-        {state.chat?.turns.map((turn) => (
+        {turns.map((turn) => (
           <article key={turn.sequence}>
             <p className="sc-question">{turn.question}</p>
-            <small>
-              {turn.reply.source === 'openai' ? 'OpenAI · ' + turn.reply.model : 'Dữ liệu dự phòng'} ·{' '}
-              {turn.subject}
-            </small>
-            <TutorMessageContent content={turn.reply.answer} />
-            {turn.reply.citations?.map((c, i) => (
-              <small key={i}>
-                {/^https?:\/\//i.test(c.url || '') ? (
-                  <a href={c.url} target="_blank" rel="noreferrer">
-                    {c.label}
-                  </a>
-                ) : (
-                  c.label
-                )}
-              </small>
-            ))}
+            <AssistantMessage
+              agent={agent}
+              caption={caption}
+              subject={turn.subject}
+              model={turn.reply.model}
+              source={turn.reply.source}
+              answer={turn.reply.answer}
+              citations={turn.reply.citations}
+            />
           </article>
         ))}
+        {streaming && (
+          <article aria-live="polite">
+            <p className="sc-question">{streaming.question}</p>
+            <AssistantMessage
+              agent={agent}
+              caption={caption}
+              subject={streaming.subject}
+              model={streaming.model}
+              source="openai"
+              answer={streaming.answer}
+              typing
+            />
+          </article>
+        )}
       </div>
       <form
         onSubmit={(e) => {
@@ -82,8 +99,9 @@ function ChatDialog({ agent, sessionId, context, caption, onClose, floating = fa
       >
         <textarea
           aria-label="Câu hỏi"
-          placeholder={agent === 'bctc' ? 'Hỏi về báo cáo đang mở…' : 'Hỏi về bài đang đọc…'}
+          placeholder="Ask"
           maxLength={1000}
+          rows={1}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={(e) => {
@@ -93,34 +111,48 @@ function ChatDialog({ agent, sessionId, context, caption, onClose, floating = fa
             }
           }}
         />
-        <button type="submit" disabled={state.busy || !prompt.trim()}>
-          {state.busy ? 'Đang xử lý…' : 'Gửi'}
+        <button
+          className="sc-send"
+          type="submit"
+          aria-label="Gửi"
+          disabled={state.busy || !prompt.trim()}
+        >
+          <Send size={15} />
         </button>
       </form>
     </Frame>
   )
 }
 
-export default function SpecialistChat({ agent, sessionId, context, caption }) {
+export default function SpecialistChat({ agent, sessionId, context, caption, embedded = false, bubbleOnly = false, hideBubble = false }) {
   const [mode, setMode] = useState('closed')
   const floating = mode === 'bubble'
   const retained = floating || mode === 'minimized'
   const login = (
     <p className="sc-float-guest" role="status">
-      Đăng nhập để dùng {names[agent]} và lưu lịch sử.
+      Đăng nhập để dùng {SPECIALIST_NAMES[agent]} và lưu lịch sử.
     </p>
   )
+  if (embedded) {
+    return sessionId ? (
+      <ChatDialog key={sessionId + agent} floating embedded {...{ agent, sessionId, context, caption }} />
+    ) : (
+      <div className="sc-embedded-guest">{login}</div>
+    )
+  }
   return (
     <>
-      <button
-        className="sc-launch"
-        type="button"
-        aria-haspopup="dialog"
-        onClick={() => setMode(retained ? 'bubble' : 'inline')}
-      >
-        <MessageSquareText size={16} />
-        {names[agent]}
-      </button>
+      {!bubbleOnly && (
+        <button
+          className="sc-launch"
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setMode(retained ? 'bubble' : 'inline')}
+        >
+          <MessageSquareText size={16} />
+          {SPECIALIST_NAMES[agent]}
+        </button>
+      )}
       {mode === 'inline' &&
         (sessionId ? (
           <ChatDialog
@@ -136,24 +168,26 @@ export default function SpecialistChat({ agent, sessionId, context, caption }) {
             </button>
           </div>
         ))}
-      <ChatBubble
-        label={names[agent]}
-        open={floating}
-        hidden={mode === 'inline'}
-        onToggle={() => setMode(floating ? 'minimized' : 'bubble')}
-      >
-        {retained &&
-          (sessionId ? (
-            <ChatDialog
-              key={sessionId + agent}
-              floating
-              {...{ agent, sessionId, context, caption }}
-              onClose={() => setMode('minimized')}
-            />
-          ) : (
-            login
-          ))}
-      </ChatBubble>
+      {(!hideBubble || floating) && (
+        <ChatBubble
+          label={SPECIALIST_NAMES[agent]}
+          open={floating}
+          hidden={mode === 'inline'}
+          onToggle={() => setMode(floating ? 'minimized' : 'bubble')}
+        >
+          {retained &&
+            (sessionId ? (
+              <ChatDialog
+                key={sessionId + agent}
+                floating
+                {...{ agent, sessionId, context, caption }}
+                onClose={() => setMode('minimized')}
+              />
+            ) : (
+              login
+            ))}
+        </ChatBubble>
+      )}
     </>
   )
 }

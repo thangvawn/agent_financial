@@ -85,7 +85,7 @@ export function LandingWorkflowPreview({ onOpenLearning, onOpenBctc }) {
 
             </div>
           </div>
-          <button type="button" className="ns-demo-action" onClick={onOpenLearning}>Mở bài học trong Learn Hub<ArrowRight size={15} aria-hidden="true" /></button>
+          <button type="button" className="ns-demo-action" onClick={() => onOpenLearning('bctc-301')}>Mở bài học trong Learn Hub<ArrowRight size={15} aria-hidden="true" /></button>
         </div>
         <aside className="ns-checkpoint" aria-label="Checkpoint minh họa"><span><Check size={15} aria-hidden="true" />Checkpoint / 01</span><strong>Hiểu rồi? Thử giải thích.</strong><p>Doanh thu tăng, nhưng khách hàng đã thanh toán chưa?</p></aside>
         </div>
@@ -121,7 +121,7 @@ export function LandingCurriculum({ onOpenLearning }) {
       <div className="ns-section__head"><h2>Đi xa hơn.<br />Từ một nền tảng vững.</h2><p>10 khóa học tiếng Việt. Dưới đây là sáu chuyên đề để bạn khám phá.</p></div>
       <div className="ns-course-list">
         {CURRICULUM_CARDS.map(item => (
-          <button key={item.tag} type="button" className="ns-course-row" onClick={onOpenLearning} aria-label={`Khám phá ${item.title} trong Learn Hub`}>
+          <button key={item.tag} type="button" className="ns-course-row" onClick={() => onOpenLearning(item.tag.split(' · ')[0].toLowerCase())} aria-label={`Khám phá ${item.title} trong Learn Hub`}>
             <span className="ns-course-row__tag">{item.tag}</span>
             <span className="ns-course-row__body"><strong>{item.title}</strong><span>{item.desc}</span></span>
             <span className="ns-course-row__case">{item.ticker}</span><ArrowRight size={20} aria-hidden="true" />
@@ -172,7 +172,7 @@ export function LandingFooter() {
     <footer className="ns-footer">
       <div>
         <strong>Northstar Finance Lab</strong>
-        <p>Nền tảng học và thực hành phân tích Báo cáo Tài chính Việt Nam. Mọi thông tin và ví dụ mô phỏng chỉ phục vụ mục đích giáo dục, không phải khuyến nghị đầu tư chứng khoán.</p>
+        <p>Nền tảng học tập và phân tích tài chính định lượng Việt Nam.</p>
       </div>
       <span>© 2026 Northstar Finance Lab</span>
     </footer>

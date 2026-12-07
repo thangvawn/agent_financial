@@ -2,6 +2,12 @@
 
 Trong Simulation Lab, nhóm **Phân tích** có bốn subtab dùng chung phiên làm việc. **Văn phòng 3D** hiển thị cảnh Three.js, camera và thanh phát lại. **Chat** hiển thị hội thoại giữa các agent và báo cáo cuối. **Luồng phân tích** hiển thị đội ngũ và tiến trình. **Phiên đã lưu** dùng để tìm phiên, đọc và tải báo cáo. Thanh công cụ có nút tạo hoặc dừng phân tích. Có thể đổi subtab ở chế độ toàn màn hình. [Văn phòng 3D](http://localhost:8000/simulation-lab?mode=office) · [Chat phân tích](http://localhost:8000/simulation-lab?mode=office-chat) · [Luồng phân tích](http://localhost:8000/simulation-lab?mode=office-workflow) · [Phiên đã lưu](http://localhost:8000/simulation-lab?mode=office-reports)
 
+## Chạy local trực tiếp
+
+Khi chạy Northstar bằng Uvicorn trên macOS, cài engine một lần bằng `make install-office` (Python 3.12), sau đó chạy `make dev-office` ở một terminal riêng. Giữ tiến trình này chạy cùng backend. Worker đọc cấu hình nhà cung cấp từ môi trường hoặc `.env`, lưu phiên theo tài khoản ở `.local-dev/trading-office/sessions` và lắng nghe trên socket `.local-dev/trading-office/engine.sock`. Mở Simulation Lab → Phân tích AI → Văn phòng 3D.
+
+Để dùng đường dẫn khác, đặt `NORTHSTAR_OFFICE_SOCKET` thành cùng một đường dẫn tuyệt đối cho cả backend và worker, trong thư mục riêng mà người chạy sở hữu. Trên Linux chạy trực tiếp với `make dev-office`, đặt biến này cho backend thành đường dẫn socket local ở trên. Docker và supervisor trên VPS mặc định dùng `/run/northstar-office/engine.sock`.
+
 ## Hội thoại trên web
 
 Trong **Chat**, nhập mã tài sản rồi bấm **Phân tích** để chọn model và bắt đầu phiên. Bấm **Chọn phiên** để mở lại một hội thoại. Các lượt tranh luận và báo cáo hiển thị thành tin nhắn có người gửi. **Hoạt động** hiển thị chi tiết các bước chạy và công cụ theo thời gian.

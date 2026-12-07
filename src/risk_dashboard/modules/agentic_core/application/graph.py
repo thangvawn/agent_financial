@@ -5,8 +5,6 @@ import json
 import time
 from typing import Any, Literal, TypedDict
 
-from langgraph.graph import END, START, StateGraph
-
 from risk_dashboard.modules.agentic_core.application.review import review_claims
 from risk_dashboard.modules.agentic_core.application.tool_grants import resolve_grant
 from risk_dashboard.modules.agentic_core.domain.ports import ReadOnlyTool
@@ -345,6 +343,8 @@ def _recovery_node(state: _GraphState) -> dict[str, object]:
 
 
 def _build_graph():
+    from langgraph.graph import END, START, StateGraph
+
     graph = StateGraph(_GraphState)
     graph.add_node("guard", _guard)
     graph.add_node("router", _router)

@@ -2,15 +2,16 @@ import { authenticatedFetch } from '../../auth/services/sessionClient.js'
 
 const BASE = '/api/v1/public/learning/library'
 
+async function checkResponse(response) {
+  if (response.ok) return
+  const body = await response.json().catch(() => ({}))
+  const detail = Array.isArray(body?.detail) ? body.detail[0]?.msg : body?.detail
+  throw new Error(detail || 'Không thể kết nối Notebook Studio')
+}
+
 async function nbRequest(sessionId, path, options = {}) {
   const response = await authenticatedFetch(BASE + path, options, sessionId)
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}))
-    const detail = Array.isArray(body?.detail)
-      ? body.detail[0]?.msg || 'Dữ liệu không hợp lệ'
-      : body?.detail
-    throw new Error(detail || 'Không thể kết nối Notebook Studio')
-  }
+  await checkResponse(response)
   return response.json()
 }
 
@@ -48,7 +49,7 @@ export function assistItemPage(sessionId, itemId, payload) {
 
 async function downloadAuthenticatedBlob(sessionId, path, fallbackFilename) {
   const response = await authenticatedFetch(BASE + path, {}, sessionId)
-  if (!response.ok) throw new Error('Không thể tải file cho NotebookLM')
+  await checkResponse(response)
   const disposition = response.headers.get('content-disposition') || ''
   const match = disposition.match(/filename="?([^"]+)"?/i)
   const filename = match?.[1] || fallbackFilename

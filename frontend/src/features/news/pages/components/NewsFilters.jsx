@@ -34,6 +34,7 @@ export default function NewsFilters({
   onLensChange,
   query,
   onQueryChange,
+  onSearchSubmit,
   timeRangeHours,
   onTimeRangeHoursChange,
   sentiment,
@@ -80,7 +81,8 @@ export default function NewsFilters({
               type="text"
               value={query}
               onChange={(e) => onQueryChange(e.target.value)}
-              placeholder="Tìm kiếm tin tức (ví dụ: Fed, tỉ giá, doanh thu)..."
+              onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) onSearchSubmit() }}
+              placeholder="Tìm tin, mã cổ phiếu…"
               aria-label="Tìm kiếm tin tức"
             />
             {query && (

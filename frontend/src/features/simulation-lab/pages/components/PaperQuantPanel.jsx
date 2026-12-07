@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { ArrowLeftRight, ArrowUp, Loader2, Play, Sparkles, X } from 'lucide-react'
+import { Activity, ArrowLeftRight, ArrowUp, Loader2, Play, Sparkles, X } from 'lucide-react'
 import TutorMessageContent from '../../../learn-hub/components/TutorMessageContent'
 import ChatHistoryControls from '../../../../shared/agentic/ChatHistoryControls'
 import {useSpecialistChat} from '../../../../shared/agentic/useSpecialistChat'
 import { buildOfflineFallback, quantContext } from '../../services/quantCopilotService'
+import { detectQuantStudies } from '../../utils/quantChartActions'
 import { formatVnd } from '../../../market-portfolio/pages/formatMoney'
 import '../styles/simlab-quant-drawer.css'
 
-const SOURCES = { openai:'AI · OpenAI', quant_engine:'Quy tắc dự phòng · máy chủ', quant_local:'Quy tắc ngoại tuyến · trình duyệt', request_error:'Lỗi yêu cầu' }
+const SOURCES = { openai:'AI', quant_engine:'Định lượng', quant_local:'Định lượng', request_error:'Lỗi yêu cầu' }
 
 const QUICK_ACTIONS = [
   ['analyze', 'Phân tích biểu đồ'],
@@ -28,6 +29,7 @@ export default function PaperQuantPanel({
   metrics,
   onApplyStrategy,
   onApplyOrderIdea,
+  onApplyStudies,
   onClose,
 }) {
   const lastBar = feed?.bars?.at(-1)
@@ -89,39 +91,47 @@ export default function PaperQuantPanel({
             </div>
           </div>
         ) : (
-          messages.map((msg) => (
-            <div key={msg.id} className={`pt-quant-msg ${msg.role === 'user' ? 'is-user' : 'is-assistant'}`}>
-              {msg.role === 'user' ? (
-                <p>{msg.text}</p>
-              ) : (
-                <>
-                  <small className="pt-quant-source">{SOURCES[msg.source] || 'Chưa xác định nguồn'}{msg.source === 'openai' && msg.model && ' · '+msg.model} · {msg.subject}{msg.source==='quant_local' && ' · Chưa lưu'}</small>
-                  <TutorMessageContent content={msg.answer}/>
-                  {msg.bullets?.length > 0 && (
-                    <ul className="pt-quant-bullets">
-                      {msg.bullets.map((b, idx) => <li key={idx}>{b}</li>)}
-                    </ul>
-                  )}
-                  {msg.suggested_dsl && (
-                    <>
-                      <pre className="pt-quant-code">{msg.suggested_dsl.trim()}</pre>
-                      {msg.subject===subject && onApplyStrategy && (
-                        <button type="button" className="pt-quant-cta" onClick={() => onApplyStrategy(msg.suggested_dsl)}>
-                          <Play size={12} /> Chạy chiến lược trên biểu đồ
-                        </button>
-                      )}
-                    </>
-                  )}
-                  {msg.subject===subject && msg.suggested_order && onApplyOrderIdea && (
-                    <button type="button" className="pt-quant-cta" onClick={() => onApplyOrderIdea(msg.suggested_order)}>
-                      <ArrowLeftRight size={12} />
-                      Điền lệnh {msg.suggested_order.side === 'SELL' ? 'Bán' : 'Mua'} LO {formatVnd(msg.suggested_order.limitPrice)} đ
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          ))
+          messages.map((msg) => {
+            const detectedStudies = msg.subject === subject && onApplyStudies ? detectQuantStudies(msg) : []
+            return (
+              <div key={msg.id} className={`pt-quant-msg ${msg.role === 'user' ? 'is-user' : 'is-assistant'}`}>
+                {msg.role === 'user' ? (
+                  <p>{msg.text}</p>
+                ) : (
+                  <>
+                    <small className="pt-quant-source">{SOURCES[msg.source] || 'Chưa xác định nguồn'}{msg.source === 'openai' && msg.model && ' · '+msg.model} · {msg.subject}{msg.source==='quant_local' && ' · Chưa lưu'}</small>
+                    <TutorMessageContent content={msg.answer}/>
+                    {msg.bullets?.length > 0 && (
+                      <ul className="pt-quant-bullets">
+                        {msg.bullets.map((b, idx) => <li key={idx}><TutorMessageContent content={b} /></li>)}
+                      </ul>
+                    )}
+                    {detectedStudies.length > 0 && (
+                      <button type="button" className="pt-quant-cta" onClick={() => onApplyStudies(detectedStudies.map((s) => s.id))}>
+                        <Activity size={12} /> Bật chỉ báo: {detectedStudies.map((s) => s.label).join(', ')}
+                      </button>
+                    )}
+                    {msg.suggested_dsl && (
+                      <>
+                        <pre className="pt-quant-code">{msg.suggested_dsl.trim()}</pre>
+                        {msg.subject===subject && onApplyStrategy && (
+                          <button type="button" className="pt-quant-cta" onClick={() => onApplyStrategy(msg.suggested_dsl)}>
+                            <Play size={12} /> Chạy chiến lược trên biểu đồ
+                          </button>
+                        )}
+                      </>
+                    )}
+                    {msg.subject===subject && msg.suggested_order && onApplyOrderIdea && (
+                      <button type="button" className="pt-quant-cta" onClick={() => onApplyOrderIdea(msg.suggested_order)}>
+                        <ArrowLeftRight size={12} />
+                        Điền lệnh {msg.suggested_order.side === 'SELL' ? 'Bán' : 'Mua'} LO {formatVnd(msg.suggested_order.limitPrice)} đ
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            )
+          })
         )}
         {pending && <p className="pt-quant-bullets" role="status">{pending} · Quant đang phân tích…</p>}
       </div>

@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import html
 import math
+import random
 import re
 import urllib.parse
 import urllib.request
@@ -201,13 +202,55 @@ def _evidence_for_text(segments: tuple[TranscriptSegment, ...], text: str) -> tu
     return tuple(scored[:1]) if scored else ()
 
 
-def _evidence_response(segments: tuple[TranscriptSegment, ...]) -> tuple[VideoEvidenceResponse, ...]:
+_SOURCE_NAMES = {
+    "lesson_body": "giáo trình",
+    "provided": "bản chép lời được cung cấp",
+    "youtube_captions": "phụ đề video",
+}
+_CONTEXT_REQUEST = re.compile(
+    r"(?:(?:hãy|xin|vui lòng|giúp|cho|em|tôi|mình)\s+)*(?:tóm tắt|giải thích|nhắc lại|"
+    r"nội dung chính)(?:\s+(?:giúp|cho|em|tôi|mình|ở|của|về|đoạn|phần|bài|học|"
+    r"nội dung|mốc|video|giáo trình|này|đang xem|là gì|nói gì))*[?!. ]*",
+    re.IGNORECASE,
+)
+_QUERY_STOPWORDS = set(
+    "là gì có của và một những các này cho ở về khi tại sao vì như nào thì thể hãy được "
+    "đang đang xem đoạn phần mốc anh chị em tôi mình giúp với trong đã bao nhiêu theo rằng "
+    "tóm tắt nội dung giải thích hãy the is are of to a in an what why how does do this please".split()
+)
+
+
+def _topic_tokens(text: str) -> set[str]:
+    return {token for token in re.findall(r"[^\W_]+", text.casefold()) if token not in _QUERY_STOPWORDS}
+
+
+def _relevant_segments(doc: TranscriptDocument, question: str, position: float, window: float) -> list[TranscriptSegment]:
+    timed = doc.source == "youtube_captions"
+    nearby = [s for s in doc.segments if s.start_seconds <= position + window and s.end_seconds >= position - window] if timed else []
+    if _CONTEXT_REQUEST.fullmatch(question.strip()):
+        return (nearby if timed else list(doc.segments))[:2]
+    tokens = _topic_tokens(question)
+    if not tokens:
+        return []
+    # Prefer a conservative refusal over quoting a paragraph merely because it
+    # shares a generic word with a question about another subject.
+    needed = max(1 if len(tokens) == 1 else 2, math.ceil(len(tokens) * 0.7))
+    scores = [(len(tokens & _topic_tokens(s.text)), s in nearby, s) for s in doc.segments]
+    scores.sort(key=lambda row: (row[0], row[1]), reverse=True)
+    return [s for hits, _, s in scores if hits >= needed][:2]
+
+
+def _evidence_response(segments: tuple[TranscriptSegment, ...], source: str) -> tuple[VideoEvidenceResponse, ...]:
+    timed = source == "youtube_captions"
+    name = _SOURCE_NAMES.get(source, "tài liệu").capitalize()
     return tuple(
         VideoEvidenceResponse(
             segment_id=s.segment_id,
-            start_seconds=s.start_seconds,
-            end_seconds=s.end_seconds,
-            label=f"{int(s.start_seconds // 60):02d}:{int(s.start_seconds % 60):02d}–{int(s.end_seconds // 60):02d}:{int(s.end_seconds % 60):02d}",
+            start_seconds=s.start_seconds if timed else None,
+            end_seconds=s.end_seconds if timed else None,
+            label=(f"{int(s.start_seconds // 60):02d}:{int(s.start_seconds % 60):02d}–"
+                   f"{int(s.end_seconds // 60):02d}:{int(s.end_seconds % 60):02d}"
+                   if timed else f"{name} · đoạn {s.segment_id.removeprefix('seg_')}"),
         )
         for s in segments
     )
@@ -391,7 +434,7 @@ class VideoLearningAgentService:
         return VideoAgentPrepareResponse(
             lesson_id=lesson.lesson_id, status="ready", source=transcript.source,
             language=transcript.language, transcript_hash=transcript.transcript_hash,
-            segment_count=len(transcript.segments), duration_seconds=transcript.duration_seconds,
+            segment_count=len(transcript.segments), duration_seconds=transcript.duration_seconds if transcript.source == "youtube_captions" else 0,
             quiz_count=len(questions), warnings=transcript.warnings,
             prepared_at=datetime.now(timezone.utc).isoformat(),
         )
@@ -410,7 +453,7 @@ class VideoLearningAgentService:
         return VideoAgentStatusResponse(
             lesson_id=lesson.lesson_id, status=cached["status"], source=cached["source"],
             language=cached["language"], transcript_hash=cached["transcript_hash"],
-            segment_count=len(cached["segments"]), duration_seconds=cached["duration_seconds"],
+            segment_count=len(cached["segments"]), duration_seconds=cached["duration_seconds"] if cached["source"] == "youtube_captions" else 0,
             quiz_count=len(questions), warnings=tuple(cached.get("warnings", ())), updated_at=cached["updated_at"],
         )
 
@@ -426,7 +469,12 @@ class VideoLearningAgentService:
             if not evidence:
                 return float("inf")
             return abs(float(evidence[0]["start_seconds"]) - current_time_seconds)
-        question = min(questions, key=distance)
+        chosen = min(questions, key=distance) if transcript.source == "youtube_captions" else random.choice(questions)
+        question = {**chosen, "source": transcript.source, "options": random.sample(chosen["options"], k=len(chosen["options"]))}
+        if question["question_id"].startswith("video_auto_"):
+            source_name = _SOURCE_NAMES[transcript.source]
+            question.update(prompt=f"Theo {source_name}, phát biểu nào xuất hiện trong đoạn trích?",
+                            explanation=f"Đối chiếu đáp án với đoạn trích từ {source_name}.")
         checkpoint_id = f"vcp_{uuid4().hex}"
         now = datetime.now(timezone.utc)
         expires = now + timedelta(minutes=15)
@@ -440,7 +488,7 @@ class VideoLearningAgentService:
             question=VideoAgentQuestionResponse(
                 question_id=question["question_id"], prompt=question["prompt"],
                 options=tuple(question["options"]), difficulty=question.get("difficulty", "beginner"),
-                evidence=_evidence_response(tuple(TranscriptSegment(**s) for s in question.get("evidence", []))),
+                evidence=_evidence_response(tuple(TranscriptSegment(**s) for s in question.get("evidence", [])), transcript.source),
             ), expires_at=expires.isoformat(),
         )
 
@@ -470,11 +518,11 @@ class VideoLearningAgentService:
         question = record["question"]
         options = list(question["options"])
         passed = self._normalize_answer(response, options) == _clean_text(question["correct_answer"]).casefold()
-        evidence = _evidence_response(tuple(TranscriptSegment(**s) for s in question.get("evidence", [])))
+        evidence = _evidence_response(tuple(TranscriptSegment(**s) for s in question.get("evidence", [])), question.get("source", ""))
         return VideoAgentGradeResponse(
             checkpoint_id=checkpoint_id, lesson_id=record["lesson_id"], passed=passed,
             score=100 if passed else 0,
-            feedback="Chính xác. Em đã đối chiếu với transcript của video." if passed else "Chưa chính xác. Hãy xem lại đoạn video được trích dẫn và thử lại.",
+            feedback="Chính xác." if passed else "Chưa chính xác. Hãy đọc lại đoạn trích và thử lại.",
             explanation=question.get("explanation", "Đối chiếu lại đoạn transcript được trích dẫn."), evidence=evidence,
         )
 
@@ -482,50 +530,18 @@ class VideoLearningAgentService:
             current_time_seconds: float = 0, window_seconds: float = 45, language: str = "vi") -> VideoAgentAskResponse:
         lesson = self._lesson(lesson_id)
         transcript = self._load_transcript(lesson, source_url=source_url, transcript_text=None, language=language, force_refresh=False)
-        query_tokens = {t.casefold() for t in re.findall(r"[\wÀ-ỹ]{3,}", question)}
-        nearby = [s for s in transcript.segments if s.end_seconds >= current_time_seconds - window_seconds and s.start_seconds <= current_time_seconds + window_seconds]
-        scored = sorted(
-            transcript.segments,
-            key=lambda s: len(query_tokens.intersection({t.casefold() for t in re.findall(r"[\wÀ-ỹ]{3,}", s.text)})),
-            reverse=True,
-        )
-        matched = [
-            segment
-            for segment in scored
-            if query_tokens.intersection({token.casefold() for token in re.findall(r"[\wÀ-ỹ]{3,}", segment.text)})
-        ]
-        relevant = []
-        for item in [*matched, *nearby, *scored]:
-            if item not in relevant:
-                relevant.append(item)
-            if len(relevant) >= 3:
-                break
-        # Only answer when there is lexical support; this is an explicit guard
-        # against confident answers to questions outside the video.
-        overlap = max(
-            (
-                len(query_tokens.intersection({token.casefold() for token in re.findall(r"[\wÀ-ỹ]{3,}", segment.text)}))
-                for segment in relevant
-            ),
-            default=0,
-        )
-        context_cue = any(
-            cue in question.casefold()
-            for cue in ("đoạn này", "nội dung này", "phần này", "mốc này", "tóm tắt")
-        )
-        grounded = bool(relevant) and (overlap > 0 or (bool(nearby) and context_cue))
-        edu_notice = "Nội dung chỉ phục vụ mục đích học tập, không phải khuyến nghị đầu tư."
+        relevant = _relevant_segments(transcript, question, current_time_seconds, window_seconds)
+        source_name = _SOURCE_NAMES[transcript.source]
+        grounded = bool(relevant)
         if grounded:
-            answer = "Theo đoạn video liên quan: " + " ".join(s.text for s in relevant[:2])
-            limitations = (*transcript.warnings, edu_notice)
+            answer = f"Theo {source_name}: " + " ".join(s.text for s in relevant)
         else:
-            answer = "Em chưa tìm thấy thông tin đủ rõ trong transcript của video để trả lời câu hỏi này. Anh hãy chỉ rõ mốc thời gian hoặc xem lại phần liên quan nhé."
-            limitations = (*transcript.warnings, "Câu hỏi nằm ngoài nội dung transcript hiện có.", edu_notice)
-            relevant = []
+            answer = f"Chưa tìm thấy nội dung trong {source_name} để trả lời câu hỏi này."
         citations = tuple(
-            VideoAgentCitationResponse(
-                segment_id=s.segment_id, start_seconds=s.start_seconds, end_seconds=s.end_seconds,
-                label=f"{int(s.start_seconds // 60):02d}:{int(s.start_seconds % 60):02d}", text=s.text,
-            ) for s in relevant[:3]
+            VideoAgentCitationResponse(**ref.model_dump(), text=segment.text)
+            for ref, segment in zip(_evidence_response(tuple(relevant), transcript.source), relevant)
         )
-        return VideoAgentAskResponse(lesson_id=lesson.lesson_id, answer=answer, grounded=grounded, citations=citations, limitations=tuple(limitations))
+        return VideoAgentAskResponse(
+            lesson_id=lesson.lesson_id, source=transcript.source, answer=answer,
+            grounded=grounded, citations=citations, limitations=transcript.warnings,
+        )

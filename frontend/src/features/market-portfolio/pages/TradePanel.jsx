@@ -59,7 +59,7 @@ export default function TradePanel({ sessionId }) {
     <section className="mp-panel">
       <header className="mp-panel__head">
         <h2>Luyện đặt lệnh</h2>
-        <p>MP mô phỏng khớp theo snapshot bảng giá Việt Nam của hệ thống khi gửi lệnh. LO khớp nếu snapshot lúc gửi đáp ứng giá giới hạn.</p>
+        {null}
       </header>
       <p className="edu-inline-note">
         <strong>Trước khi đặt:</strong> xác định lý do, số lượng và mức lỗ có thể chấp nhận. Đây là lệnh giấy, không dùng tiền thật.

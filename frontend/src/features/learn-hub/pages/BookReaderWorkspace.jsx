@@ -12,6 +12,7 @@ import { NotebookPen, Sparkles } from 'lucide-react'
 import { ReaderNotebookDrawer } from './ReaderNotebookDrawer'
 import './reader-studio.css'
 import './reader-notebook.css'
+import './reader-topbar-clean.css'
 
 export function BookReaderWorkspace({ book, sessionId, onClose, library }) {
   const [depthEnabled,setDepthEnabled]=useState(()=>{try{return localStorage.getItem('learn-reader:depth')!=='off'}catch{return true}})
@@ -80,12 +81,26 @@ export function BookReaderWorkspace({ book, sessionId, onClose, library }) {
         onBack={closeAndPersist}
         onSave={saveReaderState}
         openUrl={source.openUrl}
+        centerSlot={<ReaderPanelSwitch panel={panel} onChange={setPanel} />}
+        toolsSlot={(
+          <>
+            {library && (
+              <ReaderLibraryTools
+                item={libraryItem} book={book} busy={historyBusy} error={historyError}
+                onRetry={() => { recorded.current = false; onDocumentReady() }}
+                onUpdate={async (id, patch) => {
+                  const next = await library.update(id, patch)
+                  setLibraryItem(next)
+                  if (patch?.current_page) setInitialPage(patch.current_page)
+                }}
+              />
+            )}
+            <button type="button" className="br-btn br-nb-toggle" aria-pressed={notebookOpen} onClick={() => setNotebookOpen((open) => !open)}>
+              <Sparkles size={13} /><span>AI</span>
+            </button>
+          </>
+        )}
       />
-      <div className="br-workspace-bar">
-        {library && <ReaderLibraryTools item={libraryItem} book={book} busy={historyBusy} error={historyError} onRetry={()=>{recorded.current=false;onDocumentReady()}} onUpdate={async(id,patch)=>{const next=await library.update(id,patch);setLibraryItem(next);if(patch?.current_page)setInitialPage(patch.current_page)}}/>}
-        <button type="button" className="br-btn br-nb-toggle" aria-pressed={notebookOpen} onClick={()=>setNotebookOpen((open)=>!open)}><Sparkles size={13}/>Trợ lý & NotebookLM</button>
-        <ReaderPanelSwitch panel={panel} onChange={setPanel} />
-      </div>
 
       {notebookOpen && (
         <ReaderNotebookDrawer
@@ -172,13 +187,11 @@ export function BookReaderWorkspace({ book, sessionId, onClose, library }) {
             <button type="button" className="br-notes__add" onClick={handleAddPage}>
               + Thêm trang ghi chú
             </button>
-            <p className="br-notes__continuation-hint">Cuộn xuống cuối hoặc viết hết trang để tự thêm giấy.</p>
           </div>
           <span className="br-continuation-status" role="status" aria-live="polite">{continuationMessage}</span>
           </>
         )}
       />
-      <footer className="br-workspace-footer"><span>Tài liệu & ghi chú cá nhân</span><span className="br-split-hint">Kéo thanh giữa để điều chỉnh · Nhấp đúp để cân lại</span></footer>
     </div>
   )
 }

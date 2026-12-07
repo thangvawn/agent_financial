@@ -93,12 +93,18 @@ def upload_financials(
         upload_path=file_path,
     )
     if principal.is_anonymous:
+        forwarded_proto = request.headers.get("X-Forwarded-Proto", "").split(",")[0].strip().lower()
+        cookie_secure = (
+            request.url.scheme == "https"
+            or forwarded_proto == "https"
+            or os.getenv("COOKIE_SECURE", "").strip().lower() in {"1", "true", "yes"}
+        )
         response.set_cookie(
             key=_BCTC_ANON_COOKIE,
             value=_sign_bctc_anon_id(principal.account_id),
             httponly=True,
             samesite="lax",
-            secure=(request.url.scheme == "https"),
+            secure=cookie_secure,
         )
     return {
         "status": "uploaded",

@@ -1,11 +1,14 @@
-import { Calendar, ExternalLink, FileText, Sparkles, User } from 'lucide-react'
+import { Award, Calendar, ExternalLink, FileText, Sparkles, User } from 'lucide-react'
+import { formatTopicLabel } from '../content/paperCatalogData'
 import AddToShelfButton from './AddToShelfButton'
-import {safeBookUrl} from './bookSource'
+import { safeBookUrl } from './bookSource'
 
 export default function PaperCard({ paper, onViewDetail, onOpenBook, library }) {
   const isArxiv = paper.source === 'arxiv'
   const isFed = paper.source?.includes('fed')
   const isNber = paper.source === 'nber'
+  const pdfHref = safeBookUrl(paper.pdf_url)
+  const originHref = safeBookUrl(paper.url)
 
   const badgeClass = isArxiv
     ? 'lh-paper-badge--arxiv'
@@ -20,8 +23,11 @@ export default function PaperCard({ paper, onViewDetail, onOpenBook, library }) 
       <div className="lh-paper-card__header">
         <div className="lh-paper-card__badges">
           <span className={`lh-paper-badge ${badgeClass}`}>{paper.source_label}</span>
-          {paper.category ? (
-            <span className="lh-paper-badge lh-paper-badge--cat">{paper.category}</span>
+          {paper.citation_count > 0 ? (
+            <span className="lh-paper-cite-pill" title="Số lượt trích dẫn">
+              <Award size={11} />
+              {paper.citation_count}
+            </span>
           ) : null}
         </div>
         <div className="lh-paper-card__date" title="Ngày công bố">
@@ -47,44 +53,35 @@ export default function PaperCard({ paper, onViewDetail, onOpenBook, library }) 
         <div className="lh-paper-card__topics">
           {paper.topics.slice(0, 3).map((topic) => (
             <span key={topic} className="lh-paper-topic-tag">
-              #{topic}
+              {formatTopicLabel(topic)}
             </span>
           ))}
         </div>
       ) : null}
 
       <div className="lh-paper-card__actions">
-        <button
-          type="button"
-          className="lhc-btn lhc-btn--primary"
-          onClick={() => onViewDetail?.(paper)}
-        >
-          <Sparkles size={13} />
-          <span>Tóm tắt & Chi tiết</span>
+        {pdfHref ? (
+          <button type="button" className="lhc-btn lhc-btn--primary" onClick={() => onOpenBook?.(paper)}>
+            <FileText size={13} />
+            <span>Đọc PDF</span>
+          </button>
+        ) : (
+          <button type="button" className="lhc-btn lhc-btn--primary" onClick={() => onViewDetail?.(paper)}>
+            <Sparkles size={13} />
+            <span>Xem chi tiết</span>
+          </button>
+        )}
+
+        <button type="button" className="lhc-btn lhc-btn--outline" onClick={() => onViewDetail?.(paper)}>
+          Tóm tắt
         </button>
 
-        {safeBookUrl(paper.pdf_url) ? (
-          <button type="button" onClick={()=>onOpenBook?.(paper)}
-            className="lhc-btn lhc-btn--outline"
-            title="Mở toàn văn PDF"
-          >
-            <FileText size={13} />
-            <span>PDF</span>
-          </button>
-        ) : null}
-
-        {safeBookUrl(paper.url) ? (
-          <a
-            className="lhc-btn lhc-btn--ghost"
-            href={safeBookUrl(paper.url)}
-            target="_blank"
-            rel="noreferrer"
-            title="Đến trang xuất bản chính thức"
-          >
+        {originHref ? (
+          <a className="lhc-btn lhc-btn--ghost" href={originHref} target="_blank" rel="noreferrer" title="Đến trang xuất bản chính thức">
             <ExternalLink size={13} />
           </a>
         ) : null}
-        <AddToShelfButton book={paper} library={library}/>
+        <AddToShelfButton book={paper} library={library} compact />
       </div>
     </article>
   )

@@ -165,9 +165,6 @@ export default function MarketHeatmap({ onSelectSymbol, feed }) {
     <div className="vn-heatmap__summary">
       <div className="vn-heatmap__caption">
         {sector && <button type="button" onClick={() => drill('')} aria-label="Bỏ lọc ngành"><ArrowLeft size={13} />Tất cả ngành</button>}
-        <span>{formatNumber(table ? model.eligible : model.mapRows.length, 0)}/{formatNumber(model.selected, 0)} mã · {formatMetric(table ? model.total : model.mapTotal, metric)}</span>
-        {data?.last_success_at && <time dateTime={data.last_success_at}>Lấy giá lúc {new Date(data.last_success_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</time>}
-        {data && data.freshness !== 'fresh' && <span className="vn-heatmap__stale">{data.stale_reason === 'non_commercial_feed_disabled' ? 'Nguồn công khai đang tắt' : data.freshness === 'stale' ? 'Dữ liệu lưu trước' : 'Nguồn gián đoạn'}</span>}
       </div>
       {!table && model.mapRows.length > 0 && <div className="vn-heatmap__view-controls" aria-label="Điều khiển bản đồ">
         <button onClick={() => camera.zoom(.5)} disabled={camera.view.scale <= 1 || !layout} aria-label="Thu nhỏ" title="Thu nhỏ"><Minus size={16} /></button>

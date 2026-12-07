@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import hashlib
-from collections import Counter
+from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any
 
@@ -76,33 +76,43 @@ class NewsCluster:
 
 def cluster_articles(articles: list[NewsArticle], *, limit: int = 20) -> list[NewsCluster]:
     sorted_articles = sorted(articles, key=lambda item: (item.source_tier, -item.sort_ts))
-    clusters: list[list[tuple[NewsArticle, set[str]]]] = []
+    clusters: list[list[NewsArticle]] = []
+    members: list[tuple[int, set[str]]] = []
+    postings: dict[tuple[int, str], list[int]] = defaultdict(list)
+    day_seconds = 24 * 3600
 
-    for article in sorted_articles:
-        article_tokens = _tokens(article.headline)
-        placed = False
-        for cluster in clusters:
-            # Compare against all members instead of only the first lead.  A
-            # wire headline and a local-language rewrite can be connected via
-            # a third article even when neither matches the first headline.
-            related = False
-            for member, member_tokens in cluster:
-                if abs(article.sort_ts - member.sort_ts) > 24 * 3600:
-                    continue
-                threshold = 0.22 if article.category == member.category else 0.32
-                if _jaccard(article_tokens, member_tokens, min_threshold=threshold) >= threshold:
-                    related = True
+    for index, article in enumerate(sorted_articles):
+        words = _tokens(article.headline)
+        day = article.sort_ts // day_seconds
+        # A positive Jaccard score requires a shared word. A 24h window only
+        # touches this UTC day and its neighbours, even for articles out of order.
+        candidates: set[int] = set()
+        for word in words:
+            for bucket in (day - 1, day, day + 1):
+                candidates.update(postings.get((bucket, word), ()))
+        chosen = len(clusters)
+        for member_index in candidates:
+            cluster_index, member_words = members[member_index]
+            if cluster_index >= chosen:
+                continue
+            member = sorted_articles[member_index]
+            if abs(article.sort_ts - member.sort_ts) > day_seconds:
+                continue
+            threshold = 0.22 if article.category == member.category else 0.32
+            if _jaccard(words, member_words, min_threshold=threshold) >= threshold:
+                chosen = cluster_index
+                if chosen == 0:
                     break
-            if related:
-                cluster.append((article, article_tokens))
-                placed = True
-                break
-        if not placed:
-            clusters.append([(article, article_tokens)])
+        # When multiple clusters match, preserve the original first-cluster policy.
+        if chosen == len(clusters):
+            clusters.append([])
+        clusters[chosen].append(article)
+        members.append((chosen, words))
+        for word in words:
+            postings[day, word].append(index)
 
     output: list[NewsCluster] = []
-    for cluster_pairs in clusters:
-        cluster = [article for article, _ in cluster_pairs]
+    for cluster in clusters:
         ranked = sorted(cluster, key=lambda item: (-item.importance_score, item.source_tier, -item.priority, -item.sort_ts))
         output.append(
             NewsCluster(
@@ -143,8 +153,7 @@ def _cluster_id(articles: list[NewsArticle]) -> str:
 def _topic_label(headline: str) -> str:
     # Counter plus lexical tie-break makes the label stable across Python
     # processes; set iteration previously caused topic labels to flicker.
-    counts = Counter(_tokens(headline))
-    ranked = sorted(counts, key=lambda token: (-counts[token], token))
+    ranked = sorted(_tokens(headline))
     return " ".join(ranked[:4]) if ranked else "market update"
 
 

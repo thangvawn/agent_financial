@@ -595,6 +595,10 @@ def build_company_financial_workspace(
         "peers": peers or {"metrics": [], "peer_tickers": []},
         "data_provenance": {
             "provider": dataset.source,
+            "period_sources": dataset.period_sources,
+            "period_fetched_at": {p: ts.isoformat() for p, ts in dataset.period_fetched_at.items()},
+            "publication_dates": dataset.publication_dates,
+            "latest_quarter": max((p.period for p in dataset.periods if p.year and p.quarter), default=None),
             "license_notice": "Nguồn phát triển hiện tại có thể giới hạn mục đích sử dụng; production cần provider có hợp đồng thương mại.",
             "fetched_at": dataset.fetched_at.isoformat(),
             "provider_notes": dataset.provider_notes,

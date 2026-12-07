@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import gzip
 import json
 import os
 import re
 import sys
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 import pandas as pd
@@ -103,6 +106,13 @@ def _cache_path_for_ticker(ticker: str) -> Path:
     return _financial_cache_dir() / f"{normalized}.json"
 
 
+def publication_index() -> dict:
+    try:
+        return json.loads((_financial_root_dir() / "publications.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+
+
 def load_cached_financial_dataset(ticker: str) -> FinancialDataset | None:
     ticker_norm = ticker.upper().strip()
     try:
@@ -126,7 +136,9 @@ def load_cached_financial_dataset(ticker: str) -> FinancialDataset | None:
 
 def save_financial_dataset(dataset: FinancialDataset) -> Path:
     path = _cache_path_for_ticker(dataset.ticker)
-    path.write_text(dataset.model_dump_json(indent=2), encoding="utf-8")
+    with NamedTemporaryFile(mode="w", dir=path.parent, encoding="utf-8", delete=False) as tmp:
+        tmp.write(dataset.model_dump_json(indent=2))
+    os.replace(tmp.name, path)
     _persist_dataset_to_db(dataset)
     return path
 
@@ -253,6 +265,8 @@ def _canonical_metric(metric_name: str) -> str | None:
     label = _normalize_label(metric_name)
     if any(pattern in label for pattern in _IGNORED_LABEL_PATTERNS):
         return None
+    if label == "tổng tài sản":
+        return "total_assets"
     if is_net_sales_label(label):
         return "net_sales"
     for canonical_name, patterns in _METRIC_PATTERNS:
@@ -465,7 +479,10 @@ def _fetch_direct_statements(ticker: str) -> FinancialDataset:
     def fetch_endpoint(url: str) -> dict[str, Any]:
         req = urllib.request.Request(url, headers=headers)
         with urllib.request.urlopen(req, timeout=12) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+            body = resp.read()
+            if body.startswith(b"\x1f\x8b"):
+                body = gzip.decompress(body)
+            data = json.loads(body)
             return data.get("data") or {}
 
     with ThreadPoolExecutor(max_workers=4) as executor:
@@ -510,13 +527,21 @@ def _fetch_direct_statements(ticker: str) -> FinancialDataset:
     if inc_df.empty and bal_df.empty:
         raise ValueError(f"Direct API returned empty statements for {ticker}")
 
-    return _build_dataset_from_statement_frames(
+    dataset = _build_dataset_from_statement_frames(
         ticker,
         income_df=inc_df,
         balance_df=bal_df,
         cashflow_df=cf_df,
         source="direct-gateway",
     )
+
+    for quarter in bal_data.get("quarters", []):
+        if quarter.get("ticker", ticker) != ticker or not quarter.get("publicDate"):
+            continue
+        year, number = quarter.get("yearReport"), quarter.get("lengthReport")
+        if year and number in (1, 2, 3, 4):
+            dataset.publication_dates[f"{year}-Q{number}"] = quarter["publicDate"][:10]
+    return dataset
 
 
 def _attempt_vnstock_fetch(ticker: str) -> FinancialDataset:
@@ -541,45 +566,39 @@ def _attempt_vnstock_fetch(ticker: str) -> FinancialDataset:
             notes=[str(exc)],
         ) from exc
 
-    import io
-    old_stdout = sys.stdout
-    sys.stdout = io.StringIO()
-    try:
-        for source in ("VCI", "KBS"):
-            frames: dict[str, pd.DataFrame] = {}
-            try:
-                finance = Finance(source=source, symbol=ticker, period="quarter", get_all=True, show_log=False)
-                provider = getattr(finance, "_provider", None)
+    for source in ("VCI", "KBS"):
+        frames: dict[str, pd.DataFrame] = {}
+        try:
+            finance = Finance(source=source, symbol=ticker, period="quarter", get_all=True, show_log=False)
+            provider = getattr(finance, "_provider", None)
 
-                def fetch_statement(report_type: str, public_method: str) -> pd.DataFrame:
-                    if source == "VCI" and provider is not None and hasattr(provider, "_get_financial_report"):
-                        return provider._get_financial_report(  # noqa: SLF001 - compatibility adapter
-                            report_type,
-                            period="quarter",
-                            lang="vi",
-                            dropna=True,
-                            limit=40,
-                        )
-                    method = getattr(finance, public_method)
-                    return method(period="quarter", lang="vi", dropna=True)
+            def fetch_statement(report_type: str, public_method: str) -> pd.DataFrame:
+                if source == "VCI" and provider is not None and hasattr(provider, "_get_financial_report"):
+                    return provider._get_financial_report(  # noqa: SLF001 - compatibility adapter
+                        report_type,
+                        period="quarter",
+                        lang="vi",
+                        dropna=True,
+                        limit=40,
+                    )
+                method = getattr(finance, public_method)
+                return method(period="quarter", lang="vi", dropna=True)
 
-                frames["income"] = fetch_statement("income_statement", "income_statement")
-                frames["balance"] = fetch_statement("balance_sheet", "balance_sheet")
-                frames["cashflow"] = fetch_statement("cash_flow", "cash_flow")
-                if any(frame.empty for frame in frames.values()):
-                    raise ValueError("Provider returned empty statement.")
-                return _build_dataset_from_statement_frames(
-                    ticker,
-                    income_df=frames["income"],
-                    balance_df=frames["balance"],
-                    cashflow_df=frames["cashflow"],
-                    source=f"vnstock-{source.lower()}",
-                    provider_notes=attempts,
-                )
-            except Exception as exc:
-                attempts.append(f"{source}: {exc}")
-    finally:
-        sys.stdout = old_stdout
+            frames["income"] = fetch_statement("income_statement", "income_statement")
+            frames["balance"] = fetch_statement("balance_sheet", "balance_sheet")
+            frames["cashflow"] = fetch_statement("cash_flow", "cash_flow")
+            if any(frame.empty for frame in frames.values()):
+                raise ValueError("Provider returned empty statement.")
+            return _build_dataset_from_statement_frames(
+                ticker,
+                income_df=frames["income"],
+                balance_df=frames["balance"],
+                cashflow_df=frames["cashflow"],
+                source=f"vnstock-{source.lower()}",
+                provider_notes=attempts,
+            )
+        except Exception as exc:
+            attempts.append(f"{source}: {exc}")
 
     raise FinancialDataError(
         f"Không lấy được đầy đủ BCTC từ vnstock cho mã {ticker}.",
@@ -588,9 +607,23 @@ def _attempt_vnstock_fetch(ticker: str) -> FinancialDataset:
     )
 
 
+_NEGATIVE_TICKER_CACHE: dict[str, float] = {}
+_NEGATIVE_CACHE_TTL_SECONDS = 600.0
+
+
 def get_financial_dataset(ticker: str, *, refresh: bool = False, max_cache_age_seconds: int = 86400) -> FinancialDataset:
     ticker = ticker.upper().strip()
+    if not re.fullmatch(r"[A-Z0-9]{1,10}", ticker):
+        raise FinancialDataError(f"Mã chứng khoán không hợp lệ: {ticker!r}.")
+
+    now_mono = time.monotonic()
     if not refresh:
+        neg_ts = _NEGATIVE_TICKER_CACHE.get(ticker)
+        if neg_ts is not None and (now_mono - neg_ts) < _NEGATIVE_CACHE_TTL_SECONDS:
+            raise FinancialDataError(
+                f"Chưa lấy được dữ liệu BCTC cho {ticker}.",
+                hint="Mã chứng khoán chưa có dữ liệu từ nguồn live (đã cache tạm 10 phút để tránh nghẽn).",
+            )
         cached = load_cached_financial_dataset(ticker)
         if cached is not None:
             is_fresh = True
@@ -611,17 +644,19 @@ def get_financial_dataset(ticker: str, *, refresh: bool = False, max_cache_age_s
     # 1. Primary: Direct Fast Gateway (no vnstock, 34 quarters, < 0.3s)
     try:
         dataset = _fetch_direct_statements(ticker)
+        _NEGATIVE_TICKER_CACHE.pop(ticker, None)
         save_financial_dataset(dataset)
         return dataset
-    except BaseException as exc:
+    except Exception as exc:
         provider_errors.append(f"direct-gateway: {exc}")
 
     # 2. Fallback: vnstock
     try:
         dataset = _attempt_vnstock_fetch(ticker)
+        _NEGATIVE_TICKER_CACHE.pop(ticker, None)
         save_financial_dataset(dataset)
         return dataset
-    except BaseException as exc:
+    except Exception as exc:
         if isinstance(exc, FinancialDataError):
             provider_errors.extend([exc.message, *(exc.notes or []), exc.hint or ""])
         else:
@@ -634,6 +669,7 @@ def get_financial_dataset(ticker: str, *, refresh: bool = False, max_cache_age_s
         notes.extend([note for note in provider_errors if note])
         return cached.model_copy(update={"provider_notes": notes})
 
+    _NEGATIVE_TICKER_CACHE[ticker] = time.monotonic()
     raise FinancialDataError(
         f"Chưa lấy được dữ liệu BCTC cho {ticker}.",
         hint="Thử import dữ liệu thủ công vào cache hoặc kiểm tra kết nối tới provider live.",

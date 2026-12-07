@@ -39,7 +39,7 @@ export default function NewsEconCalendarPage({ onBackToNews, embed = false }) {
         <div>
           <p className="news-desk__econ-calendar-page-kicker">News Desk</p>
           <h1 className="news-desk__econ-calendar-page-title">Lịch kinh tế đầy đủ</h1>
-          <p className="news-desk__econ-calendar-page-lede">Theo dõi các sự kiện theo ngày công bố và nguồn lịch.</p>
+          {null}
         </div>
         {onBackToNews ? (
           <button type="button" className="news-desk__button news-desk__button--ghost" onClick={onBackToNews}>

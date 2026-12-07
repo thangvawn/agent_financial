@@ -615,6 +615,49 @@ OFFICE_DRAFTS_SQL = "CREATE TABLE IF NOT EXISTS quanta_office_drafts (id TEXT PR
 
 AUTOQUANT_REMOVAL_SQL = "ALTER TABLE quanta_research ADD COLUMN removed_at TEXT"
 
+def _apply_specialist_chats_expand_migration(conn) -> None:
+    row = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='specialist_chats'"
+    ).fetchone()
+    if row is None:
+        conn.executescript(SPECIALIST_CHATS_SQL)
+        return
+    table_sql = str(row[0] or "")
+    if "'market'" in table_sql and "'learn'" in table_sql:
+        return
+    conn.commit()
+    conn.execute("PRAGMA foreign_keys = OFF")
+    try:
+        conn.executescript(
+            """
+            BEGIN IMMEDIATE;
+            CREATE TABLE specialist_chats_new (
+              id TEXT PRIMARY KEY,
+              owner TEXT NOT NULL,
+              agent TEXT NOT NULL CHECK (agent IN ('bctc','news','quant','market','learn')),
+              scope TEXT NOT NULL DEFAULT '',
+              create_key TEXT NOT NULL,
+              title TEXT NOT NULL DEFAULT 'Cuộc chat mới',
+              revision INTEGER NOT NULL DEFAULT 0,
+              opened_at TEXT NOT NULL,
+              UNIQUE(owner, agent, scope, create_key)
+            );
+            INSERT INTO specialist_chats_new (
+              id, owner, agent, scope, create_key, title, revision, opened_at
+            )
+            SELECT id, owner, agent, scope, create_key, title, revision, opened_at
+            FROM specialist_chats;
+            DROP TABLE specialist_chats;
+            ALTER TABLE specialist_chats_new RENAME TO specialist_chats;
+            CREATE INDEX IF NOT EXISTS idx_specialist_chats_list
+              ON specialist_chats(owner,agent,scope,opened_at DESC);
+            COMMIT;
+            """
+        )
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON")
+
+
 SPECIALIST_CHATS_SQL = (_SCHEMA_DIR / "specialist_chats.sql").read_text(encoding="utf-8")
 
 MIGRATIONS: list[tuple[str, str]] = [
@@ -644,6 +687,7 @@ MIGRATIONS: list[tuple[str, str]] = [
     ("024_autoquant_removal", AUTOQUANT_REMOVAL_SQL),
     ("025_office_drafts", OFFICE_DRAFTS_SQL),
     ("026_specialist_chats", SPECIALIST_CHATS_SQL),
+    ("027_specialist_chats_all_agents", ""),
 ]
 
 
@@ -729,6 +773,7 @@ def apply_migrations(conn) -> list[str]:
             ("024_autoquant_removal", AUTOQUANT_REMOVAL_SQL),
             ("025_office_drafts", OFFICE_DRAFTS_SQL),
             ("026_specialist_chats", SPECIALIST_CHATS_SQL),
+            ("027_specialist_chats_all_agents", ""),
         ]
         for mid, sql in migrations:
             if mid in applied:
@@ -741,6 +786,8 @@ def apply_migrations(conn) -> list[str]:
                 _add_column_if_not_exists(conn, "quanta_research", "removed_at TEXT")
             elif mid == "018_learning_video_agent":
                 conn.executescript(LEARNING_AGENT_SQL)
+            elif mid == "027_specialist_chats_all_agents":
+                _apply_specialist_chats_expand_migration(conn)
             else:
                 conn.executescript(sql)
             conn.execute(

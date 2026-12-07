@@ -315,7 +315,7 @@ export default function CryptoPanel() {
         <div>
           <div className="crypto-kicker"><Bitcoin size={14} /> TÀI SẢN SỐ</div>
           <h2>Thị trường tài sản số</h2>
-          <p>Giá giao ngay, vốn hóa và dòng thanh khoản 24 giờ trên các tài sản dẫn dắt thị trường.</p>
+          {null}
         </div>
         <div className="crypto-page__status">
           <span className={`gt-status-dot ${streamStatus === 'live' || data?.freshness === 'fresh' ? 'is-live' : ''}`} />

@@ -103,7 +103,7 @@ export default function AutoQuantWorkspace({ticker,sessionId,onOpen,onActivate,o
   const ideaPlan = preview || study?.config.discovery
   return <main className="quanta-tracking aq-workspace">
     <div className="aq-body">
-      <header className="aq-title"><div><h2>Nghiên cứu chiến lược</h2><p>Sinh ý tưởng từ dữ liệu nến ngày hoặc so sánh các mẫu EMA và RSI.</p></div>
+      <header className="aq-title"><div><h2>Nghiên cứu chiến lược</h2></div>
         {items.length>0 && <div className="aq-saved"><label>Nghiên cứu đã lưu<select aria-label="Nghiên cứu đã lưu" disabled={!!busy || (office && !draft && !error)} value={study?.id || ''} onChange={e=>reopen(e.target.value)}>
           <option value="" disabled>Chọn lần nghiên cứu</option>{items.map(x=><option key={x.id} value={x.id}>{x.ticker} · {x.generation === 'office' ? 'Office' : x.generation === 'discovery' ? 'Ý tưởng' : 'Bộ mẫu'} · {x.holdout_start} → {x.holdout_end}{!x.completed?' · chờ chạy':''}</option>)}
         </select></label>
@@ -127,7 +127,7 @@ export default function AutoQuantWorkspace({ticker,sessionId,onOpen,onActivate,o
         {office ? <label className="aq-asset">Tài sản trong báo cáo<input value={form.ticker} readOnly/></label> : <ResearchAssetPicker value={form.ticker} onChange={v=>field('ticker',v)} disabled={!!busy}/>}
         {[['start','Bắt đầu phát triển'],['holdout_start','Bắt đầu ngoài mẫu'],['end','Kết thúc']].map(([k,title])=>
           <label key={k}>{title}<input type="date" required value={form[k]} onChange={e=>field(k,e.target.value)}/></label>)}
-        <label>Vốn đầu kỳ (₫)<input type="number" min="1" max="10000000000000" required value={form.capital} onChange={e=>field('capital',e.target.value)}/></label>
+        <label>Vốn đầu kỳ ({money(Number(form.capital) || 0)} ₫)<input type="number" min="1" max="10000000000000" required value={form.capital} onChange={e=>field('capital',e.target.value)}/></label>
         <label>Trượt giá (bp)<input type="number" min="0" max="1000" step="any" required value={form.slippage_bps} onChange={e=>field('slippage_bps',e.target.value)}/></label>
       </fieldset><div className="aq-run"><span>{discovering ? 'AutoQuant học ngưỡng từ nến huấn luyện rồi ghép tín hiệu giá, biến động và khối lượng.' : office ? 'Quy tắc được khóa theo đúng đoạn nhận định đã chọn.' : '12 cấu hình EMA và RSI.'} Kiểm định cần 120 nến phát triển và 40 nến ngoài mẫu.</span>
         <div className="aq-actions">{discovering && <button type="submit" value="preview" className="pt-btn-ghost" disabled={!!busy}><FlaskConical size={15}/>Sinh ý tưởng</button>}

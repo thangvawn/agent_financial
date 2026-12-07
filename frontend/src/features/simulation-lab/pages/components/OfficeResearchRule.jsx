@@ -7,7 +7,7 @@ export default function OfficeResearchRule({draft, holdoutStart}) {
   const knownAt = [source.created_at?.slice(0,10),source.report_date].filter(Boolean).sort().at(-1)
   const reportHash = new URLSearchParams({view:'research',session:source.session_id,report:source.report_key})
   return <section className="aq-ideas" aria-label="Giả thuyết từ báo cáo Office">
-    <header><h3>{rule.name}</h3><p>{source.ticker} · {periodDate(source.report_date)} · {titles[source.report_key] || source.report_key} · {draft.method === 'openai' ? ('OpenAI · ' + (draft.model || 'Diễn giải bằng AI')) : 'Quy tắc cục bộ'}</p></header>
+    <header><h3>{rule.name}</h3><p>{source.ticker} · {periodDate(source.report_date)} · {titles[source.report_key] || source.report_key}</p></header>
     <blockquote>{source.excerpt}</blockquote>
     <p><a href={'/trading-office/index.html#'+reportHash} target="_blank" rel="noreferrer">Mở báo cáo nguồn</a></p>
     {source.intent === 'propose' && <p><b>{draft.method === 'openai' ? 'Giả thuyết mới do AI đề xuất' : 'Giả thuyết mới từ mẫu định lượng'}</b> · Điều kiện dưới đây được thêm để thử nghiệm quan sát trong báo cáo.</p>}

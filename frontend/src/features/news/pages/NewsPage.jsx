@@ -1,7 +1,7 @@
 import SpecialistChat from '../../../shared/agentic/SpecialistChat'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import '../../market-portfolio/pages/market-portfolio-panels.css'
-import { fetchArticleDetail } from '../services'
+import useNewsArticleDetail from './hooks/useNewsArticleDetail'
 import NewsFilters from './components/NewsFilters'
 import NewsHighlightsSection from './components/NewsHighlightsSection'
 import NewsFeedList from './components/NewsFeedList'
@@ -22,23 +22,52 @@ const MARKET_LENS_FILTERS = {
   cross_impact: { preset: 'balanced', region: '', sourceGroup: '' },
 }
 
-export default function NewsPage({ onOpenSocial, sessionId }) {
-  // Filter state
-  const [marketLens, setMarketLens] = useState(DEFAULT_MARKET_LENS)
-  const [category, setCategory] = useState('all')
-  const [query, setQuery] = useState('')
-  const [timeRangeHours, setTimeRangeHours] = useState(DEFAULT_TIME_RANGE_HOURS)
-  const [sentiment, setSentiment] = useState('')
-  const [impactLevel, setImpactLevel] = useState('')
-  const [importance, setImportance] = useState('')
+const DEFAULT_FILTERS = {
+  marketLens: DEFAULT_MARKET_LENS, category: 'all', query: '',
+  timeRangeHours: DEFAULT_TIME_RANGE_HOURS, sentiment: '', impactLevel: '', importance: '',
+}
+const COMPACT = '(max-width: 899px)'
+function subscribeViewport(notify) {
+  const media = window.matchMedia(COMPACT)
+  media.addEventListener('change', notify)
+  return () => media.removeEventListener('change', notify)
+}
+const compactViewport = () => window.matchMedia(COMPACT).matches
 
-  // Article details
-  const [activeArticleId, setActiveArticleId] = useState('')
-  const [articleDetail, setArticleDetail] = useState(null)
-  const [detailLoading, setDetailLoading] = useState(false)
-  const [detailError, setDetailError] = useState('')
-  const [detailAttempt, setDetailAttempt] = useState(0)
+export default function NewsPage({ onOpenSocial, sessionId }) {
+  const [filters, setFilters] = useState(DEFAULT_FILTERS)
+  const { marketLens, category, query, timeRangeHours, sentiment, impactLevel, importance } = filters
+  const [queryInput, setQueryInput] = useState('')
+  const searchTimer = useRef(null)
+  const [selected, setSelected] = useState(null)
   const [mobileTab, setMobileTab] = useState('feed')
+  const compact = useSyncExternalStore(subscribeViewport, compactViewport, () => false)
+  const [highlightsOpen, setHighlightsOpen] = useState(false)
+  useEffect(() => () => clearTimeout(searchTimer.current), [])
+
+  function changeFilters(patch) {
+    clearTimeout(searchTimer.current)
+    const next = { ...filters, query: queryInput.trim(), ...patch }
+    if (Object.keys(next).every(key => next[key] === filters[key])) return
+    setFilters(next)
+    setSelected(null)
+    setMobileTab('feed')
+  }
+
+  function search(value) {
+    clearTimeout(searchTimer.current)
+    setQueryInput(value)
+    const text = value.trim()
+    if (text === query) return
+    setMobileTab('feed')
+    if (text) searchTimer.current = setTimeout(() => changeFilters({ query: text }), 250)
+    else changeFilters({ query: '' })
+  }
+
+  function handleResetFilters() {
+    setQueryInput('')
+    changeFilters(DEFAULT_FILTERS)
+  }
 
   const {
     period: highlightPeriod,
@@ -48,88 +77,42 @@ export default function NewsPage({ onOpenSocial, sessionId }) {
     loading: highlightsLoading,
     error: highlightsError,
     refresh: refreshHighlights,
-  } = useNewsHighlights({ limit: 8 })
+  } = useNewsHighlights({ limit: 8, enabled: highlightsOpen })
 
   const feedSentinelRef = useRef(null)
 
   // Map preset / filters depending on lens selection
   const activeLensFilters = MARKET_LENS_FILTERS[marketLens] || MARKET_LENS_FILTERS.cross_impact
   const { preset, region, sourceGroup } = activeLensFilters
-  const filterScope = JSON.stringify([marketLens, category, query, timeRangeHours, sentiment, impactLevel, importance])
-  const [selectionScope, setSelectionScope] = useState(filterScope)
-  if (selectionScope !== filterScope) {
-    setSelectionScope(filterScope)
-    setActiveArticleId('')
-    setArticleDetail(null)
+  function selectArticle(article) {
+    setSelected(article)
+    if (compact) setMobileTab('detail')
   }
-
-
-  // Sync mobile tab automatically on mobile widths
-  const selectArticle = useCallback((id) => {
-    setActiveArticleId(id)
-    if (window.matchMedia('(max-width: 899px)').matches) {
-      setMobileTab('detail')
-    }
-  }, [])
 
   const feed = useNewsFeed({ category: category === 'all' ? '' : category, q: query,
     timeRangeHours, region, sourceGroup, preset, sentiment, impactLevel, importance })
   const { payload, loading, error, refresh: refreshFeed, loadingMore, loadMore, retry } = feed
+  const articles = payload?.articles || []
+  const firstArticle = articles[0]
+  const preview = selected || firstArticle
+  const activeArticleId = preview?.article_id
+  const readerVisible = !compact || mobileTab === 'detail'
+  const reader = useNewsArticleDetail(readerVisible ? activeArticleId : null, payload?.data_updated_at)
+  const activeArticle = reader.detail?.article || preview
+
   const refreshAll = useCallback(async (force = false) => {
+    if (readerVisible && firstArticle) setSelected(current => current || firstArticle)
     await refreshFeed({ force, background: !force })
-    await refreshHighlights({ force: false })
-  }, [refreshFeed, refreshHighlights])
+    if (highlightsOpen) await refreshHighlights({ force: false })
+  }, [readerVisible, firstArticle, highlightsOpen, refreshFeed, refreshHighlights])
   const autoRefresh = useCallback(() => refreshAll(false), [refreshAll])
   useNewsAutoRefresh(autoRefresh)
 
   useEffect(() => {
-    if (mobileTab === 'detail' && window.matchMedia('(max-width: 899px)').matches) {
+    if (compact && mobileTab === 'detail') {
       document.getElementById('news-mobile-detail-panel')?.scrollIntoView({ block: 'start' })
     }
-  }, [mobileTab, activeArticleId])
-
-  // Fetch article detail
-  useEffect(() => {
-    if (!activeArticleId) { setArticleDetail(null); setDetailLoading(false); setDetailError(''); return }
-    let cancelled = false
-    const controller = new AbortController()
-    async function loadDetail() {
-      setDetailLoading(true)
-      setDetailError('')
-      try {
-        const data = await fetchArticleDetail(activeArticleId, { signal: controller.signal })
-        if (!cancelled) setArticleDetail(data)
-      } catch {
-        if (!cancelled) { setArticleDetail(null); setDetailError('Không thể tải phân tích bài viết. Vui lòng thử lại.') }
-      } finally {
-        if (!cancelled) setDetailLoading(false)
-      }
-    }
-    loadDetail()
-    return () => { cancelled = true; controller.abort() }
-  }, [activeArticleId, detailAttempt])
-
-  const handleResetFilters = () => {
-    setMarketLens(DEFAULT_MARKET_LENS)
-    setCategory('all')
-    setQuery('')
-    setTimeRangeHours(DEFAULT_TIME_RANGE_HOURS)
-    setSentiment('')
-    setImpactLevel('')
-    setImportance('')
-  }
-
-  // Derived articles lists
-  const articles = payload?.articles || []
-  const matchingDetail = articleDetail?.article?.article_id === activeArticleId ? articleDetail : null
-  const activeArticle = matchingDetail?.article
-    || articles.find((article) => article.article_id === activeArticleId)
-    || highlightItems.find((article) => article.article_id === activeArticleId)
-    || (!activeArticleId ? articles[0] : null)
-  const effectiveArticleId = activeArticleId || articles[0]?.article_id
-  useEffect(() => {
-    if (!activeArticleId && effectiveArticleId) setActiveArticleId(effectiveArticleId)
-  }, [activeArticleId, effectiveArticleId])
+  }, [compact, mobileTab, activeArticleId])
 
   // Infinite scroll intersection observer
   useEffect(() => {
@@ -148,19 +131,21 @@ export default function NewsPage({ onOpenSocial, sessionId }) {
     <section className="news-desk">
       <div className="sc-news-tools"><NewsWorkspaceTabs active="news" onSocial={onOpenSocial} />
         <SpecialistChat key={sessionId} agent="news" sessionId={sessionId} context={{article_id:activeArticle?.article_id || ''}} caption={activeArticle?.headline}/></div>
+      <div className="news-desk__body">
       <NewsFilters
         marketLens={marketLens}
-        onLensChange={value => { setMarketLens(value); setActiveArticleId('') }}
-        query={query}
-        onQueryChange={value => { setQuery(value); setActiveArticleId('') }}
+        onLensChange={value => changeFilters({ marketLens: value })}
+        query={queryInput}
+        onQueryChange={search}
+        onSearchSubmit={() => changeFilters({ query: queryInput.trim() })}
         timeRangeHours={timeRangeHours}
-        onTimeRangeHoursChange={setTimeRangeHours}
+        onTimeRangeHoursChange={value => changeFilters({ timeRangeHours: value })}
         sentiment={sentiment}
-        onSentimentChange={setSentiment}
+        onSentimentChange={value => changeFilters({ sentiment: value })}
         impactLevel={impactLevel}
-        onImpactLevelChange={setImpactLevel}
+        onImpactLevelChange={value => changeFilters({ impactLevel: value })}
         importance={importance}
-        onImportanceChange={setImportance}
+        onImportanceChange={value => changeFilters({ importance: value })}
         onResetFilters={handleResetFilters}
       />
 
@@ -182,7 +167,7 @@ export default function NewsPage({ onOpenSocial, sessionId }) {
           aria-pressed={mobileTab === 'detail'}
           aria-controls="news-mobile-detail-panel"
           className={mobileTab === 'detail' ? 'is-active' : ''}
-          onClick={() => setMobileTab('detail')}
+          onClick={() => selectArticle(activeArticle)}
           disabled={!activeArticle}
         >
           Chi tiết bài đọc
@@ -197,28 +182,30 @@ export default function NewsPage({ onOpenSocial, sessionId }) {
           aria-label="Dòng tin"
           className={`news-desk__pane news-desk__pane--stream${mobileTab === 'feed' ? ' is-mobile-active' : ''}`}
         >
-          <NewsHighlightsSection
-            period={highlightPeriod}
-            payload={highlightPayload}
-            items={highlightItems}
-            loading={highlightsLoading}
-            error={highlightsError}
-            activeArticleId={activeArticleId}
-            onPeriodChange={setHighlightPeriod}
-            onSelect={selectArticle}
-            onRetry={() => refreshHighlights({ force: false })}
-          />
+          <details className="news-highlights-disclosure" onToggle={event => setHighlightsOpen(event.currentTarget.open)}>
+            <summary>Tin nổi bật toàn cầu</summary>
+            {highlightsOpen && <NewsHighlightsSection
+              period={highlightPeriod}
+              payload={highlightPayload}
+              items={highlightItems}
+              loading={highlightsLoading}
+              error={highlightsError}
+              activeArticleId={activeArticleId}
+              onPeriodChange={setHighlightPeriod}
+              onSelect={selectArticle}
+              onRetry={() => refreshHighlights({ force: false })}
+            />}
+          </details>
 
           <NewsFeedList
             articles={articles}
-            feedArticles={articles}
             total={payload?.total || 0}
             loadingMore={loadingMore}
             onRetry={retry}
             activeArticleId={activeArticleId}
             onSelectArticle={selectArticle}
             category={category}
-            onCategoryChange={value => { setCategory(value); setActiveArticleId('') }}
+            onCategoryChange={value => changeFilters({ category: value })}
             loading={loading}
             error={error}
             feedSentinelRef={feedSentinelRef}
@@ -235,18 +222,16 @@ export default function NewsPage({ onOpenSocial, sessionId }) {
         >
           <NewsArticleReader
             activeArticle={activeArticle}
-            detail={matchingDetail}
-            detailLoading={detailLoading}
-            error={detailError}
-            onRetry={() => setDetailAttempt(v => v + 1)}
+            detail={reader.detail}
+            detailLoading={reader.loading}
+            error={reader.error}
+            onRetry={reader.retry}
             onSelectRelated={selectArticle}
           />
         </div>
       </div>
 
-      <footer className="news-desk__footer">
-        Tin tức là bối cảnh phân tích, không phải khuyến nghị đầu tư. © Northstar Finance Lab.
-      </footer>
+      </div>
     </section>
   )
 }

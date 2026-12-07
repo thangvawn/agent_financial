@@ -101,11 +101,19 @@ def resolve_surface_principal(
         if session_id != session_id.strip() or len(session_id) > 128:
             raise HTTPException(status_code=401, detail="Thông tin xác thực không hợp lệ.")
 
+        if session_id.lower().startswith("sess_"):
+            raise HTTPException(
+                status_code=401,
+                detail="Không hỗ trợ truyền phiên tài khoản qua query string. Vui lòng dùng Authorization header.",
+            )
+
         sessions_repo = SqliteAccountSessionRepository()
         session = sessions_repo.get(session_id=session_id)
-        if session is not None or session_id.lower().startswith("sess_"):
-            # All account credentials share expiry, revocation and account checks.
-            return resolve_principal(authorization=f"Bearer {session_id}")
+        if session is not None:
+            raise HTTPException(
+                status_code=401,
+                detail="Không hỗ trợ truyền phiên tài khoản qua query string. Vui lòng dùng Authorization header.",
+            )
 
         validate_guest_session_id(session_id)
 

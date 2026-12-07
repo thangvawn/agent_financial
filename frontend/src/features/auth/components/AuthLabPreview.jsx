@@ -76,7 +76,7 @@ export default function AuthLabPreview() {
             ))}
           </div>
 
-          <p className="auth-lab-ai__note">Số liệu minh họa · Kiểm chứng BCTC</p>
+          {null}
         </div>
 
         <div className="auth-lab-chart">

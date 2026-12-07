@@ -36,15 +36,16 @@ export default function PaperPriceChart({
   const replayPlaying = replay.key === seriesKey && replay.playing
   const replaySpeed = replay.speed
 
+  const hasReplay = replayCount != null
   useEffect(() => {
-    if (!replayPlaying || replayCount == null) return undefined
+    if (!replayPlaying || !hasReplay) return undefined
     const timer = window.setInterval(() => {
       setReplay((prev) => (prev.key !== seriesKey || prev.count == null || prev.count >= rawBars.length
         ? { ...prev, playing: false }
         : { ...prev, count: Math.min(rawBars.length, prev.count + 1) }))
     }, Math.round(700 / replaySpeed))
     return () => window.clearInterval(timer)
-  }, [replayPlaying, replaySpeed, rawBars.length, replayCount, seriesKey, setReplay])
+  }, [replayPlaying, hasReplay, replaySpeed, rawBars.length, seriesKey, setReplay])
 
   const bars = useMemo(() => (replayCount ? rawBars.slice(0, replayCount) : rawBars), [rawBars, replayCount])
   const drawing = usePaperDrawing(accountStorageKey(accountId, 'paper-drawings.v1.' + ticker + '.' + interval), onPickLimit)

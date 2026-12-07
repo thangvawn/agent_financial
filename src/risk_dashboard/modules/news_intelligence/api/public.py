@@ -36,21 +36,30 @@ def get_news_feed(
     importance: str | None = Query(default=None),
     cursor: str | None = Query(default=None, max_length=128),
 ) -> dict:
+    svc = NewsIntelligenceService()
+    kwargs = {
+        "category": category,
+        "query": q,
+        "limit": limit,
+        "time_range_hours": time_range_hours,
+        "region": region,
+        "source_group": source_group,
+        "preset": preset,
+        "force": force,
+        "sentiment": sentiment,
+        "impact_level": impact_level,
+        "importance": importance,
+        "cursor": cursor,
+    }
     try:
-        return NewsIntelligenceService().get_feed(
-            category=category,
-            query=q,
-            limit=limit,
-            time_range_hours=time_range_hours,
-            region=region,
-            source_group=source_group,
-            preset=preset,
-            force=force,
-            sentiment=sentiment,
-            impact_level=impact_level,
-            importance=importance,
-            cursor=cursor,
-        )
+        if force or cursor:
+            return svc.get_feed(**kwargs)
+        result = svc.get_feed(**kwargs, allow_refresh=False)
+        if result.get("source_count", 0) == 0 and not result.get("articles"):
+            return svc.get_feed(**kwargs, allow_refresh=True)
+        if result.get("freshness") != "fresh":
+            svc.refresh_in_background()
+        return result
     except NewsCursorError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
@@ -61,7 +70,15 @@ def get_news_highlights(
     limit: int = Query(default=5, ge=5, le=10),
     force: bool = Query(default=False),
 ) -> dict:
-    return NewsIntelligenceService().get_highlights(period=period, limit=limit, force=force)
+    svc = NewsIntelligenceService()
+    if force:
+        return svc.get_highlights(period=period, limit=limit, force=True)
+    result = svc.get_highlights(period=period, limit=limit, force=False, allow_refresh=False)
+    if result.get("source_count", 0) == 0 and not result.get("items"):
+        return svc.get_highlights(period=period, limit=limit, force=False, allow_refresh=True)
+    if result.get("freshness") != "fresh":
+        svc.refresh_in_background()
+    return result
 
 
 @router.get("/articles/{article_id}")

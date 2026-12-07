@@ -1,4 +1,5 @@
 /* Northstar Finance Lab — Checkpoint & Socratic Hint (tokens.css) */
+.lh-course-checkpoint-container { display: flex; flex-direction: column; gap: var(--sp-4); max-width: 780px; }
 .lh-checkpoint-card,
 .lh-socratic-widget {
   background: var(--surface);
@@ -43,6 +44,14 @@
   flex-direction: column;
   gap: var(--sp-2);
 }
+.lh-checkpoint-lesson-tag {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .lh-checkpoint-option {
   display: flex;
   align-items: center;
@@ -52,10 +61,20 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   cursor: pointer;
-  transition: border-color var(--t-fast), background-color var(--t-fast);
+  transition: border-color var(--t-fast), background-color var(--t-fast), transform var(--t-fast);
   text-align: left;
 }
-.lh-checkpoint-option:hover:not(:disabled) { border-color: var(--line-strong); background: var(--surface-alt); }
+.lh-checkpoint-option:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: var(--surface-alt);
+  transform: translateY(-1px);
+}
+.lh-checkpoint-option:focus-visible,
+.lh-btn-primary:focus-visible,
+.lh-btn-secondary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .lh-checkpoint-option.is-selected { border-color: var(--accent); background: var(--accent-soft); }
 .lh-checkpoint-option-key {
   font-family: var(--font-mono);
@@ -84,10 +103,17 @@
 }
 .lh-checkpoint-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-3);
   padding-top: var(--sp-2);
+}
+.lh-checkpoint-actions__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
 }
 .lh-btn-primary {
   display: inline-flex;
@@ -128,6 +154,23 @@
 }
 .lh-checkpoint-feedback.is-passed { background: var(--pos-soft); border: 1px solid var(--pos); color: var(--pos-strong); }
 .lh-checkpoint-feedback.is-failed { background: var(--neg-soft); border: 1px solid var(--neg); color: var(--neg-strong); }
+.lh-checkpoint-feedback__title { font-weight: 600; margin-bottom: var(--sp-1); }
+.lh-checkpoint-feedback__rubric { font-size: var(--fs-xs); opacity: 0.92; }
+.lh-checkpoint-feedback__rubric p { margin: var(--sp-1) 0 0; }
+.lh-checkpoint-loading { max-width: 780px; padding: var(--sp-5); border: 1px dashed var(--line); border-radius: var(--radius-lg); color: var(--ink-muted); font-size: var(--fs-sm); }
+.lh-checkpoint-error,
+.lh-checkpoint-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-sm);
+}
+.lh-checkpoint-error { background: var(--neg-soft); border: 1px solid var(--neg); color: var(--neg-strong); }
+.lh-checkpoint-done { background: var(--pos-soft); border: 1px solid var(--pos); color: var(--pos-strong); font-weight: 600; }
 
 /* Stepper & Socratic Progressive Disclosure */
 .lh-socratic-stepper { display: flex; flex-direction: column; gap: var(--sp-3); }

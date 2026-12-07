@@ -48,8 +48,8 @@ export default function HomePage({ sessionId, onOpenLearning, onOpenGuidedInvest
   const [activeTicker, setActiveTicker] = useState('FPT')
   const [activePreview, setActivePreview] = useState('bctc')
   const sample = SHOWCASE_CASES[activeTicker]
-  const startLearning = () => onOpenLearning?.()
-  const openBctc = () => onOpenGuidedInvesting?.('overview')
+  const startLearning = course => onOpenLearning?.(typeof course === 'string' ? { course } : {})
+  const openBctc = () => onOpenGuidedInvesting?.({ ticker: activeTicker, tab: 'income' })
 
   useHomeMotion(landing)
   usePreviewMotion(product, activePreview, activeTicker)
@@ -83,7 +83,6 @@ export default function HomePage({ sessionId, onOpenLearning, onOpenGuidedInvest
         <div className="ns-opening__dock">
           <div className="ns-opening__caption">
             <span>Nhìn sâu hơn, từng lớp kiến thức.</span>
-            <p>Minh họa, không phải dữ liệu thị trường.</p>
           </div>
           <div className="ns-opening__selection">
             <span id="home-company-label">Ví dụ doanh nghiệp</span>

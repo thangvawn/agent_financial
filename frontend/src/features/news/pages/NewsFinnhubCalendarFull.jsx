@@ -146,8 +146,8 @@ export default function NewsFinnhubCalendarFull({ macroDesk }) {
                               </span>
                             </td>
                             <td className="news-desk__finnhub-td news-desk__finnhub-td--event">{finnhubCell(ev.event)}</td>
-                            <td className="news-desk__finnhub-td news-desk__finnhub-td--num">{finnhubNumCell(ev.estimate, ev.unit)}</td>
-                            <td className="news-desk__finnhub-td news-desk__finnhub-td--num">{finnhubNumCell(ev.actual, ev.unit)}</td>
+                            <td className="news-desk__finnhub-td news-desk__finnhub-td--num">{fed && ev.estimate == null ? 'Chưa có dự báo' : finnhubNumCell(ev.estimate, ev.unit)}</td>
+                            <td className="news-desk__finnhub-td news-desk__finnhub-td--num">{fed && ev.actual == null ? 'Chưa có số liệu' : finnhubNumCell(ev.actual, ev.unit)}</td>
                             <td className="news-desk__finnhub-td news-desk__finnhub-td--num">{finnhubNumCell(ev.prev, ev.unit)}</td>
                           </tr>
                         )

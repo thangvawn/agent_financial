@@ -1,6 +1,7 @@
 import {bookSourceKey,mergeBookCatalog,cachedBookCheck,matchesBookFormat} from '../services/bookAvailability'
 import {useLibrarySourceChecks} from '../hooks/useBookAvailability'
-import { useEffect, useMemo, useState } from 'react'
+import { usePaperAutoDiscover } from '../hooks/usePaperAutoDiscover'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { FULL_PDF_BOOKS } from '../content/fullPdfBooks'
 import { DEMO_BOOKS, normalizeDbBook } from '../content/courseCatalogData'
@@ -14,6 +15,7 @@ import PaperCard from './PaperCard'
 import PaperDetailModal from './PaperDetailModal'
 import './document-library.css'
 import './document-redesign.css'
+import './library-editorial.css'
 
 export default function DocumentLibrary({ onOpenBook, onUpload, library, onShowShelf }) {
   const [books, setBooks] = useState([])
@@ -24,10 +26,8 @@ export default function DocumentLibrary({ onOpenBook, onUpload, library, onShowS
   const [search, setSearch] = useState('')
   const [selectedTakeawayBook, setSelectedTakeawayBook] = useState(null)
   const [selectedPaper, setSelectedPaper] = useState(null)
-  const [sourceFilter, setSourceFilter] = useState('all')
   const [bookFormat, setBookFormat] = useState('pdf')
   const [page, setPage] = useState(0)
-  const [scan, setScan] = useState({all:false,startedAt:0})
   const [catalogNotice, setCatalogNotice] = useState('')
   const [displayChecks, setDisplayChecks] = useState({})
 
@@ -69,7 +69,6 @@ export default function DocumentLibrary({ onOpenBook, onUpload, library, onShowS
   const filteredItems = useMemo(() => {
     const formatBooks = books.filter(book => matchesBookFormat(book, bookFormat, displayChecks[bookSourceKey(book)] || cachedBookCheck(bookSourceKey(book))))
     let pool = docType === 'book' ? formatBooks : docType === 'paper' ? papers : [...formatBooks, ...papers]
-    if(docType !== 'paper' && sourceFilter !== 'all') pool=pool.filter(item=>item.type==='book' && (displayChecks[bookSourceKey(item)]?.status || cachedBookCheck(bookSourceKey(item))?.status || 'unchecked')===sourceFilter)
     if (activeFolderId !== 'all') {
       pool = pool.filter((it) => matchesFolder(it, activeFolderId))
     }
@@ -85,24 +84,31 @@ export default function DocumentLibrary({ onOpenBook, onUpload, library, onShowS
       return st === 'ready' ? 0 : st === 'missing' || st === 'invalid' ? 2 : 1
     }
     return [...pool].sort((a, b) => rank(a) - rank(b))
-  }, [books, papers, docType, activeFolderId, search, sourceFilter, displayChecks, bookFormat])
+  }, [books, papers, docType, activeFolderId, search, displayChecks, bookFormat])
 
-  const filterScope = `${docType}:${activeFolderId}:${search}:${sourceFilter}:${bookFormat}`
+  const mergePapers = useCallback((rawItems) => {
+    const mapped = rawItems.map(normalizeDbPaper).filter(Boolean)
+    setPapers((prev) => {
+      const seen = new Set(prev.map((p) => p.paper_id))
+      return [...mapped.filter((p) => !seen.has(p.paper_id)), ...prev]
+    })
+  }, [])
+  const { isDiscovering, discoverStatus, discoverNow } = usePaperAutoDiscover({ docType, search, localMatchCount: filteredItems.length, onDiscovered: mergePapers })
+
+  const filterScope = `${docType}:${activeFolderId}:${search}:${bookFormat}`
   useEffect(() => {
     setPage(0)
   }, [filterScope])
   const pageCount = Math.max(1, Math.ceil(filteredItems.length / 12))
   const currentPage = Math.min(page, pageCount - 1)
   const visibleItems = useMemo(() => filteredItems.slice(currentPage * 12, currentPage * 12 + 12), [filteredItems, currentPage])
-  const targets = scan.all || (bookFormat === 'pdf' && docType !== 'paper') ? books : visibleItems.filter((item) => item.type === 'book')
-  const completed = books.filter((book) => Date.parse(displayChecks[bookSourceKey(book)]?.checked_at || '') >= scan.startedAt).length
-  const scanning = scan.all && completed < books.length
-  const checks = useLibrarySourceChecks(targets, { enabled: !scan.all || scanning, force: scan.all, runKey: scan.startedAt })
+  const targets = bookFormat === 'pdf' && docType !== 'paper' ? books : visibleItems.filter((item) => item.type === 'book')
+  const checks = useLibrarySourceChecks(targets, { enabled: true })
   useEffect(() => {
     setDisplayChecks(checks)
   }, [checks])
-  const checked=books.filter(book=>checks[bookSourceKey(book)] || cachedBookCheck(bookSourceKey(book))).length
-  const readable=books.filter(book=>{const check=checks[bookSourceKey(book)] || cachedBookCheck(bookSourceKey(book));return check?.status==='ready' && matchesBookFormat(book,'pdf',check)}).length
+  const checked = books.filter(book => checks[bookSourceKey(book)] || cachedBookCheck(bookSourceKey(book))).length
+  const readable = books.filter(book => { const check = checks[bookSourceKey(book)] || cachedBookCheck(bookSourceKey(book)); return check?.status === 'ready' && matchesBookFormat(book, 'pdf', check) }).length
 
   const currentFolder = DOCUMENT_FOLDERS.find((f) => f.id === activeFolderId) || DOCUMENT_FOLDERS[0]
 
@@ -113,28 +119,11 @@ export default function DocumentLibrary({ onOpenBook, onUpload, library, onShowS
         <button type="button" className="lhc-btn lhc-btn--outline" onClick={onShowShelf}>Kệ sách của tôi</button>
         <button type="button" className="lhc-btn lhc-btn--primary" onClick={onUpload}>Thêm tài liệu</button>
       </LearnSectionHeader>
-      <DocumentToolbar
-        docType={docType}
-        onDocTypeChange={setDocType}
-        search={search}
-        onSearchChange={setSearch}
-        activeFolderId={activeFolderId}
-        onFolderChange={setActiveFolderId}
-        folderCounts={folderCounts}
-        bookFormat={bookFormat}
-        onBookFormatChange={setBookFormat}
-        sourceFilter={sourceFilter}
-        onSourceFilterChange={setSourceFilter}
-        checked={checked}
-        readable={readable}
-        booksCount={books.length}
-        scanning={scanning}
-        completed={completed}
-        onToggleScan={() => setScan(scanning ? { all: false, startedAt: 0 } : { all: true, startedAt: Date.now() })}
-      />
+      <DocumentToolbar docType={docType} onDocTypeChange={setDocType} search={search} onSearchChange={setSearch} activeFolderId={activeFolderId} onFolderChange={setActiveFolderId} folderCounts={folderCounts} bookFormat={bookFormat} onBookFormatChange={setBookFormat} />
       {docType === 'book' && bookFormat === 'pdf' && books.length > 0 && checked === books.length && !readable &&
         <p className="lh-library-notice" role="status">Chưa có bản PDF xác nhận mở được. <button type="button" onClick={() => setBookFormat('all')}>Xem các định dạng khác</button></p>}
       {catalogNotice && <p role="status">{catalogNotice}</p>}
+      {discoverStatus && <p className="lh-library-notice" role="status">{discoverStatus}</p>}
       {/* Main Workspace: Sidebar folder nav + Content grid */}
       <div className="lh-doc-workspace">
         <div className="lh-doc-content-area">
@@ -143,14 +132,12 @@ export default function DocumentLibrary({ onOpenBook, onUpload, library, onShowS
           ) : filteredItems.length === 0 ? (
             <div className="lh-empty-state">
               <p>{bookFormat==='pdf' && docType!=='paper' ? 'Chưa có PDF phù hợp. Bạn có thể kiểm tra lại nguồn hoặc chọn Tất cả định dạng. ' : ''}Không tìm thấy tài liệu nào trong thư mục <strong>"{currentFolder.label}"</strong> phù hợp.</p>
-              <button
-                type="button"
-                className="lhc-btn lhc-btn--outline"
-                onClick={() => { setSearch(''); setActiveFolderId('all'); setDocType('book'); setSourceFilter('all'); setBookFormat('pdf') }}
-                style={{ marginTop: '0.75rem' }}
-              >
-                Đặt lại tất cả bộ lọc
-              </button>
+              <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', marginTop: '0.75rem' }}>
+                {search.trim().length >= 2 && (
+                  <button type="button" className="lhc-btn lhc-btn--primary" disabled={isDiscovering} onClick={discoverNow}>{isDiscovering ? 'Đang tìm...' : 'Tìm & bổ sung paper mới'}</button>
+                )}
+                <button type="button" className="lhc-btn lhc-btn--outline" onClick={() => { setSearch(''); setActiveFolderId('all'); setDocType('book'); setBookFormat('all') }}>Đặt lại bộ lọc</button>
+              </div>
             </div>
           ) : (
             <div className={docType === 'paper' ? 'lh-papers-grid' : 'lh-books-grid'}>
@@ -184,15 +171,8 @@ export default function DocumentLibrary({ onOpenBook, onUpload, library, onShowS
 
       {pageCount>1 && <nav className="lh-book-pagination" aria-label="Trang tài liệu"><button className="lhc-btn lhc-btn--outline" disabled={currentPage===0} onClick={()=>setPage(currentPage-1)}>Trang trước</button><span>Trang {currentPage+1}/{pageCount}</span><button className="lhc-btn lhc-btn--outline" disabled={currentPage===pageCount-1} onClick={()=>setPage(currentPage+1)}>Trang sau</button></nav>}
       {/* Modals */}
-      <BookTakeawaysModal
-        book={selectedTakeawayBook}
-        onClose={() => setSelectedTakeawayBook(null)}
-      />
-      <PaperDetailModal
-        paper={selectedPaper}
-        onClose={() => setSelectedPaper(null)}
-        onOpenBook={onOpenBook}
-      />
+      <BookTakeawaysModal book={selectedTakeawayBook} onClose={() => setSelectedTakeawayBook(null)} />
+      <PaperDetailModal paper={selectedPaper} onClose={() => setSelectedPaper(null)} onOpenBook={onOpenBook} />
     </div>
   )
 }

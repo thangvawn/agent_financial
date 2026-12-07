@@ -542,6 +542,7 @@
 .app-shell--onboarding,
 .app-shell--global-terminal,
 .app-shell--news,
+.app-shell--news-social,
 .app-shell--news-economic-calendar,
 .app-shell--pro-lab,
 .app-shell--backtest-studio,
@@ -560,6 +561,7 @@
 .app-shell--onboarding .app-shell__masthead,
 .app-shell--global-terminal .app-shell__masthead,
 .app-shell--news .app-shell__masthead,
+.app-shell--news-social .app-shell__masthead,
 .app-shell--news-economic-calendar .app-shell__masthead,
 .app-shell--pro-lab .app-shell__masthead,
 .app-shell--backtest-studio .app-shell__masthead,
@@ -578,6 +580,7 @@
 .app-shell--onboarding .app-shell__frame,
 .app-shell--global-terminal .app-shell__frame,
 .app-shell--news .app-shell__frame,
+.app-shell--news-social .app-shell__frame,
 .app-shell--news-economic-calendar .app-shell__frame,
 .app-shell--pro-lab .app-shell__frame,
 .app-shell--backtest-studio .app-shell__frame,
@@ -589,8 +592,8 @@
 .app-shell--community .app-shell__frame,
 .app-shell--auth-login .app-shell__frame,
 .app-shell--auth-register .app-shell__frame {
-  width: 100vw;
-  max-width: 100vw;
+  width: 100%;
+  max-width: 100%;
   min-height: 100vh;
   padding: 0;
 }
@@ -599,6 +602,7 @@
 .app-shell--onboarding .surface-panel,
 .app-shell--global-terminal .surface-panel,
 .app-shell--news .surface-panel,
+.app-shell--news-social .surface-panel,
 .app-shell--news-economic-calendar .surface-panel,
 .app-shell--pro-lab .surface-panel,
 .app-shell--backtest-studio .surface-panel,
@@ -624,6 +628,8 @@
 .app-shell--global-terminal .surface-panel>article,
 .app-shell--news .surface-panel>section:not(.page),
 .app-shell--news .surface-panel>article,
+.app-shell--news-social .surface-panel>section:not(.page),
+.app-shell--news-social .surface-panel>article,
 .app-shell--news-economic-calendar .surface-panel>section:not(.page),
 .app-shell--news-economic-calendar .surface-panel>article,
 .app-shell--pro-lab .surface-panel>section:not(.page),
@@ -860,6 +866,7 @@ button.app-shell__brand:active,
 .app-shell--pro-lab .surface-panel>*,
 .app-shell--backtest-studio .surface-panel>*,
 .app-shell--news .surface-panel>*,
+.app-shell--news-social .surface-panel>*,
 .app-shell--news-economic-calendar .surface-panel>*,
 .app-shell--learning .surface-panel>*,
 .app-shell--guided-investing .surface-panel>*,

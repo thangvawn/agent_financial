@@ -39,7 +39,11 @@ class Rule(BaseModel):
 
 def get_draft(owner, draft_id):
     with open_db() as conn:
-        return json.loads(owned(conn, "quanta_office_drafts", owner, draft_id)["payload"])
+        data = json.loads(owned(conn, "quanta_office_drafts", owner, draft_id)["payload"])
+    if (data.get("method") == "openai" and data["source"].get("intent", "interpret") == "interpret"
+            and data.get("validation_version", 0) < 3):
+        raise ValueError("Hãy mở lại đoạn trích Office để đối chiếu điều kiện trước khi chạy nghiên cứu mới.")
+    return data
 
 
 def _fold(text):
@@ -128,7 +132,7 @@ For a descriptive price/volume/indicator observation without a trade direction, 
         ):
             return None, data["blocked"][:500]
         try:
-            return Rule(**OfficeRuleSpec.model_validate(data).rule(_fold(text))), None
+            return Rule(**OfficeRuleSpec.model_validate(data).rule(_fold(text), propose=propose)), None
         except ValueError:
             return (
                 None,
@@ -215,7 +219,7 @@ async def prepare(owner, ref, snapshot):
                 "Cần chọn một quan sát cụ thể về giá, khối lượng hoặc chỉ báo để đề xuất giả thuyết."
             ],
         }
-    draft_id = str(uuid5(NAMESPACE_URL, digest([owner, "office-hypothesis-v2", source])))
+    draft_id = str(uuid5(NAMESPACE_URL, digest([owner, "office-hypothesis-v3", source])))
     with open_db() as conn:
         existing = conn.execute(
             "SELECT payload FROM quanta_office_drafts WHERE id=? AND owner=?", (draft_id, owner)
@@ -263,6 +267,7 @@ async def prepare(owner, ref, snapshot):
         "method": method,
         "model": simulation_model() if method == "openai" else None,
         "minimum_fit_bars": probe["warmup"] + 1,
+        "validation_version": 3,
         "rule": rule.model_dump(),
     }
     with open_db() as conn:

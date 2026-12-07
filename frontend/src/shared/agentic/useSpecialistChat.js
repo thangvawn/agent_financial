@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { authenticatedFetch } from '../../features/auth/services/sessionClient'
+import { streamSpecialistTurn } from './specialistStream'
 
 const newId = () => crypto.randomUUID()
 
@@ -9,6 +10,7 @@ export function useSpecialistChat(agent, sessionId, scope = '') {
   const [hasMore, setHasMore] = useState(false)
   const [filter, setFilter] = useState('')
   const [busy, setBusy] = useState(true)
+  const [streaming, setStreaming] = useState(null)
   const [error, setError] = useState('')
   const lock = useRef(false)
   const epoch = useRef(0)
@@ -227,10 +229,36 @@ export function useSpecialistChat(agent, sessionId, scope = '') {
             ? old.body
             : { prompt, context, revision: dest.revision, request_id: newId() }
         retry.current = { id: dest.id, body }
-        const updated = await request('/' + dest.id + '/turns', {
-          method: 'POST',
-          body: JSON.stringify(body),
-        })
+        let updated
+        if (agent !== 'quant') {
+          if (active()) setStreaming({ question: prompt, answer: '', model: '', subject: '' })
+          try {
+            updated = await streamSpecialistTurn({
+              agent,
+              chatId: dest.id,
+              scope,
+              body,
+              sessionId,
+              onMeta: ({ model, subject }) => {
+                if (active()) {
+                  setStreaming((prev) => (prev ? { ...prev, model: model || '', subject: subject || '' } : prev))
+                }
+              },
+              onDelta: (delta) => {
+                if (active()) {
+                  setStreaming((prev) => (prev ? { ...prev, answer: prev.answer + delta } : prev))
+                }
+              },
+            })
+          } finally {
+            if (active()) setStreaming(null)
+          }
+        } else {
+          updated = await request('/' + dest.id + '/turns', {
+            method: 'POST',
+            body: JSON.stringify(body),
+          })
+        }
         notifyChange()
         if (active()) {
           retry.current = null
@@ -245,5 +273,5 @@ export function useSpecialistChat(agent, sessionId, scope = '') {
       },
     )
   }
-  return { chat, items, hasMore, filter, busy, error, search, more, newChat, choose, remove, send }
+  return { chat, items, hasMore, filter, busy, streaming, error, search, more, newChat, choose, remove, send }
 }

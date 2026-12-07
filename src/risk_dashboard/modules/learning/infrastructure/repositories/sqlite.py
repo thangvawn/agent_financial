@@ -79,6 +79,26 @@ class SqliteLearningHomeRepository(LearningHomeReader, LearningHomeWriter, Learn
             conn.commit()
         return state
 
+    def completed_lessons(self, user_id: str) -> list[str]:
+        with open_app_state_db() as conn:
+            return [row[0] for row in conn.execute(
+                "SELECT lesson_id FROM learning_lesson_progress WHERE user_id = ? AND status = 'completed' ORDER BY lesson_id",
+                (user_id,),
+            )]
+
+    def mark_read(self, user_id: str, lesson_id: str) -> None:
+        with open_app_state_db() as conn:
+            conn.execute("""
+                INSERT INTO learning_lesson_progress
+                    (user_id, path_id, lesson_id, status, attempt_count, completed_at, updated_at)
+                VALUES (?, COALESCE((SELECT path_id FROM learning_home_states WHERE user_id = ?), 'starter-foundations'),
+                        ?, 'completed', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                ON CONFLICT(user_id, lesson_id) DO UPDATE SET
+                    status = 'completed', completed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+                WHERE learning_lesson_progress.status <> 'completed'
+            """, (user_id, user_id, lesson_id))
+            conn.commit()
+
     def get_progress(self, *, user_id: str, lesson_id: str) -> LearningProgress | None:
         with open_app_state_db() as conn:
             row = conn.execute(

@@ -15,6 +15,7 @@ from fastapi.responses import StreamingResponse
 router = APIRouter(tags=["Learning"])
 _ALLOWED_HOST_SUFFIXES = (
     "gutenberg.org",
+    "openstax.org",
     "arxiv.org",
     "openlibrary.org",
     "wikipedia.org",

@@ -279,7 +279,7 @@ export default function BctcAnalysisWorkspace({
             <h2>{statement?.label || 'Cân đối kế toán'}</h2>
             <p>{company.name || ticker} · {periodMode === 'quarter' ? 'Dữ liệu theo quý' : 'Dữ liệu theo năm'}</p>
           </div>
-          <div className="bctc-source-stamp"><Database /><span><small>Nguồn dữ liệu</small><strong>{workspace?.data_provenance?.provider || 'Chưa xác định'}</strong></span><i aria-label="Nguồn đang hoạt động" /></div>
+          {null}
         </div>
         <div className="bctc-report-nav">
           <label className="bctc-report-scope"><Building2 /><span className="bctc-sr-only">Loại báo cáo</span><select aria-label="Loại báo cáo" defaultValue="consolidated"><option value="consolidated">Báo cáo hợp nhất</option></select><ChevronDown /></label>
@@ -301,7 +301,7 @@ export default function BctcAnalysisWorkspace({
         {status === 'loading' && <LoadingState />}
         {status === 'error' && <div className="bctc-error"><strong>Không tải được BCTC {ticker}</strong><span>{error}</span><button type="button" onClick={() => { setStatus('loading'); setRefreshToken((value) => value + 1) }}>Thử lại nguồn</button></div>}
         {status === 'ready' && <ReportTable statement={statement} unit={unit} collapsedGroups={collapsedGroups} onToggleGroup={(key) => setCollapsedGroups((current) => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next })} />}
-        <footer className="bctc-report-footer"><span><Info />Nguồn: {workspace?.data_provenance?.provider || '—'} · cập nhật {workspace?.data_provenance?.fetched_at ? new Date(workspace.data_provenance.fetched_at).toLocaleString('vi-VN') : '—'}</span><span>Dữ liệu phục vụ học tập và phân tích, không phải khuyến nghị đầu tư.</span></footer>
+        {null}
       </div>}
     </section>
     <EvidenceSourceDrawer

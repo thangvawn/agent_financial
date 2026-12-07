@@ -34,21 +34,17 @@ def tokens(value: str) -> set[str]:
 def contains_keyword(value: str, keyword: str) -> bool:
     """Match a whole word or phrase, without substring false positives."""
 
-    # Classification must preserve Vietnamese meaning: đầu != dầu, tăng != tang.
-    # Accent folding remains available to search/clustering through normalize_text.
+    pattern = keyword_body_pattern(keyword)
     text = unicodedata.normalize("NFC", value or "").casefold()
-    needle = unicodedata.normalize("NFC", keyword or "").casefold()
-    if not needle:
-        return False
-    # Match the meaningful words while allowing punctuation in symbols such
-    # as S&P, VN-Index, or USD/VND.  Word boundaries prevent ``war`` from
-    # matching ``hardware``.
-    parts = _TOKEN_RE.findall(needle)
+    return bool(pattern and re.search(rf"(?<!\w){pattern}(?!\w)", text))
+
+
+def keyword_body_pattern(keyword: str) -> str:
+    """Match meaningful words while allowing punctuation inside compound names."""
+    parts = _TOKEN_RE.findall(unicodedata.normalize("NFC", keyword or "").casefold())
     if not parts:
-        return False
-    joined = r"[\W_]+".join(re.escape(part) for part in parts)
-    pattern = rf"(?<!\w){joined}(?!\w)"
-    return re.search(pattern, text, flags=re.UNICODE) is not None
+        return ""
+    return r"[\W_]+".join(re.escape(part) for part in parts)
 
 
 def count_keywords(value: str, keywords: Iterable[str]) -> int:

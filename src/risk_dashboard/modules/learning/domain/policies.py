@@ -34,8 +34,8 @@ def refresh_learning_home_state(
 ) -> LearningHomeState:
     completed_ids = {item.lesson_id for item in progress_items if item.status == "completed"}
     next_lesson = next((lesson for lesson in lessons if lesson.lesson_id not in completed_ids), lessons[-1])
-    completed_count = len(completed_ids)
-    completion_pct = round((completed_count / max(len(lessons), 1)) * 100)
+    completed_count = len(completed_ids.intersection(path.lesson_ids))
+    completion_pct = round((completed_count / max(len(set(path.lesson_ids)), 1)) * 100)
     summary = (
         f"Tiep tuc bai {next_lesson.title} de mo khoa buoc hanh dong tiep theo trong app."
         if completed_count < len(lessons)

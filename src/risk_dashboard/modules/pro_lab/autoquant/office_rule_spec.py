@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .office_rule_evidence import check_source_conditions
+
 
 class Operand(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -76,7 +78,9 @@ class OfficeRuleSpec(BaseModel):
     size_pct: float = Field(gt=0, le=100, allow_inf_nan=False)
     assumptions: str = Field(min_length=1, max_length=450)
 
-    def rule(self, folded_excerpt):
+    def rule(self, folded_excerpt, *, propose=False):
+        if not propose:
+            check_source_conditions(folded_excerpt, self.entry, self.exit, self.exit_join, self.size_pct)
         all_ops = {c.op for c in self.entry + self.exit}
         for pattern, op in [
             (r"cat len|cross(?:es|ed)? (?:up|above)|bullish cross", "cross_up"),

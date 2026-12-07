@@ -65,48 +65,16 @@ export function MasteryProposalReview({ proposal, onConfirm, onReject }) {
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 'var(--sp-3)' }}>
         <div>
           <h4 id="mastery-proposal-heading" style={{ margin: '0 0 var(--sp-1) 0', fontSize: 'var(--fs-base)', fontWeight: 600, color: 'var(--ink-strong)' }}>
-            Mastery Proposal: {proposal.topic || proposal.lesson_id}
+            Lưu kết quả bài học
           </h4>
           <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-muted)', fontFamily: 'var(--font-mono)' }}>
             Verified Event: {proposal.verified_event_id}
           </div>
           <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--ink-muted)', marginTop: '2px' }}>
-            Score: <strong style={{ color: 'var(--ink-strong)' }}>{proposal.score}%</strong> (Threshold: {proposal.threshold || 80}%)
+            Điểm <strong style={{ color: 'var(--ink-strong)' }}>{proposal.score}%</strong> · Mức đạt {proposal.threshold || 80}%
           </div>
         </div>
-        <span
-          aria-label="Risk Level: MEDIUM RISK"
-          style={{
-            fontSize: 'var(--fs-xs)',
-            fontWeight: 600,
-            padding: '2px 8px',
-            borderRadius: 'var(--radius-sm)',
-            backgroundColor: 'var(--warn-soft)',
-            color: 'var(--warn)',
-            letterSpacing: '0.04em',
-            fontFamily: 'var(--font-mono)',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          MEDIUM RISK
-        </span>
       </header>
-
-      <div
-        style={{
-          marginBottom: 'var(--sp-4)',
-          padding: 'var(--sp-3)',
-          backgroundColor: 'var(--surface-alt)',
-          border: '1px solid var(--line-subtle)',
-          borderRadius: 'var(--radius-sm)',
-          fontSize: 'var(--fs-xs)',
-          fontFamily: 'var(--font-mono)',
-          overflowX: 'auto',
-          fontVariantNumeric: 'tabular-nums',
-        }}
-      >
-        <pre style={{ margin: 0 }}>{JSON.stringify(proposal.payload_preview || proposal, null, 2)}</pre>
-      </div>
 
       <footer style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--sp-3)' }}>
         <div
@@ -120,7 +88,7 @@ export function MasteryProposalReview({ proposal, onConfirm, onReject }) {
             fontWeight: 500,
           }}
         >
-          {isExpired ? 'Proposal expired' : `Expires in: ${timerState.text}`}
+          {isExpired ? 'Đã hết thời gian xác nhận' : `Còn ${timerState.text} để xác nhận`}
         </div>
 
         <div style={{ display: 'flex', gap: 'var(--sp-2)' }}>
@@ -132,7 +100,7 @@ export function MasteryProposalReview({ proposal, onConfirm, onReject }) {
               backgroundColor: 'var(--surface)', color: 'var(--ink)', cursor: 'pointer', fontSize: 'var(--fs-sm)', fontWeight: 500,
             }}
           >
-            Reject
+            Quay lại
           </button>
           <button
             type="button"
@@ -145,7 +113,7 @@ export function MasteryProposalReview({ proposal, onConfirm, onReject }) {
               cursor: isExpired ? 'not-allowed' : 'pointer', fontSize: 'var(--fs-sm)', fontWeight: 600,
             }}
           >
-            Confirm Action
+            Xác nhận lưu
           </button>
         </div>
       </footer>

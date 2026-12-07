@@ -1,0 +1,31 @@
+flowchart LR
+    subgraph P1["Pha 1: Chuẩn bị & Bảo toàn dữ liệu"]
+        direction TB
+        IN["Chiến lược Quanta DSL\n(Tham số, Quy tắc vào/ra)"]
+        BARS["Dữ liệu nến ngày đã chốt\n(Chống nhìn trước tương lai)"]
+        SPLIT["Phân chia thời gian\nIn-Sample → Validation → Holdout"]
+        IN --> BARS --> SPLIT
+    end
+
+    subgraph P2["Pha 2: Vòng lặp Khớp lệnh Thị trường VN"]
+        direction TB
+        LOOP["Mở phiên i: Xử lý lệnh chờ từ phiên trước"]
+        BUY["Mua: Lô chẵn 100 cp\nPhí mua 0,15% + Trượt giá"]
+        SELL{"Bán: Đủ T+2.5?\n(Từ mở cửa T+3)"}
+        FILL["Khớp bán: Phí + Thuế 0,25%\nTính lợi nhuận thực hiện"]
+        HOLD["Giữ vị thế chờ đủ T+"]
+        SIG["Đóng phiên i: Đánh giá tín hiệu mới\nCập nhật đường vốn & Drawdown"]
+        LOOP --> BUY --> SIG
+        LOOP --> SELL
+        SELL -->|Đạt| FILL --> SIG
+        SELL -->|Chưa đủ| HOLD --> SIG
+    end
+
+    subgraph P3["Pha 3: Kết quả Ngoài mẫu"]
+        direction TB
+        MET["Total Return, CAGR, Sharpe,\nMax Drawdown, Win Rate"]
+        LOCK["Khóa cấu hình tốt nhất\n& Đánh giá 1 lần trên Holdout"]
+        MET --> LOCK
+    end
+
+    P1 --> P2 --> P3

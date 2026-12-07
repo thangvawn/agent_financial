@@ -1,6 +1,6 @@
-import { BookOpen, Download, ExternalLink, Sparkles } from 'lucide-react'
-import { resolveBookSource, safeBookUrl } from './bookSource'
+import { BookOpen, Download, ExternalLink, MoreHorizontal, Sparkles } from 'lucide-react'
 import { BOOK_STATUS_LABELS } from '../services/bookAvailability'
+import { resolveBookSource, safeBookUrl } from './bookSource'
 import AddToShelfButton from './AddToShelfButton'
 
 const COVER_PALETTES = [
@@ -23,11 +23,11 @@ export default function BookCardItem({ book, onOpenBook, onShowTakeaways, availa
   const status = availability?.status || 'unchecked'
   const isPdf = (availability?.kind || source.kind) === 'pdf'
   const pdfUrl = availability?.status === 'ready' && isPdf ? availability.viewUrl || source.viewUrl : ''
-  const role = source.contentRole === 'notes' ? 'Ghi chú' : source.contentRole === 'sample' ? 'Bản mẫu' : isPdf ? 'PDF' : 'Tài liệu'
+  const role = source.contentRole === 'notes' ? 'Ghi chú' : source.contentRole === 'sample' ? 'Bản mẫu' : isPdf ? (status === 'ready' ? 'PDF đã kiểm tra' : 'PDF') : source.kind === 'html' ? 'HTML' : 'Tài liệu'
   const label = status === 'ready'
     ? (source.contentRole === 'notes' ? 'Đọc ghi chú' : isPdf ? 'Đọc PDF' : 'Đọc tài liệu')
-    : ['unchecked', 'checking'].includes(status) ? 'Mở & đọc' : 'Kiểm tra nguồn'
-  const summary = book.summary || (book.topics?.length ? `Chủ đề: ${book.topics.slice(0, 3).join(' · ')}` : 'Tài liệu nghiên cứu tài chính & kinh tế học.')
+    : ['unchecked', 'checking'].includes(status) ? 'Mở & đọc' : 'Xem tài liệu'
+  const summary = book.summary || (book.topics?.length ? `Chủ đề: ${book.topics.slice(0, 3).join(' · ')}` : 'Tài liệu tài chính & kinh tế học.')
 
   return (
     <article className="lh-book-card" data-book-id={book.book_id}>
@@ -43,18 +43,19 @@ export default function BookCardItem({ book, onOpenBook, onShowTakeaways, availa
           />
         )}
         <span className="lh-book-card__rating">{role}</span>
-        <div className="lh-book-card__editorial">
-          <span>{book.author || 'Northstar'}</span>
-          <strong>{book.title}</strong>
-        </div>
+        <div className="lh-book-card__save"><AddToShelfButton book={book} library={library} compact /></div>
+        {!book.cover_image && (
+          <div className="lh-book-card__editorial">
+            <span>{book.author || 'Northstar'}</span>
+            <strong>{book.title}</strong>
+          </div>
+        )}
       </div>
 
       <div className="lh-book-card__body">
         <div className="lh-book-card__header-line">
           <span className="lh-book-card__author">{book.author || 'Chưa rõ tác giả'}</span>
-          <span className={`lh-book-card__status-dot lh-book-card__status-dot--${status}`}>
-            {BOOK_STATUS_LABELS[status]}
-          </span>
+          {status === 'ready' && <span className="lh-book-card__ready-pill">Sẵn sàng</span>}
         </div>
 
         <h3 className="lh-book-card__title">
@@ -62,11 +63,9 @@ export default function BookCardItem({ book, onOpenBook, onShowTakeaways, availa
         </h3>
 
         <p className="lh-book-card__summary">{summary}</p>
-        {availability?.message && !['ready', 'unchecked'].includes(status) && (
-          <p className="book-source-message">{availability.message}</p>
-        )}
 
         <div className="lh-book-card__meta">
+          <span>{status === 'ready' ? 'Đọc tại chỗ' : !source.viewUrl && source.openUrl ? 'Đọc tại nguồn' : BOOK_STATUS_LABELS[status]}</span>
           {book.language && <span>{book.language === 'vi' ? 'Tiếng Việt' : 'English'}</span>}
           {source.contentRole !== 'notes' && book.pages && (
             <span>{typeof book.pages === 'number' ? `${book.pages} trang` : book.pages}</span>
@@ -78,36 +77,29 @@ export default function BookCardItem({ book, onOpenBook, onShowTakeaways, availa
           <button type="button" className="lhc-btn lhc-btn--primary" onClick={() => onOpenBook?.(book)}>
             <BookOpen size={13} />{label}
           </button>
-          <button
-            type="button"
-            className="lhc-btn lhc-btn--outline"
-            onClick={() => onOpenBook?.({ ...book, defaultNotebookTab: 'notebooklm' })}
-          >
-            <Sparkles size={13} />NotebookLM
-          </button>
-          {pdfUrl && (
-            <a className="lhc-btn lhc-btn--outline" href={pdfUrl} download={book.file_name || 'sach.pdf'}>
-              <Download size={13} />Tải PDF
-            </a>
-          )}
           {(book.key_takeaways?.length > 0 || book.summary) && (
             <button type="button" className="lhc-btn lhc-btn--outline" onClick={() => onShowTakeaways?.(book)}>
               Tóm tắt
             </button>
           )}
-          <AddToShelfButton book={book} library={library} />
-          {originUrl && (
-            <a
-              className="lhc-btn lhc-btn--ghost"
-              href={originUrl}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="Mở tại nguồn gốc"
-              title="Mở tại nguồn gốc"
-            >
-              <ExternalLink size={13} />
-            </a>
-          )}
+          <details className="lh-card-menu">
+            <summary aria-label="Tác vụ khác"><MoreHorizontal size={15} /></summary>
+            <div className="lh-card-menu__list">
+              <button type="button" onClick={() => onOpenBook?.({ ...book, defaultNotebookTab: 'notebooklm' })}>
+                <Sparkles size={13} />Hỏi NotebookLM
+              </button>
+              {pdfUrl && (
+                <a href={pdfUrl} download={book.file_name || 'sach.pdf'}>
+                  <Download size={13} />Tải PDF
+                </a>
+              )}
+              {originUrl && (
+                <a href={originUrl} target="_blank" rel="noreferrer">
+                  <ExternalLink size={13} />Mở tại nguồn
+                </a>
+              )}
+            </div>
+          </details>
         </div>
       </div>
     </article>

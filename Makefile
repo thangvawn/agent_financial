@@ -7,11 +7,24 @@ install:
 dev:
 	uvicorn risk_dashboard.api.main:app --reload --app-dir src --host 0.0.0.0
 
+OFFICE_PYTHON ?= python3.12
+.PHONY: install-office dev-office
+
+install-office:
+	$(OFFICE_PYTHON) -m venv .venv-office
+	.venv-office/bin/python -m pip install "fastapi>=0.109" "uvicorn>=0.27" integrations/trading-office/packages/tradingagents-*.whl
+
+dev-office:
+	.venv-office/bin/python scripts/office/run_local.py
+
 dev-frontend:
 	cd frontend && npm run dev
 
 test:
-	python scripts/qa/run_isolated_tests.py -- --tb=short
+	.venv/bin/python scripts/qa/run_isolated_tests.py -- --tb=short
+
+test-fast:
+	.venv/bin/python scripts/qa/run_isolated_tests.py -j auto -- --tb=short -q
 
 test-cov:
 	python scripts/qa/run_isolated_tests.py -- --cov=risk_dashboard --cov-report=term-missing --cov-report=html

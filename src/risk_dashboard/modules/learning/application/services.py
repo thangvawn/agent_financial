@@ -5,6 +5,7 @@ from risk_dashboard.modules.learning.domain.entities import (
     LearningCmsDocument,
     LearningCourse,
     LearningLesson,
+    LearningHomeState,
     LearningPath,
     LearningProgress,
     utc_now_iso,
@@ -68,10 +69,9 @@ class GetLearningHome:
         path_lessons: list[LearningPathLessonResponse] = []
         stats: list[LearningDashboardMetricResponse] = []
         if self.catalog is not None and self.progress is not None:
-            topics, courses, path_lessons, stats = _build_home_runtime_payload(
+            state, topics, courses, path_lessons, stats = _build_home_runtime_payload(
                 user_id=user_id,
-                path_id=state.path_id,
-                next_lesson_id=state.next_lesson_id,
+                state=state,
                 catalog=self.catalog,
                 progress=self.progress,
             )
@@ -726,11 +726,11 @@ def _to_lesson_response(lesson: LearningLesson, progress: LearningProgress | Non
 def _build_home_runtime_payload(
     *,
     user_id: str,
-    path_id: str,
-    next_lesson_id: str,
+    state: LearningHomeState,
     catalog: LearningCatalogReader,
     progress: LearningProgressRepository,
 ) -> tuple[
+    LearningHomeState,
     list[LearningTopicResponse],
     list[LearningCourseSummaryResponse],
     list[LearningPathLessonResponse],
@@ -738,9 +738,16 @@ def _build_home_runtime_payload(
 ]:
     all_lessons = {lesson.lesson_id: lesson for lesson in catalog.list_lessons()}
     courses = catalog.list_courses()
-    path = catalog.get_path(path_id=path_id)
-    progress_items = progress.list_by_path(user_id=user_id, path_id=path_id)
+    path = catalog.get_path(path_id=state.path_id)
+    progress_items = progress.list_by_path(user_id=user_id, path_id=state.path_id)
     progress_by_lesson = {item.lesson_id: item for item in progress_items}
+
+    path_lessons = [all_lessons.get(key) or catalog.get_lesson(lesson_id=key) for key in path.lesson_ids]
+    refreshed = refresh_learning_home_state(user_id=user_id, path=path, lessons=path_lessons, progress_items=progress_items)
+    if (state.completed_lessons, state.completion_pct, state.next_lesson_id) != (
+        refreshed.completed_lessons, refreshed.completion_pct, refreshed.next_lesson_id
+    ):
+        state = refreshed
 
     topic_rows: dict[str, dict[str, object]] = {}
     for course in courses:
@@ -792,11 +799,8 @@ def _build_home_runtime_payload(
         )
 
     path_lesson_rows: list[LearningPathLessonResponse] = []
-    for lesson_id in path.lesson_ids:
-        lesson = all_lessons.get(lesson_id)
-        if lesson is None:
-            continue
-        saved = progress_by_lesson.get(lesson_id)
+    for lesson in path_lessons:
+        saved = progress_by_lesson.get(lesson.lesson_id)
         path_lesson_rows.append(
             LearningPathLessonResponse(
                 lesson_id=lesson.lesson_id,
@@ -805,13 +809,12 @@ def _build_home_runtime_payload(
                 tier=lesson.tier,
                 content_type=lesson.content_type,
                 estimated_minutes=lesson.estimated_minutes,
-                status=saved.status if saved is not None else ("next" if lesson.lesson_id == next_lesson_id else "not_started"),
+                status=saved.status if saved is not None else ("next" if lesson.lesson_id == state.next_lesson_id else "not_started"),
                 quiz_score=saved.quiz_score if saved is not None else None,
-                is_next=lesson.lesson_id == next_lesson_id,
+                is_next=lesson.lesson_id == state.next_lesson_id,
             )
         )
 
-    completed_count = sum(1 for item in progress_items if item.status == "completed")
     quiz_attempts = sum(item.attempt_count for item in progress_items)
     scores = [item.quiz_score for item in progress_items if item.quiz_score is not None]
     total_minutes = sum(
@@ -823,7 +826,7 @@ def _build_home_runtime_payload(
         LearningDashboardMetricResponse(
             metric_id="completed_lessons",
             label="Lessons completed",
-            value=str(completed_count),
+            value=str(state.completed_lessons),
             detail=f"{len(path_lesson_rows)} lessons in current path",
         ),
         LearningDashboardMetricResponse(
@@ -845,7 +848,7 @@ def _build_home_runtime_payload(
             detail="From submitted quizzes" if scores else "No quiz submitted yet",
         ),
     ]
-    return topics, course_summaries, path_lesson_rows, metrics
+    return state, topics, course_summaries, path_lesson_rows, metrics
 
 
 def _tier_label(tier: str) -> str:

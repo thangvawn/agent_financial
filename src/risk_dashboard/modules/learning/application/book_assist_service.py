@@ -9,6 +9,7 @@ import re
 from typing import Any
 
 import httpx
+from fastapi import HTTPException
 
 from risk_dashboard.modules.learning.infrastructure.library_notebook import (
     LibraryNotebookStore,
@@ -21,9 +22,9 @@ OPENAI_URL = "https://api.openai.com/v1/chat/completions"
 
 
 def _build_cache_key(
-    owner: str, item_id: str, start_page: int, end_page: int, mode: str, question: str
+    owner: str, item_id: str, start_page: int, end_page: int, mode: str, question: str, evidence: str
 ) -> str:
-    raw = f"{owner}:{item_id}:{start_page}-{end_page}:{mode}:{normalize_search_text(question)}"
+    raw = f"{owner}:{item_id}:{start_page}-{end_page}:{mode}:{normalize_search_text(question)}:{evidence}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
@@ -143,7 +144,10 @@ async def assist_on_page(owner: str, item_id: str, req: BookAssistRequest) -> di
     window = store.get_window_text(owner, item_id, page=req.page, span=req.span)
     start_p, end_p = int(window["start_page"]), int(window["end_page"])
     title = str(window["item"].get("title") or "Tài liệu")
-    cache_key = _build_cache_key(owner, item_id, start_p, end_p, req.mode, req.question)
+    evidence = window["evidence"]
+    if not evidence:
+        raise HTTPException(422, f"Trang {start_p}–{end_p} chưa có lớp văn bản để phân tích.")
+    cache_key = _build_cache_key(owner, item_id, start_p, end_p, req.mode, req.question, evidence)
     cached = store.get_cached_ai(cache_key)
     if cached is not None:
         return {
@@ -159,9 +163,9 @@ async def assist_on_page(owner: str, item_id: str, req: BookAssistRequest) -> di
             ),
         }
 
-    result = await _call_openai_window(window["markdown"], req, start_p, end_p)
+    result = await _call_openai_window(evidence, req, start_p, end_p)
     if result is None:
-        result = _extractive_fallback(window["markdown"], req, start_p, end_p)
+        result = _extractive_fallback(evidence, req, start_p, end_p)
     store.save_cached_ai(cache_key, owner, item_id, req.page, req.mode, result)
     return {
         "item_id": item_id,

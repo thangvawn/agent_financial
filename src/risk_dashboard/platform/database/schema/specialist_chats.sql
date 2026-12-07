@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS specialist_chats (
   id TEXT PRIMARY KEY,
   owner TEXT NOT NULL,
-  agent TEXT NOT NULL CHECK (agent IN ('bctc','news','quant')),
+  agent TEXT NOT NULL CHECK (agent IN ('bctc','news','quant','market','learn')),
   scope TEXT NOT NULL DEFAULT '',
   create_key TEXT NOT NULL,
   title TEXT NOT NULL DEFAULT 'Cuộc chat mới',

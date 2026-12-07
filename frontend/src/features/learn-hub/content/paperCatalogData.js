@@ -111,11 +111,13 @@ export function normalizeDbPaper(row) {
     : '2026'
   const sourceLabel = row.source === 'arxiv'
     ? 'arXiv (q-fin)'
-    : row.source?.includes('fed')
-      ? 'Federal Reserve (FED)'
-      : row.source === 'nber'
-        ? 'NBER Working Paper'
-        : 'Research Paper'
+    : row.source === 'openalex'
+      ? 'OpenAlex'
+      : row.source?.includes('fed')
+        ? 'Federal Reserve (FED)'
+        : row.source === 'nber'
+          ? 'NBER Working Paper'
+          : 'Research Paper'
 
   return {
     item_id: row.paper_id,
@@ -134,6 +136,7 @@ export function normalizeDbPaper(row) {
     abstract: row.abstract || '',
     url: row.url,
     pdf_url: row.pdf_url || (row.url?.endsWith('.pdf') ? row.url : null),
+    citation_count: row.citation_count ?? null,
     language: row.language || 'en',
   }
 }
@@ -149,4 +152,18 @@ export function matchesFolder(item, folderId) {
 
   const text = `${item.title || ''} ${item.summary || ''} ${item.abstract || ''}`.toLowerCase()
   return (folder.keywords || []).some((kw) => text.includes(kw))
+}
+
+const TOPIC_LABELS = {
+  financial_statements: 'BCTC', valuation: 'Định giá', behavioral_finance: 'Tâm lý học hành vi',
+  bonds: 'Trái phiếu', banking_products: 'Ngân hàng', time_value_of_money: 'Giá trị tiền tệ',
+  derivatives: 'Phái sinh', portfolio_theory: 'Quản trị danh mục', risk_management: 'Quản trị rủi ro',
+  quantitative_finance: 'Tài chính định lượng', technical_analysis: 'Phân tích kỹ thuật',
+  macroeconomics: 'Kinh tế vĩ mô', inflation: 'Lạm phát', stocks: 'Cổ phiếu',
+  vietnam_market: 'TTCK Việt Nam', saving: 'Tiết kiệm', budgeting: 'Quản lý chi tiêu',
+  asset_classes: 'Lớp tài sản', etfs_funds: 'Quỹ ETF',
+}
+
+export function formatTopicLabel(topicId) {
+  return TOPIC_LABELS[topicId] || String(topicId || '').replaceAll('_', ' ')
 }

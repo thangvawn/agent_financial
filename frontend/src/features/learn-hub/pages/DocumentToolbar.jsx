@@ -11,14 +11,6 @@ export function DocumentToolbar({
   folderCounts,
   bookFormat,
   onBookFormatChange,
-  sourceFilter,
-  onSourceFilterChange,
-  checked,
-  readable,
-  booksCount,
-  scanning,
-  completed,
-  onToggleScan,
 }) {
   return (
     <div className="lh-doc-toolbar">
@@ -65,37 +57,6 @@ export function DocumentToolbar({
               <option value="notes">Ghi chú &amp; tài liệu mẫu</option>
               <option value="all">Tất cả định dạng</option>
             </select>
-
-            <details className="lh-source-options">
-              <summary className="lh-doc-toolbar__select">
-                Nguồn{sourceFilter !== 'all' ? ' · Lọc' : ''}
-              </summary>
-              <div className="lh-source-toolbar">
-                <p>{readable} PDF mở được · Đã kiểm tra {checked}/{booksCount} nguồn</p>
-                <label>
-                  Trạng thái sách
-                  <select
-                    value={sourceFilter}
-                    onChange={(event) => onSourceFilterChange(event.target.value)}
-                    aria-label="Lọc trạng thái nguồn sách"
-                  >
-                    <option value="all">Tất cả</option>
-                    <option value="ready">Đã kiểm tra · đọc được</option>
-                    <option value="missing">Không còn tại nguồn</option>
-                    <option value="restricted">Hạn chế truy cập</option>
-                    <option value="unavailable">Tạm chưa kết nối</option>
-                    <option value="invalid">Nguồn không hợp lệ</option>
-                    <option value="load_failed">Chưa mở được tài liệu</option>
-                    <option value="external">Xem tại nguồn</option>
-                    <option value="too_large">Trên 40 MB · mở tại nguồn</option>
-                    <option value="unchecked">Chưa kiểm tra</option>
-                  </select>
-                </label>
-                <button type="button" className="lhc-btn lhc-btn--outline" onClick={onToggleScan}>
-                  {scanning ? `Dừng (${completed}/${booksCount})` : 'Kiểm tra lại toàn bộ sách'}
-                </button>
-              </div>
-            </details>
           </div>
         )}
       </div>

@@ -5,17 +5,12 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import numpy as np
-import pandas as pd
-
-from risk_dashboard.engines.quant.analytics import (
-    historical_cvar,
-    historical_var,
-    monte_carlo_var,
-)
 from risk_dashboard.modules.agentic_core.domain.tools import RiskClass, ToolGrant, ToolManifest
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 logger = logging.getLogger(__name__)
 _MIN_RETURN_OBS = 30
@@ -28,6 +23,8 @@ def _resolve_root(project_root: Path | None) -> Path:
 
 
 def _returns_from_closes(closes: pd.Series, dates: pd.Series | pd.Index) -> tuple[pd.Series, str] | None:
+    import pandas as pd
+
     frame = pd.DataFrame({"close": pd.to_numeric(closes, errors="coerce"), "date": dates}).dropna()
     if len(frame) < _MIN_RETURN_OBS + 1:
         return None
@@ -39,6 +36,9 @@ def _returns_from_closes(closes: pd.Series, dates: pd.Series | pd.Index) -> tupl
 
 
 def _load_historical_returns(symbol: str, root: Path) -> tuple[pd.Series, str, str, str]:
+    import numpy as np
+    import pandas as pd
+
     clean = (symbol or "VNINDEX").strip().upper()
     parquet_path = root / "data" / "watchlist_prices" / f"{clean}.parquet"
     if parquet_path.exists():
@@ -88,6 +88,12 @@ class QuantRiskMetricsTool:
         self.project_root = project_root
 
     async def execute(self, grant: ToolGrant, symbol: str = "VNINDEX") -> dict[str, str]:
+        from risk_dashboard.engines.quant.analytics import (
+            historical_cvar,
+            historical_var,
+            monte_carlo_var,
+        )
+
         del grant
         root = _resolve_root(self.project_root)
         returns, as_of, resolved_symbol, data_mode = _load_historical_returns(symbol, root)

@@ -1,8 +1,11 @@
 from __future__ import annotations
 
-import numpy as np
-import pandas as pd
+from typing import TYPE_CHECKING
+
 import pytest
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 
 def legacy_module_held(slug: str) -> bool:
@@ -22,6 +25,9 @@ def legacy_module_held(slug: str) -> bool:
 @pytest.fixture
 def synthetic_panel() -> pd.DataFrame:
     """Panel đủ dài để train XGBoost + VAR; tái lập được qua seed."""
+    import numpy as np
+    import pandas as pd
+
     rng = np.random.default_rng(42)
     dates = pd.date_range("2015-01-01", periods=260, freq="B")
     n = len(dates)

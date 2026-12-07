@@ -1,3 +1,4 @@
+import { ema as emaSeries, rsi as rsiSeries } from '../utils/quantaIndicators.js'
 import { compileStrategy } from '../utils/quantaStrategy.js'
 import { DEFAULT_RULES, visualBacktestCode } from '../utils/quantaVisualBacktest.js'
 import { authenticatedFetch } from '../../auth/services/sessionClient.js'
@@ -55,7 +56,7 @@ export async function askQuantCopilot(sessionId, payload) {
 export function buildOfflineFallback({ ticker, prompt = '', position, action_type: actionType }, bars) {
   const last = bars.at(-1)
   if (actionType === 'optimize') return { source:'quant_local', answer:'Cần kết nối model để sửa chiến lược hiện tại. Bạn có thể chạy nguyên bản trong Studio.' }
-  if (actionType === 'strategy' || /chiến lược|strategy|dsl|rsi|ema/i.test(prompt)) {
+  if (actionType === 'strategy' || ((!actionType || actionType === 'analyze') && /(?:^|\s)(?:viết|tạo|sinh|lập|write|generate|create)\s+(?:(?:một|a|an)\s+)?(?:chiến lược|strategy|dsl|code)\b/i.test(prompt))) {
     const rsi = /rsi|quá bán/i.test(prompt), ema = /ema/i.test(prompt)
     if (rsi === ema) return {source:'quant_local', answer:'Mẫu ngoại tuyến hỗ trợ riêng RSI và EMA. Yêu cầu này cần model hoặc một quy tắc cụ thể hơn.'}
     return {
@@ -66,6 +67,20 @@ export function buildOfflineFallback({ ticker, prompt = '', position, action_typ
   }
   if (!last) {
     return { source: 'quant_local', mode: 'analysis', answer: `Chưa có dữ liệu nến cho ${ticker}.`, bullets: [] }
+  }
+  if (actionType !== 'order_idea') {
+    const closes = bars.map(bar => bar.close)
+    const value = rsiSeries(closes, 14).at(-1)
+    const indicator = value == null ? 'RSI(14): cần tối thiểu 15 nến' : `RSI(14): ${Number(value.toFixed(1))}`
+    let answer = `${ticker} · ${indicator}. Giá đóng cửa gần nhất: ${last.close.toLocaleString('vi-VN')} đ.`
+    const periodText = prompt.match(/\bema\s*\(?\s*(\d{1,3})\b/i)?.[1]
+    if (periodText) {
+      const period = Number(periodText)
+      answer += period > 0 && closes.length >= period
+        ? ` EMA(${period}): ${emaSeries(closes, period).at(-1).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} đ.`
+        : ' Chưa đủ nến hoặc chu kỳ EMA chưa hợp lệ.'
+    }
+    return { source: 'quant_local', mode: 'analysis', answer, bullets: [], suggested_order: null, suggested_dsl: null }
   }
   const low30 = Math.min(...bars.slice(-30).map((b) => b.low))
   const high30 = Math.max(...bars.slice(-30).map((b) => b.high))

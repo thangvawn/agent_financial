@@ -1,7 +1,10 @@
-import { RefreshCw, X } from 'lucide-react'
+import { Minus, Plus, RefreshCw, X } from 'lucide-react'
 import { formatVnd } from '../../../market-portfolio/pages/formatMoney'
 import PaperWatchlistSide from './PaperWatchlistSide'
 import PaperScriptSide from './PaperScriptSide'
+
+const BUY_FEE_RATE = 0.0015
+const SELL_FEE_RATE = 0.0025
 
 const PANE_TITLES = {
   order: 'Phiếu lệnh',
@@ -13,7 +16,7 @@ const PANE_TITLES = {
 export default function PaperOrderSide({
   onPaperLibrary, pane, ticker, desk, portfolio, position, held, quote, feed,
   side, setSide, type, setType, size, setSize, limit, setLimit,
-  busy, refreshing, loadError, problem, validSize, price, notional,
+  busy, refreshing, loadError, problem, validSize, price, notional, estFee,
   watch, setWatch, quantityInput, setNotice, onClose, onSubmit, onReload,
   onChoose, scriptCode, setScriptCode, scriptResult, scriptError, onRunOverlay, onClearOverlay, onOpenStudio,
 }) {
@@ -27,15 +30,31 @@ export default function PaperOrderSide({
 
   function applyAllocation(pct) {
     if (side === 'SELL') {
-      const target = Math.max(100, Math.floor((held * pct) / 100) * 100)
-      setSize(String(Math.min(held || 100, target)))
+      if (!held || held <= 0) { setSize('0'); return }
+      const raw = Math.floor((held * pct) / 100) * 100
+      setSize(String(held >= 100 ? Math.max(100, Math.min(held, raw)) : held))
       return
     }
     const refPrice = type === 'LO' ? Number(limit) : quote?.price
     if (!portfolio?.cash_balance || !refPrice || refPrice <= 0) return
-    const lots = Math.floor((portfolio.cash_balance * pct) / (refPrice * 100))
-    setSize(String(Math.max(100, lots * 100)))
+    const unitCost = refPrice * (1 + BUY_FEE_RATE) * 100
+    const targetLots = Math.floor((portfolio.cash_balance * pct) / unitCost)
+    const fallbackLots = Math.floor(portfolio.cash_balance / unitCost)
+    const lots = targetLots >= 1 ? targetLots : fallbackLots
+    setSize(String(Math.max(0, lots * 100)))
   }
+
+  function stepLot(delta) {
+    const current = Number(size) || 0
+    const next = Math.max(100, Math.min(1_000_000, current + delta))
+    setSize(String(next))
+  }
+
+  const feeRate = side === 'BUY' ? BUY_FEE_RATE : SELL_FEE_RATE
+  const computedFee = validSize && price > 0 ? Math.round(estFee ?? (notional * feeRate)) : null
+  const netSettlement = validSize && price > 0 && computedFee != null
+    ? Math.round(side === 'BUY' ? notional + computedFee : Math.max(0, notional - computedFee))
+    : null
 
   return (
     <aside className="pt-side" aria-label={PANE_TITLES[pane] || 'Bảng bên'}>
@@ -63,8 +82,8 @@ export default function PaperOrderSide({
         )}
         {pane === 'order' && (
           <>
-            <form id="paper-ticket-view" tabIndex={-1} className="paper-ticket" aria-label="Phiếu lệnh mô phỏng" onSubmit={onSubmit}>
-              <div className="pt-ticket-symbol"><strong>{ticker}</strong><small>VND · Mô phỏng</small></div>
+            <form id="paper-ticket-view" noValidate tabIndex={-1} className="paper-ticket" aria-label="Phiếu lệnh mô phỏng" onSubmit={onSubmit}>
+              <div className="pt-ticket-symbol"><strong>{ticker}</strong><small>VND · Lô 100 cp</small></div>
               <div className="paper-quote">
                 <span>Giá bảng điện</span>
                 <strong>{formatVnd(quote?.price)} <small>đồng/cp</small></strong>
@@ -84,7 +103,13 @@ export default function PaperOrderSide({
                   </select>
                 </label>
                 {type === 'LO' && <label>Giá giới hạn (đồng/cp)<input type="number" min="1" step="1" value={limit} onChange={(e) => setLimit(e.target.value)} /></label>}
-                <label>Số lượng cổ phiếu<input ref={quantityInput} type="number" min="1" step="1" max="1000000" value={size} onChange={(e) => setSize(e.target.value)} /></label>
+                <label>Số lượng cổ phiếu
+                  <div className="pt-qty-stepper">
+                    <button type="button" aria-label="Giảm 100 cổ phiếu" onClick={() => stepLot(-100)}><Minus size={13} /></button>
+                    <input ref={quantityInput} type="number" min="1" step="1" max="1000000" value={size} onChange={(e) => setSize(e.target.value)} />
+                    <button type="button" aria-label="Tăng 100 cổ phiếu" onClick={() => stepLot(100)}><Plus size={13} /></button>
+                  </div>
+                </label>
                 <div className="pt-pct-row" role="group" aria-label="Chọn nhanh tỷ trọng lô">
                   {[0.25, 0.5, 0.75, 1].map((pct) => (
                     <button key={pct} type="button" onClick={() => applyAllocation(pct)}>{pct * 100}%</button>
@@ -109,7 +134,11 @@ export default function PaperOrderSide({
 
       {pane === 'order' && (
         <footer className="pt-execution">
-          <div className="paper-estimate"><span>Giá trị ước tính</span><strong>{formatVnd(validSize && price > 0 ? notional : null)} ₫</strong></div>
+          <div className="pt-exec-breakdown">
+            <div className="paper-estimate"><span>Giá trị lệnh</span><strong>{formatVnd(validSize && price > 0 ? notional : null)} ₫</strong></div>
+            <div className="paper-estimate is-sub"><span>{side === 'BUY' ? 'Phí mua (0,15%)' : 'Phí + thuế bán (0,25%)'}</span><strong>{formatVnd(computedFee)} ₫</strong></div>
+            <div className="paper-estimate"><span>{side === 'BUY' ? 'Tổng thanh toán' : 'Tiền thu dự kiến'}</span><strong>{formatVnd(netSettlement)} ₫</strong></div>
+          </div>
           <button className={'paper-submit ' + (side === 'BUY' ? 'paper-buy' : 'paper-sell')} disabled={!desk || !!loadError || !!problem || busy} type="submit" form="paper-ticket-view">
             {busy ? 'Đang xử lý…' : side === 'BUY' ? 'Đặt mua mô phỏng' : 'Đặt bán mô phỏng'}
           </button>

@@ -5,6 +5,8 @@ import logging
 import os
 import re
 import sqlite3
+import unicodedata
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from threading import RLock
 from typing import Any
@@ -20,13 +22,16 @@ from risk_dashboard.modules.news_intelligence.application.highlights import (
     get_or_build_snapshot,
     rebuild_current_snapshots,
 )
+from risk_dashboard.modules.news_intelligence.application.news_refresh_helper import (
+    launch_background_news_refresh,
+)
 from risk_dashboard.modules.news_intelligence.application.rss_producer import (
     DEFAULT_NEWS_SOURCES,
     NewsRssProducer,
 )
 from risk_dashboard.modules.news_intelligence.domain.entities import NewsArticle, utc_now_iso
 from risk_dashboard.modules.news_intelligence.domain.scoring import calculate_importance
-from risk_dashboard.modules.news_intelligence.domain.text import contains_keyword, normalize_text
+from risk_dashboard.modules.news_intelligence.domain.text import keyword_body_pattern, normalize_text
 from risk_dashboard.modules.news_intelligence.domain.time import parse_utc_datetime
 from risk_dashboard.modules.news_intelligence.safety.news_policy import (
     build_data_quality_block,
@@ -75,14 +80,14 @@ class NewsIntelligenceService:
         impact_level: str | None = None,
         importance: str | None = None,
         cursor: str | None = None,
+        allow_refresh: bool = True,
     ) -> dict[str, Any]:
         selected_filters = _resolve_filters(region=region, source_group=source_group, preset=preset)
-        refresh_failed = False
         key = filter_key({"category": category or "", "query": query or "", "hours": time_range_hours,
                           **selected_filters, "sentiment": sentiment or "", "impact": impact_level or "",
                           "importance": importance or ""})
-        with _NEWS_LOCK, open_app_state_db() as conn:
-            if cursor:
+        if cursor:
+            with _NEWS_LOCK, open_app_state_db() as conn:
                 page = load_page(conn, cursor, key, limit)
                 page["freshness"] = _freshness({
                     "completed_at": page.get("data_updated_at"),
@@ -92,18 +97,20 @@ class NewsIntelligenceService:
                 page["stale_reason"] = page.get("stale_reason") or _stale_reason(page["freshness"])
                 page["data_quality"].update(freshness=page["freshness"], stale_reason=page["stale_reason"])
                 return page
+        prefetched, refresh_failed = self._prefetch_if_needed(
+            force=force,
+            allow_refresh=allow_refresh,
+            error_log="News refresh failed; serving the last persisted feed",
+        )
+        with _NEWS_LOCK, open_app_state_db() as conn:
             self._ensure_classification(conn)
-            if force or self._needs_refresh(conn):
-                conn.execute("SAVEPOINT news_feed_refresh")
-                try:
-                    self._refresh(conn)
-                except Exception:  # noqa: BLE001 - stale cache is safer than a blank dashboard.
-                    conn.execute("ROLLBACK TO SAVEPOINT news_feed_refresh")
-                    conn.execute("RELEASE SAVEPOINT news_feed_refresh")
-                    refresh_failed = True
-                    logger.exception("News refresh failed; serving the last persisted feed")
-                else:
-                    conn.execute("RELEASE SAVEPOINT news_feed_refresh")
+            if prefetched is not None:
+                refresh_failed = self._persist_refresh(
+                    conn,
+                    savepoint="news_feed_refresh",
+                    prefetched=prefetched,
+                    error_log="News refresh failed; serving the last persisted feed",
+                )
             articles = self._list_articles(
                 conn,
                 category=category,
@@ -241,27 +248,83 @@ class NewsIntelligenceService:
                 (user_id, article_id, note, utc_now_iso()),
             )
 
+    def refresh_in_background(self) -> bool:
+        """Trigger a non-blocking RSS refresh without stalling interactive reads."""
+        return launch_background_news_refresh(
+            lambda: self.get_feed(limit=1, force=False, allow_refresh=True)
+        )
+
+    def _prefetch_if_needed(
+        self,
+        *,
+        force: bool,
+        allow_refresh: bool,
+        error_log: str,
+    ) -> tuple[tuple[list[dict[str, Any]], dict[str, Any]] | None, bool]:
+        if not allow_refresh:
+            return None, False
+        needs_refresh = force
+        if not needs_refresh:
+            with open_app_state_db() as conn:
+                self._ensure_classification(conn)
+                needs_refresh = self._needs_refresh(conn)
+        if not needs_refresh:
+            return None, False
+        try:
+            return self.producer.fetch(), False
+        except Exception:  # noqa: BLE001 - stale cache is safer than a blank dashboard.
+            logger.exception(error_log)
+            return None, True
+
+    def _persist_refresh(
+        self,
+        conn: sqlite3.Connection,
+        *,
+        savepoint: str,
+        prefetched: tuple[list[dict[str, Any]], dict[str, Any]],
+        error_log: str,
+    ) -> bool:
+        try:
+            conn.execute(f"SAVEPOINT {savepoint}")
+            try:
+                self._refresh(conn, prefetched=prefetched)
+            except TypeError as exc:
+                if "prefetched" not in str(exc):
+                    raise
+                self._refresh(conn)
+            conn.execute(f"RELEASE SAVEPOINT {savepoint}")
+            return False
+        except Exception:  # noqa: BLE001 - stale cache is safer than a blank dashboard.
+            for stmt in (f"ROLLBACK TO SAVEPOINT {savepoint}", f"RELEASE SAVEPOINT {savepoint}"):
+                try:
+                    conn.execute(stmt)
+                except sqlite3.Error:
+                    pass
+            logger.exception(error_log)
+            return True
+
     def get_highlights(
         self,
         *,
         period: str = "day",
         limit: int = 5,
         force: bool = False,
+        allow_refresh: bool = True,
     ) -> dict[str, Any]:
-        refresh_failed = False
+        prefetched, refresh_failed = self._prefetch_if_needed(
+            force=force,
+            allow_refresh=allow_refresh,
+            error_log="News refresh failed; serving persisted highlights",
+        )
         with _NEWS_LOCK, open_app_state_db() as conn:
             self._ensure_classification(conn)
-            if force or self._needs_refresh(conn):
-                conn.execute("SAVEPOINT news_highlight_refresh")
-                try:
-                    self._refresh(conn)
-                except Exception:
-                    conn.execute("ROLLBACK TO SAVEPOINT news_highlight_refresh")
-                    conn.execute("RELEASE SAVEPOINT news_highlight_refresh")
-                    refresh_failed = True
-                    logger.exception("News refresh failed; serving persisted highlights")
-                else:
-                    conn.execute("RELEASE SAVEPOINT news_highlight_refresh")
+            if prefetched is not None:
+                refresh_failed = self._persist_refresh(
+                    conn,
+                    savepoint="news_highlight_refresh",
+                    prefetched=prefetched,
+                    error_log="News refresh failed; serving persisted highlights",
+                )
             snapshot = get_or_build_snapshot(conn, period)
             latest_run = self._latest_run(conn)
             data_updated_at = self._data_updated_at(conn)
@@ -377,9 +440,14 @@ class NewsIntelligenceService:
         age_seconds = max(0.0, (datetime.now(timezone.utc) - completed_at).total_seconds())
         return age_seconds > NEWS_CACHE_TTL_SECONDS
 
-    def _refresh(self, conn: sqlite3.Connection) -> None:
+    def _refresh(
+        self,
+        conn: sqlite3.Connection,
+        *,
+        prefetched: tuple[list[dict[str, Any]], dict[str, Any]] | None = None,
+    ) -> None:
         started_at = utc_now_iso()
-        articles, meta = self.producer.fetch()
+        articles, meta = prefetched if prefetched is not None else self.producer.fetch()
         for article in articles:
             self._upsert_article(conn, article)
 
@@ -942,19 +1010,21 @@ def _pulse(
     }
 
 
+_DRIVER_KEYWORDS = (
+    "fed", "inflation", "oil", "gold", "bitcoin", "rate", "tariff", "earnings",
+    "war", "china", "ecb", "recession", "usd", "vn-index", "crypto",
+    "lạm phát", "lãi suất", "tỷ giá", "ngân hàng", "chứng khoán",
+)
+_DRIVER_ALTERNATIVES = "|".join(f"({keyword_body_pattern(kw)})" for kw in _DRIVER_KEYWORDS)
+_DRIVER_PATTERN = re.compile(rf"(?<!\w)(?:{_DRIVER_ALTERNATIVES})(?!\w)")
+
+
 def _top_drivers(articles: list[NewsArticle]) -> list[dict[str, Any]]:
-    """Extract top-driving topics from articles."""
-    keyword_counts: dict[str, int] = {}
-    driver_keywords = (
-        "fed", "inflation", "oil", "gold", "bitcoin", "rate", "tariff", "earnings",
-        "war", "china", "ecb", "recession", "usd", "vn-index", "crypto",
-        "lạm phát", "lãi suất", "tỷ giá", "ngân hàng", "chứng khoán",
-    )
+    """Count each matched topic once per article, preserving Vietnamese accents."""
+    keyword_counts: Counter[str] = Counter()
     for article in articles:
-        text = f"{article.headline} {article.summary}"
-        for kw in driver_keywords:
-            if contains_keyword(text, kw):
-                keyword_counts[kw] = keyword_counts.get(kw, 0) + 1
+        text = unicodedata.normalize("NFC", f"{article.headline} {article.summary}").casefold()
+        keyword_counts.update({_DRIVER_KEYWORDS[m.lastindex - 1] for m in _DRIVER_PATTERN.finditer(text)})
     sorted_drivers = sorted(keyword_counts.items(), key=lambda item: (-item[1], item[0]))
     return [{"label": kw, "count": count} for kw, count in sorted_drivers[:6]]
 

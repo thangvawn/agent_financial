@@ -5,10 +5,11 @@ from datetime import date
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from risk_dashboard.engines.agents.graph import run_eod_narrative
-from risk_dashboard.platform.runtime.panel_store import PanelUnavailableError, get_panel, panel_date_range
-from risk_dashboard.engines.quant.research_report import build_model_research_report
-from risk_dashboard.engines.quant.scenario import rerun_with_macro_override
+from risk_dashboard.platform.runtime.panel_store import (
+    PanelUnavailableError,
+    get_panel,
+    panel_date_range,
+)
 
 router = APIRouter(tags=["Quant"])
 
@@ -26,6 +27,8 @@ class ScenarioRequest(BaseModel):
 
 @router.post("/eod/run", tags=["Quant"])
 def eod_run(req: EODRequest):
+    from risk_dashboard.engines.agents.graph import run_eod_narrative
+
     try:
         panel = get_panel()
     except PanelUnavailableError as exc:
@@ -36,6 +39,8 @@ def eod_run(req: EODRequest):
 
 @router.post("/scenario/rerun", tags=["Quant"])
 def scenario_rerun(req: ScenarioRequest):
+    from risk_dashboard.engines.quant.scenario import rerun_with_macro_override
+
     try:
         panel = get_panel()
     except PanelUnavailableError as exc:
@@ -63,6 +68,8 @@ def scenario_rerun(req: ScenarioRequest):
 
 @router.get("/research/model-report", tags=["Quant"])
 def research_model_report():
+    from risk_dashboard.engines.quant.research_report import build_model_research_report
+
     report = build_model_research_report("data/models")
     return {
         "created_at": report.created_at,

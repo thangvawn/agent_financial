@@ -11,9 +11,14 @@ import {
   readerStorageKey,
   safeJsonParse,
 } from './bookReaderModel'
+import { useAccountId, accountStorageKey } from '../../../shared/auth/accountContext'
 import {notebookCaretTop} from './notePaperLayout'
 
 export function useBookReaderState({ book, sessionId }) {
+  const owner = useAccountId()
+  const assetId = book.asset_id
+  const legacyKey = readerStorageKey(sessionId, assetId)
+  const storageKey = accountStorageKey(owner, 'reader-a4:' + assetId) || legacyKey
   const uploadInputRef = useRef(null)
   const pageElementRefs = useRef(new Map())
   const pageBadgeTimerRef = useRef(null)
@@ -53,7 +58,8 @@ export function useBookReaderState({ book, sessionId }) {
   }, [])
 
   useEffect(() => {
-    const payload = safeJsonParse(window.localStorage.getItem(readerStorageKey(sessionId, book.asset_id)) || '')
+    const saved = window.localStorage.getItem(storageKey) ?? window.localStorage.getItem(legacyKey)
+    const payload = safeJsonParse(saved || '')
     const hydrated = hydrateNotebookPages(payload)
     const nextPages = hydrated.length ? hydrated : [createNotebookPage({ title: 'Trang 1' })]
     const nextActive = nextPages.some((p) => p.id === payload?.activePageId) ? payload.activePageId : nextPages[0].id
@@ -61,7 +67,7 @@ export function useBookReaderState({ book, sessionId }) {
     setActivePageId(nextActive)
     setSavedAt(typeof payload?.savedAt === 'string' ? payload.savedAt : '')
     setEditorMode('type')
-  }, [book.asset_id, sessionId])
+  }, [storageKey, legacyKey])
 
   useEffect(() => {
     if (!pages.length) return
@@ -241,7 +247,7 @@ export function useBookReaderState({ book, sessionId }) {
       page.id === activeId ? { ...page, updatedAt: savedIso } : page
     ))
     const active = pagesToSave.find((page) => page.id === activeId) || pagesToSave[0]
-    window.localStorage.setItem(readerStorageKey(sessionId, book.asset_id), JSON.stringify({
+    window.localStorage.setItem(storageKey, JSON.stringify({
       pages: pagesToSave,
       activePageId: active?.id || '',
       noteHtml: composeNoteHtml(active?.noteText || '', active?.images || []),

@@ -22,13 +22,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
-    tesseract-ocr \
-    tesseract-ocr-eng \
-    tesseract-ocr-vie && \
-    rm -rf /var/lib/apt/lists/*
-
 # pip >=25.2 resumes interrupted downloads; connection retries alone do not
 # recover a read timeout partway through a large wheel with the base image's pip.
 RUN --mount=type=cache,target=/root/.cache/pip \
@@ -83,8 +76,14 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     python -m pip download --no-deps --only-binary=:all: --dest /tmp/vnstock-wheels \
       --index-url https://vnstocks.com/api/packages vnstock==6.0.1 vnstock-oapi==0.1.2 && \
     python -m pip install /tmp/vnstock-wheels/*.whl && rm -rf /tmp/vnstock-wheels
-# Run the same parsed Quanta DSL engine as the browser for unattended paper sessions.
-RUN apt-get update && apt-get install -y --no-install-recommends nodejs && rm -rf /var/lib/apt/lists/*
+# Install runtime-only OS packages (OCR, healthcheck curl, and Node.js for Quanta DSL) in one layer.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    nodejs \
+    tesseract-ocr \
+    tesseract-ocr-eng \
+    tesseract-ocr-vie && \
+    rm -rf /var/lib/apt/lists/*
 COPY frontend/package.json /app/frontend/package.json
 COPY frontend/src/features/simulation-lab/utils/ /app/frontend/src/features/simulation-lab/utils/
 LABEL maintainer="thangvawn"

@@ -28,7 +28,7 @@ export default function AppShellRoutes({
   if (renderedView === 'learning') {
     content = (
       <LearningHomePage
-        key={`learning-${learningFocus.tab}-${learningFocus.search}`}
+        key={`learning-${learningFocus.tab}-${learningFocus.search}-${learningFocus.nonce || 0}`}
         sessionId={sessionId}
         onBack={actions.onBackHome}
         initialSubTab={learningFocus.tab}

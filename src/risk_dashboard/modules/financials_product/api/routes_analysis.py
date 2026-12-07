@@ -5,9 +5,11 @@ import sys
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Path
 
-from risk_dashboard.data.financials import FinancialDataError, get_financial_dataset
+_TICKER_PATH = Path(pattern=r"^[A-Za-z0-9]{1,10}$")
+
+from risk_dashboard.data.financials import FinancialDataError, get_financial_dataset, publication_index
 from risk_dashboard.engines.quant.financial_analysis import analyze_financial_dataset
 from risk_dashboard.modules.auth.schemas.principal import AuthPrincipal
 from risk_dashboard.modules.financials_product.application import (
@@ -33,6 +35,12 @@ from risk_dashboard.platform.database import open_app_state_db
 from risk_dashboard.schemas.financials import FinancialDataset
 
 router = APIRouter(tags=["Financials"])
+
+
+@router.get("/financials/publications", tags=["Financials"])
+def financial_publication_calendar() -> dict:
+    rows = list(publication_index().values())
+    return {"count": len(rows), "items": rows}
 
 
 @router.get("/financials/status", tags=["Financials"])
@@ -160,7 +168,7 @@ def save_financial_workbook_model(
 
 
 @router.get("/financials/{ticker}/analysis", tags=["Financials"])
-def financial_analysis(ticker: str, refresh: bool = False):
+def financial_analysis(ticker: str = _TICKER_PATH, refresh: bool = False):
     try:
         dataset = get_financial_dataset(ticker, refresh=refresh)
     except FinancialDataError as exc:
@@ -172,7 +180,12 @@ def financial_analysis(ticker: str, refresh: bool = False):
 
 
 @router.get("/financials/{ticker}/company-workspace", tags=["Financials"])
-def company_financial_workspace(ticker: str, refresh: bool = False, period_mode: str = "quarter", limit: int = 12):
+def company_financial_workspace(
+    ticker: str = _TICKER_PATH,
+    refresh: bool = False,
+    period_mode: str = "quarter",
+    limit: int = 12,
+):
     """Single contract consumed by the BCTC company-analysis product surface."""
     dataset = _load_dataset_or_503(ticker, refresh=refresh)
     peer_payload: dict[str, Any] | None = None
@@ -183,7 +196,9 @@ def company_financial_workspace(ticker: str, refresh: bool = False, period_mode:
     except Exception:
         peer_payload = None
     try:
-        return build_company_financial_workspace(dataset, period_mode=period_mode, limit=limit, peers=peer_payload)
+        workspace = build_company_financial_workspace(dataset, period_mode=period_mode, limit=limit, peers=peer_payload)
+        workspace["data_provenance"]["calendar"] = publication_index().get(dataset.ticker, {})
+        return workspace
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

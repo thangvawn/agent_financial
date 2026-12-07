@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -8,6 +9,11 @@ from fastapi.staticfiles import StaticFiles
 
 from dotenv import load_dotenv
 
+from risk_dashboard.api.http_optimization import (
+    CachedStaticFiles,
+    PublicHardeningMiddleware,
+    SSESafeGZipMiddleware,
+)
 from risk_dashboard.api.middleware import APIKeyMiddleware, RequestLoggingMiddleware
 from risk_dashboard.app.bootstrap.lifecycle import on_startup
 from risk_dashboard.app.config.settings import get_settings, parse_allowed_origins
@@ -22,28 +28,31 @@ from risk_dashboard.platform.security.rate_limit import RateLimitMiddleware
 load_dotenv()
 
 
-class LearningAssetStaticFiles(StaticFiles):
+class LearningAssetStaticFiles(CachedStaticFiles):
     """Serve user assets first, then assets shipped with the frontend."""
 
     def __init__(self, *, directory: Path, bundled_directories: tuple[Path, ...]):
-        super().__init__(directory=directory)
+        super().__init__(directory=directory, cache_control="public, max-age=86400")
         # Keep Starlette's path traversal/symlink checks and HTTP Range handling.
         self.all_directories.extend(path for path in bundled_directories if path.is_dir())
 
 
 def create_app() -> FastAPI:
-    load_dotenv()
     settings = get_settings()
     feature_flags = FeatureFlagService()
 
+    enable_docs = os.getenv("ENABLE_API_DOCS", "1").strip().lower() not in {"0", "false", "no"}
     app = FastAPI(
         title=settings.title,
         version=settings.version,
         description=settings.description,
-        docs_url="/docs",
-        redoc_url="/redoc",
+        docs_url="/docs" if enable_docs else None,
+        redoc_url="/redoc" if enable_docs else None,
+        openapi_url="/openapi.json" if enable_docs else None,
         openapi_tags=list(settings.openapi_tags),
     )
+    app.add_middleware(PublicHardeningMiddleware)
+    app.add_middleware(SSESafeGZipMiddleware, minimum_size=1000, compresslevel=5)
     app.add_middleware(RequestLoggingMiddleware)
     app.add_middleware(RateLimitMiddleware)
     app.add_middleware(APIKeyMiddleware)
@@ -57,9 +66,20 @@ def create_app() -> FastAPI:
 
     assets_dir = settings.frontend_dist / "assets"
     if assets_dir.is_dir():
-        app.mount("/assets", StaticFiles(directory=assets_dir), name="frontend-assets")
+        app.mount(
+            "/assets",
+            CachedStaticFiles(directory=assets_dir, cache_control="public, max-age=31536000, immutable"),
+            name="frontend-assets",
+        )
     office_ui = settings.frontend_dist / "trading-office"
     if office_ui.is_dir():
+        office_assets = office_ui / "assets"
+        if office_assets.is_dir():
+            app.mount(
+                "/trading-office/assets",
+                CachedStaticFiles(directory=office_assets, cache_control="public, max-age=31536000, immutable"),
+                name="trading-office-assets",
+            )
         app.mount("/trading-office", StaticFiles(directory=office_ui, html=True), name="trading-office-ui")
 
     settings.learning_assets_dir.mkdir(parents=True, exist_ok=True)

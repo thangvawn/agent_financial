@@ -60,6 +60,7 @@ class GetQuizItemOutput(BaseModel):
     lesson_id: str
     prompt: str
     options: tuple[str, ...]
+    option_ids: tuple[str, ...] = ()
     expires_at: str
 
 
