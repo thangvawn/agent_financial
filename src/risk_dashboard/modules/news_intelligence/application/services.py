@@ -525,9 +525,10 @@ class NewsIntelligenceService:
               importance_score, importance_label, importance_breakdown_json,
               source_mix, content_hash,
               affected_markets_json, affected_sectors_json,
-              what_to_monitor_json, learn_links_json, related_entities_json
+              what_to_monitor_json, learn_links_json, related_entities_json,
+              press_known_at, press_date_verified
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                      ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                      ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(article_id) DO UPDATE SET
               headline=excluded.headline,
               summary=excluded.summary,
@@ -538,6 +539,16 @@ class NewsIntelligenceService:
               category=excluded.category,
               image_url=CASE WHEN excluded.image_url <> '' THEN excluded.image_url ELSE news_articles.image_url END,
               published_at=excluded.published_at,
+              press_known_at=CASE WHEN news_articles.headline = excluded.headline
+                AND news_articles.source = excluded.source AND news_articles.region = excluded.region
+                AND news_articles.url = excluded.url AND news_articles.published_at = excluded.published_at
+                AND news_articles.tickers_json = excluded.tickers_json
+                AND (news_articles.press_date_verified IS excluded.press_date_verified
+                     OR (news_articles.press_date_verified IS NULL AND excluded.press_date_verified = 1))
+                THEN coalesce(news_articles.press_known_at, news_articles.fetched_at)
+                ELSE excluded.fetched_at END,
+              press_date_verified=excluded.press_date_verified,
+              url=excluded.url,
               fetched_at=excluded.fetched_at,
               sort_ts=excluded.sort_ts,
               priority=excluded.priority,
@@ -558,6 +569,7 @@ class NewsIntelligenceService:
               what_to_monitor_json=excluded.what_to_monitor_json,
               learn_links_json=excluded.learn_links_json,
               related_entities_json=excluded.related_entities_json
+            WHERE julianday(excluded.fetched_at) >= julianday(news_articles.fetched_at)
             """,
             (
                 article.article_id,
@@ -592,6 +604,8 @@ class NewsIntelligenceService:
                 json.dumps(article.what_to_monitor, ensure_ascii=False),
                 json.dumps(article.learn_links, ensure_ascii=False),
                 json.dumps(article.related_entities, ensure_ascii=False),
+                article.fetched_at,
+                article.press_date_verified,
             ),
         )
 

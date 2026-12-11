@@ -2,6 +2,7 @@ import { NotePaper } from './NotePaper'
 import { BookDocumentPane } from './BookDocumentPane'
 import { NotePageStrip, NoteToolbar, ReaderPanelSwitch, ReaderTopBar } from './ReaderChrome'
 import { ReaderSplitPane } from './ReaderSplitPane'
+import { needsBookPdf } from './legacyShelfBook'
 import { resolveBookSource } from './bookSource'
 import { normalizeNoteImages, NOTEBOOK_PAPER } from './bookReaderModel'
 import { useBookReaderState } from './useBookReaderState'
@@ -63,6 +64,7 @@ export function BookReaderWorkspace({ book, sessionId, onClose, library }) {
     uploadInputRef,
   } = useBookReaderState({ book, sessionId })
 
+  const notesOnly = needsBookPdf(book.libraryItem)
   const source = resolveBookSource(book)
 
   function closeAndPersist() {
@@ -73,16 +75,16 @@ export function BookReaderWorkspace({ book, sessionId, onClose, library }) {
   return (
     <div className="br-shell br-studio" data-depth={depthEnabled?'on':'off'}>
       <ReaderTopBar
-        title={book.title}
+        title={notesOnly ? `Ghi chú A4 · ${book.title}` : source.contentRole === 'notes' ? 'Ghi chú học tập · ' + book.title : book.title}
         author={book.author}
         depthEnabled={depthEnabled}
         onToggleDepth={toggleDepth}
         savedAt={savedAt}
         onBack={closeAndPersist}
         onSave={saveReaderState}
-        openUrl={source.openUrl}
-        centerSlot={<ReaderPanelSwitch panel={panel} onChange={setPanel} />}
-        toolsSlot={(
+        openUrl={notesOnly ? '' : source.openUrl}
+        centerSlot={!notesOnly && <ReaderPanelSwitch panel={panel} onChange={setPanel} />}
+        toolsSlot={!notesOnly && (
           <>
             {library && (
               <ReaderLibraryTools
@@ -102,7 +104,7 @@ export function BookReaderWorkspace({ book, sessionId, onClose, library }) {
         )}
       />
 
-      {notebookOpen && (
+      {!notesOnly && notebookOpen && (
         <ReaderNotebookDrawer
           sessionId={sessionId}
           itemId={libraryItem?.id || book.library_id || ''}
@@ -117,8 +119,8 @@ export function BookReaderWorkspace({ book, sessionId, onClose, library }) {
       )}
 
       <ReaderSplitPane
-        panel={panel}
-        book={<BookDocumentPane book={book} onReady={onDocumentReady} initialPage={initialPage} />}
+        panel={notesOnly ? 'notes' : panel}
+        book={!notesOnly && <BookDocumentPane book={book} onReady={onDocumentReady} initialPage={initialPage} />}
         notes={(
           <>
           <div className="br-notebook-bar">

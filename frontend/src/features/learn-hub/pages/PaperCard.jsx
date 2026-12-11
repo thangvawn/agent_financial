@@ -1,9 +1,9 @@
-import { Award, Calendar, ExternalLink, FileText, Sparkles, User } from 'lucide-react'
-import { formatTopicLabel } from '../content/paperCatalogData'
+import { Award, Calendar, ExternalLink, FileText, Languages, User } from 'lucide-react'
+import { formatTopicLabel, paperTranslationLabel } from '../content/paperCatalogData'
 import AddToShelfButton from './AddToShelfButton'
-import { safeBookUrl } from './bookSource'
+import { resolveBookSource, safeBookUrl } from './bookSource'
 
-export default function PaperCard({ paper, onViewDetail, onOpenBook, library }) {
+export default function PaperCard({ paper, onViewDetail, onOpenBook, library, onTranslatePaper }) {
   const isArxiv = paper.source === 'arxiv'
   const isFed = paper.source?.includes('fed')
   const isNber = paper.source === 'nber'
@@ -19,7 +19,7 @@ export default function PaperCard({ paper, onViewDetail, onOpenBook, library }) 
         : 'lh-paper-badge--default'
 
   return (
-    <article className="lh-paper-card">
+    <article className="lh-paper-card" data-paper-id={paper.paper_id}>
       <div className="lh-paper-card__header">
         <div className="lh-paper-card__badges">
           <span className={`lh-paper-badge ${badgeClass}`}>{paper.source_label}</span>
@@ -30,24 +30,22 @@ export default function PaperCard({ paper, onViewDetail, onOpenBook, library }) 
             </span>
           ) : null}
         </div>
-        <div className="lh-paper-card__date" title="Ngày công bố">
+        {paper.date && <div className="lh-paper-card__date" title="Ngày công bố">
           <Calendar size={12} />
           <span>{paper.date}</span>
-        </div>
+        </div>}
       </div>
 
       <h3 className="lh-paper-card__title" title={paper.title}>
         {paper.title}
       </h3>
 
-      <div className="lh-paper-card__authors">
+      {paper.author && <div className="lh-paper-card__authors">
         <User size={13} className="lh-paper-card__author-icon" />
-        <span className="lh-paper-card__author-text">{paper.author}</span>
-      </div>
+        <span className="lh-paper-card__author-text" title={paper.author}>{paper.author}</span>
+      </div>}
 
-      <p className="lh-paper-card__abstract">
-        {paper.abstract || paper.summary}
-      </p>
+      {paper.summary && <p className="lh-paper-card__abstract">{paper.summary}</p>}
 
       {paper.topics && paper.topics.length > 0 ? (
         <div className="lh-paper-card__topics">
@@ -60,20 +58,24 @@ export default function PaperCard({ paper, onViewDetail, onOpenBook, library }) 
       ) : null}
 
       <div className="lh-paper-card__actions">
-        {pdfHref ? (
-          <button type="button" className="lhc-btn lhc-btn--primary" onClick={() => onOpenBook?.(paper)}>
-            <FileText size={13} />
-            <span>Đọc PDF</span>
-          </button>
-        ) : (
-          <button type="button" className="lhc-btn lhc-btn--primary" onClick={() => onViewDetail?.(paper)}>
-            <Sparkles size={13} />
-            <span>Xem chi tiết</span>
+        {onTranslatePaper && (
+          <button type="button" className="lhc-btn lhc-btn--primary" onClick={() => onTranslatePaper(paper)}
+            title={paper.translation_source ? undefined : 'Chọn bản PDF mà bạn có quyền sử dụng trong Research Hub'}>
+            <Languages size={14} />
+            {paperTranslationLabel(paper)}
           </button>
         )}
-
+        {pdfHref && (resolveBookSource(paper).canCheck ? (
+          <button type="button" className="lhc-btn lhc-btn--outline" onClick={() => onOpenBook?.(paper)}>
+            <FileText size={13} /> Đọc PDF
+          </button>
+        ) : (
+          <a className="lhc-btn lhc-btn--outline" href={pdfHref} target="_blank" rel="noreferrer">
+            <ExternalLink size={13} /> Mở PDF tại nguồn
+          </a>
+        ))}
         <button type="button" className="lhc-btn lhc-btn--outline" onClick={() => onViewDetail?.(paper)}>
-          Tóm tắt
+          {paper.summary ? 'Tóm tắt' : 'Chi tiết'}
         </button>
 
         {originHref ? (

@@ -1,0 +1,154 @@
+.rh-pdf-surface {
+  position: relative;
+  height: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #d7dadd;
+}
+
+.rh-pdf-scroll {
+  position: absolute;
+  inset: 0 clamp(3px, 1vw, 8px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  direction: ltr;
+}
+
+.rh-pdf-scroll:focus-visible {
+  outline: 2px solid #4575b1;
+  outline-offset: -2px;
+}
+
+.rh-pdf-sheets {
+  padding-block: clamp(4px, 1vw, 8px);
+  --scale-factor: 1;
+}
+
+.rh-pdf-sheets .page {
+  --user-unit: 1;
+  --total-scale-factor: calc(var(--scale-factor) * var(--user-unit));
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  position: relative;
+  isolation: isolate;
+  margin: 0 auto 12px;
+  overflow: hidden;
+  background: white;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 14%);
+}
+
+.rh-pdf-sheets .canvasWrapper,
+.rh-pdf-sheets .canvasWrapper canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.rh-pdf-sheets .canvasWrapper canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  margin: 0;
+}
+
+/* PDF.js supplies glyph positions and these variables on the selectable spans. */
+.rh-pdf-sheets .textLayer {
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  text-align: initial;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  transform-origin: 0 0;
+  forced-color-adjust: none;
+  color-scheme: only light;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.rh-pdf-sheets .textLayer :is(span, br) {
+  position: absolute;
+  white-space: pre;
+  color: transparent;
+  cursor: text;
+  transform-origin: 0 0;
+}
+
+.rh-pdf-sheets .textLayer > :not(.markedContent),
+.rh-pdf-sheets .textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  font-size: calc(var(--text-scale-factor) * var(--font-height, 0));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(calc(1 / var(--min-font-size)));
+}
+
+.rh-pdf-sheets .textLayer .markedContent { display: contents; }
+.rh-pdf-sheets .textLayer ::selection { background: rgb(65 139 255 / 32%); }
+.rh-pdf-sheets .textLayer br::selection { background: transparent; }
+
+.rh-pdf-sheets .textLayer .endOfContent {
+  position: absolute;
+  inset: 100% 0 0;
+  user-select: none;
+}
+
+.rh-pdf-sheets .textLayer.selecting .endOfContent { top: 0; }
+
+.rh-pdf-sheets .annotationLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+.rh-pdf-sheets .annotationLayer .linkAnnotation {
+  position: absolute;
+  box-sizing: border-box;
+  transform-origin: 0 0;
+  pointer-events: auto;
+}
+
+.rh-pdf-sheets .linkAnnotation > a { position: absolute; inset: 0; }
+.rh-pdf-sheets .linkAnnotation > a:is(:hover, :focus-visible) { background: rgb(65 139 255 / 20%); }
+.rh-pdf-sheets .annotationLayer section:not(.linkAnnotation),
+.rh-pdf-sheets .annotationLayer .overlaidText { display: none; }
+.rh-pdf-sheets .annotationLayer svg.quadrilateralsContainer { position: absolute; width: 0; height: 0; }
+.rh-pdf-sheets .textLayer.selecting ~ .annotationLayer .linkAnnotation { pointer-events: none; }
+
+.rh-pdf-sheets [data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+.rh-pdf-sheets [data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
+.rh-pdf-sheets [data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
+
+.rh-pdf-surface #hiddenCopyElement,
+.rh-pdf-surface .hiddenCanvasElement { display: none; }
+
+.rh-pdf-status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  background: #e9ebed;
+  color: #394554;
+  text-align: center;
+  font-size: 14px;
+}
+
+.rh-pdf-status button {
+  cursor: pointer;
+  border: 1px solid #b2bcc7;
+  background: #fff;
+  color: #23354b;
+  border-radius: 6px;
+  padding: 6px 12px;
+}

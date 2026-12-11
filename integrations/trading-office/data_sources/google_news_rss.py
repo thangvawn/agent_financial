@@ -1,7 +1,7 @@
 """Dated, attributed headlines for the Office get_news fallback."""
+import re
 from datetime import UTC, date, datetime, timedelta
 from email.utils import parsedate_to_datetime
-import re
 from urllib.error import URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
@@ -10,8 +10,9 @@ from xml.etree import ElementTree
 from tradingagents.dataflows.config import get_config
 from tradingagents.dataflows.errors import VendorUnavailableError
 from tradingagents.dataflows.symbols import normalize_symbol
+from tradingagents.dataflows.vendors.northstar_news import vn_names
+from tradingagents.dataflows.vendors.vn_news_identity import issuer_matcher, vn_code
 from tradingagents.dataflows.vendors.yahoo.news_format import format_articles
-
 
 # Use distinctive asset names when they are known. A bare short stock symbol
 # such as A, IT or ON is too ambiguous to establish headline relevance.
@@ -27,9 +28,15 @@ def get_dated_headlines(ticker: str, start_date: str, end_date: str) -> str:
         raise ValueError("start_date must be on or before end_date")
     alias = ASSET_SEARCH_NAMES.get(symbol)
     term = f'"{alias}"' if alias else f'"{symbol}" stock'
+    code = vn_code(symbol)
+    locale = {"hl": "en-US", "gl": "US", "ceid": "US:en"}
+    if code:
+        names = vn_names(symbol)
+        term = "(" + " OR ".join(f'"{n}"' for n in (*names, f"cổ phiếu {code}")) + ")"
+        locale = {"hl": "vi", "gl": "VN", "ceid": "VN:vi"}
     # Search operators only select candidates. Each item's UTC date is checked below.
     query = f"{term} after:{start - timedelta(days=1)} before:{end + timedelta(days=1)}"
-    params = urlencode({"q": query, "hl": "en-US", "gl": "US", "ceid": "US:en"})
+    params = urlencode({"q": query, **locale})
     req = Request("https://news.google.com/rss/search?" + params,
                   headers={"User-Agent": "NorthstarOffice/1.0", "Accept": "application/rss+xml"})
     try:
@@ -49,13 +56,13 @@ def get_dated_headlines(ticker: str, start_date: str, end_date: str) -> str:
         pattern += rf"|(?<![\w.-]){quoted}(?![\w.-])"
     if alias:
         pattern += rf"|(?<![\w.-]){re.escape(alias)}(?![\w.-])"
-    relevant = re.compile(pattern, re.I)
+    relevant = issuer_matcher(code, names, domestic_press=True) if code else re.compile(pattern, re.I).search
     now = datetime.now(UTC)
     articles, seen = [], set()
     for item in channel.findall("item"):
         title, publisher, link = ((item.findtext(field) or "").strip() for field in ("title", "source", "link"))
         headline = title.removesuffix(" - " + publisher).strip()
-        if not publisher or not headline or not relevant.search(headline):
+        if not publisher or not headline or not relevant(headline):
             continue
         try:
             published = parsedate_to_datetime(item.findtext("pubDate") or "")

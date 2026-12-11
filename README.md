@@ -440,6 +440,10 @@ Người khác clone về chỉ cần làm theo [Cách 1](#cách-1--docker-khuy�
 
 ---
 
+## Learn Hub — Research Hub
+
+Research Hub, Trading Office và bước tạo giả thuyết AutoQuant mặc định dùng gateway local cổng 11500. Các chatbot, kể cả Quant Copilot, dùng khóa API của backend trong `.env`. Tài khoản có thể chuyển sang khóa cá nhân qua **Khóa API cá nhân → Kích hoạt**. Thêm paper từ PDF hoặc arXiv để dịch và đọc song song trong thư viện riêng. [Cài đặt worker Rosettex, cấu hình AI và chạy kiểm thử](integrations/research-hub/README.md).
+
 ## Learn Hub — file media local (tùy chọn)
 
 Đặt file thử vào:

@@ -83,6 +83,9 @@ mcp_config.json
 .mcp.json
 skills-lock.json
 *.pdf
+!frontend/public/learning-assets/books/cfpb-your-money-your-goals.pdf
+!frontend/public/learning-assets/books/grinstead-snell-probability.pdf
+!frontend/public/learning-assets/books/sec-saving-and-investing.pdf
 *.rar
 *.zip
 *.tar.gz

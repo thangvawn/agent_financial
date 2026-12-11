@@ -10,47 +10,77 @@ export const studies = [
   {id:'macd',label:'MACD (12, 26, 9)', detail:'MACD, tín hiệu và histogram'},
 ]
 
-export function addStudy(chart, bars, id, token) {
-  const series = []
+function studyPlots(id, bars, token) {
+  const up = token('--pt-vol-up'), down = token('--pt-vol-down')
+  if (id === 'volume') return [{
+    title: 'KL', type: HistogramSeries, color: token('--pt-up'),
+    values: bars.map(b => b.volume), colors: bars.map(b => b.close >= b.open ? up : down),
+  }]
   const closes = bars.map(b => b.close)
-  const main = chart.panes()[0]
-  const lower = ['rsi','macd','volume'].includes(id) ? chart.addPane(true) : null
+  if (id === 'sma') return [{ title: 'SMA 20', color: '#529de3', values: sma(closes, 20) }]
+  if (id === 'ema') return [{ title: 'EMA 21', color: token('--pt-average'), values: ema(closes, 21) }]
+  if (id === 'rsi') return [{ title: 'RSI 14', color: '#ac82d6', values: rsi(closes, 14) }]
+  if (id === 'bb') {
+    const bands = indicator('bbands', [closes, [20], [2]])
+    return ['upper', 'middle', 'lower'].map(key => ({
+      title: key === 'middle' ? 'BB 20' : '', color: key === 'middle' ? '#a693de' : '#8d78c5',
+      values: bands.map(b => b[key]),
+    }))
+  }
+  const fast = ema(closes, 12), slow = ema(closes, 26)
+  const macd = fast.map((value, i) => value - slow[i]), signal = ema(macd, 9)
+  const hist = macd.map((value, i) => value - signal[i])
+  return [
+    { title: '', type: HistogramSeries, color: token('--pt-up'), values: hist, colors: hist.map(v => v >= 0 ? up : down) },
+    { title: 'MACD', color: '#579deb', values: macd },
+    { title: 'Tín hiệu', color: token('--pt-average'), values: signal },
+  ]
+}
+
+export function addStudy(chart, id, token) {
+  const lower = ['rsi', 'macd', 'volume'].includes(id) ? chart.addPane(true) : null
   if (lower) {
-    main.setStretchFactor(5)
+    chart.panes()[0].setStretchFactor(5)
     lower.setStretchFactor(1.35)
   }
-  const pane = lower?.paneIndex() ?? 0
-  function plot(values, title, color, type = LineSeries, barColors) {
-    const s = chart.addSeries(type, {
-      color, title, lineWidth:1, priceLineVisible:false, crosshairMarkerVisible:false,
-      priceFormat:id==='volume' ? {type:'volume'} : {type:'custom',minMove:lower ? .01 : 1,formatter:n=>n.toLocaleString('vi-VN',{maximumFractionDigits:lower ? 2 : 0})},
-    },pane)
-    s.setData(bars.map((b,i) => Number.isFinite(values[i])
-      ? {time:b.time,value:values[i],...(barColors && {color:barColors[i]})} : {time:b.time}))
-    series.push(s)
-    return s
+  const series = [], levels = []
+  let previousBars, previousTheme, previousCount = 0, plots
+  function sync(bars, count, theme) {
+    // All built-in studies are causal. Cache their values once per feed, and
+    // publish only samples at or before the cursor to the chart's time scale.
+    const refresh = previousBars !== bars || previousTheme !== theme
+    if (!refresh && previousCount === count) return
+    if (refresh) plots = studyPlots(id, bars, token)
+    plots.forEach(({ title, color, type = LineSeries, values, colors }, index) => {
+      if (!series[index]) {
+        series[index] = chart.addSeries(type, {
+          title, color, lineWidth: 1, priceLineVisible: false, crosshairMarkerVisible: false,
+          priceFormat: id === 'volume' ? { type: 'volume' } : {
+            type: 'custom', minMove: lower ? .01 : 1,
+            formatter: n => n.toLocaleString('vi-VN', { maximumFractionDigits: lower ? 2 : 0 }),
+          },
+        }, lower?.paneIndex() ?? 0)
+        if (id === 'rsi') {
+          for (const price of [30, 70]) levels.push(series[index].createPriceLine({
+            price, color: token('--pt-muted'), lineStyle: 2, lineWidth: 1, axisLabelVisible: false,
+          }))
+        }
+      } else if (previousTheme !== theme) {
+        series[index].applyOptions({ color })
+        for (const level of levels) level.applyOptions({ color: token('--pt-muted') })
+      }
+      const point = (i) => Number.isFinite(values[i])
+        ? { time: bars[i].time, value: values[i], ...(colors && { color: colors[i] }) }
+        : { time: bars[i].time }
+      if (!refresh && count === previousCount + 1) series[index].update(point(count - 1))
+      else series[index].setData(Array.from({ length: count }, (_, i) => point(i)))
+    })
+    previousBars = bars
+    previousTheme = theme
+    previousCount = count
   }
-  if (id==='volume') {
-    plot(bars.map(b=>b.volume),'KL',token('--pt-up'),HistogramSeries,bars.map(b=>token(b.close>=b.open?'--pt-vol-up':'--pt-vol-down')))
-  } else if (id==='sma' || id==='ema') {
-    const isSma = id==='sma'
-    plot(isSma ? sma(closes,20) : ema(closes,21),isSma?'SMA 20':'EMA 21',isSma?'#529de3':token('--pt-average'))
-  } else if (id==='bb') {
-    const bands = indicator('bbands',[closes,[20],[2]])
-    for (const key of ['upper','middle','lower']) plot(bands.map(b=>b[key]),key==='middle'?'BB 20':'',key==='middle'?'#a693de':'#8d78c5')
-  } else if (id==='rsi') {
-    const line = plot(rsi(closes,14),'RSI 14','#ac82d6')
-    for (const price of [30,70]) line.createPriceLine({price,color:token('--pt-muted'),lineStyle:2,lineWidth:1,axisLabelVisible:false})
-  } else if (id==='macd') {
-    const fast=ema(closes,12), slow=ema(closes,26)
-    const macd=fast.map((value,i)=>value-slow[i]), signal=ema(macd,9)
-    const hist=macd.map((value,i)=>value-signal[i])
-    plot(hist,'',token('--pt-up'),HistogramSeries,hist.map(v=>token(v>=0?'--pt-vol-up':'--pt-vol-down')))
-    plot(macd,'MACD','#579deb')
-    plot(signal,'Tín hiệu',token('--pt-average'))
-  }
-  return () => {
-    for (const s of series) chart.removeSeries(s)
+  return { sync, remove() {
+    for (const item of series) chart.removeSeries(item)
     if (lower) chart.removePane(lower.paneIndex())
-  }
+  } }
 }

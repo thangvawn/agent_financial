@@ -1,0 +1,25 @@
+Full-text PDF editions in the Northstar Learn Hub
+
+Saving and Investing: A Roadmap to Your Financial Security Through Saving and Investing
+U.S. Securities and Exchange Commission, Office of Investor Education and Advocacy.
+SEC Pub. 009 (06/11), June 2011. Unmodified English PDF (32 pages).
+Source: https://www.govinfo.gov/app/details/GOVPUB-SE-PURL-gpo28779
+PDF: https://www.govinfo.gov/content/pkg/GOVPUB-SE-PURL-gpo28779/pdf/GOVPUB-SE-PURL-gpo28779.pdf
+U.S. government publication. GovInfo use policy: https://www.govinfo.gov/about/policies#copyright
+
+Your Money, Your Goals: A Financial Empowerment Toolkit
+Consumer Financial Protection Bureau, June 2020.
+Unmodified English toolkit. CFPB-authored material is in the public domain.
+The Bureau's credit, notices, and any third-party marks remain with the original.
+Publisher: https://www.consumerfinance.gov/consumer-tools/educator-tools/your-money-your-goals/toolkit/
+PDF: https://files.consumerfinance.gov/f/documents/cfpb_your-money-your-goals_financial-empowerment_toolkit.pdf
+Use policy: https://www.consumerfinance.gov/privacy/website-privacy-policy/
+
+Grinstead and Snell's Introduction to Probability
+Charles M. Grinstead and J. Laurie Snell. The CHANCE Project version, 4 July 2006.
+Copyright (C) 2006 Peter G. Doyle. Based on Introduction to Probability, 2nd edition,
+Copyright (C) 2003 Charles M. Grinstead and J. Laurie Snell.
+Unmodified English PDF, distributed under the GNU Free Documentation License.
+License: GFDL-1.2.txt (included alongside this notice).
+Publisher-hosted copy: https://math.dartmouth.edu/~prob/prob/prob.pdf
+Transparent source (TeX, figures): https://math.dartmouth.edu/~prob/prob/prob.tar.gz

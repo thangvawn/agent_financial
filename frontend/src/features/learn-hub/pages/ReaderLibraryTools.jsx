@@ -33,16 +33,18 @@ export default function ReaderLibraryTools({ item, book, busy, error, onRetry, o
     finally { setSaving(false) }
   }
 
-  const totalPages = item?.page_count || 0
+  const source = resolveBookSource(book)
+  const unpaginatedNotes = source.contentRole === 'notes' && source.kind !== 'pdf'
+  const totalPages = unpaginatedNotes ? 0 : item?.page_count || 0
   const savedPage = item?.current_page || 1
   const progress = totalPages ? Math.min(100, Math.round((savedPage / totalPages) * 100)) : 0
 
   return (
     <div className={`pl-reading-tools${expanded ? ' is-expanded' : ''}`}
       onKeyDown={(e) => { if (e.key === 'Escape' && expanded) setExpanded(false) }}>
-      <button type="button" className="br-reading-toggle br-btn br-btn--ghost" aria-label="Vị trí đọc"
+      <button type="button" className="br-reading-toggle br-btn br-btn--ghost" aria-label={unpaginatedNotes ? 'Trạng thái đọc' : 'Vị trí đọc'}
         aria-expanded={expanded} aria-controls={fieldsId} onClick={() => setExpanded((v) => !v)}>
-        <Bookmark size={14} /><span>Trang {savedPage}{totalPages ? `/${totalPages}` : ''}</span><ChevronDown size={13} />
+        <Bookmark size={14} /><span>{unpaginatedNotes ? 'Trạng thái đọc' : `Trang ${savedPage}${totalPages ? '/' + totalPages : ''}`}</span><ChevronDown size={13} />
       </button>
 
       {expanded && (
@@ -53,13 +55,13 @@ export default function ReaderLibraryTools({ item, book, busy, error, onRetry, o
               {Object.entries(READING_STATUSES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>
-          <form onSubmit={(e) => { e.preventDefault(); save({ current_page: Number(page) }) }}>
+          {!unpaginatedNotes && <form onSubmit={(e) => { e.preventDefault(); save({ current_page: Number(page) }) }}>
             <label>Trang
               <input aria-label="Trang đang đọc" type="number" min="1" max={totalPages || 10000} required value={page}
                 onChange={(e) => setPage(e.target.value)} disabled={!item || saving} />
             </label>
             <button className="br-btn br-btn--solid" disabled={!item || busy || saving}>Lưu vị trí</button>
-          </form>
+          </form>}
           {totalPages > 0 && (
             <div className="br-reading-progress">
               <div role="progressbar" aria-label="Vị trí đã lưu" aria-valuemin={0} aria-valuemax={totalPages} aria-valuenow={savedPage}>

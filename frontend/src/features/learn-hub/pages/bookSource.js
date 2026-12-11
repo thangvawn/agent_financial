@@ -1,5 +1,5 @@
 const PROXY_HOSTS = ['archive.org','openstax.org','gutenberg.org','arxiv.org','openlibrary.org','wikipedia.org','wikimedia.org','cloudfront.net','gutenberg.net.au']
-export const isPrivateLibraryUrl = value => typeof value === 'string' && /^\/api\/v1\/public\/learning\/library\/items\/[a-f0-9]{32}\/file\.pdf$/.test(value)
+export const isPrivateLibraryUrl = value => typeof value === 'string' && /^\/api\/v1\/public\/learning\/(?:library\/items\/[a-f0-9]{32}\/file|research\/papers\/[a-f0-9]{32}\/files\/(?:original|translated))\.pdf$/.test(value)
 export function safeBookUrl(value) {
   if (typeof value !== 'string' || !value.trim() || value.trim().startsWith('//')) return ''
   try {
@@ -22,12 +22,13 @@ function typeOfUrl(url) {
 }
 export function resolveBookSource(book = {}) {
   const candidates=[book.pdf_url,book.download_url,book.url].map(safeBookUrl).filter(Boolean)
-  const primary=candidates.find(url=>['pdf','html','text'].includes(typeOfUrl(url))) || candidates[0] || ''
+  const primary=candidates.find(url=>typeOfUrl(url)==='pdf') || candidates.find(url=>['html','text'].includes(typeOfUrl(url))) || candidates[0] || ''
   if (!primary) return {kind:'link',sourceUrl:'',viewUrl:'',openUrl:'',contentRole:'reference',isRemote:false,isLocalAsset:false}
   const parsed=new URL(primary,'https://northstar.local')
   const isPrivate=isPrivateLibraryUrl(primary)
   const isLocalAsset=primary.startsWith('/learning-assets/books/')
-  const allowed=isPrivate || isLocalAsset || PROXY_HOSTS.some(host=>parsed.hostname===host || parsed.hostname.endsWith(`.${host}`))
+  const journalPdf=/^https:\/\/joss\.theoj\.org\/papers\/10\.21105\/joss\.\d{5}\.pdf$/.test(primary)
+  const allowed=isPrivate || isLocalAsset || journalPdf || PROXY_HOSTS.some(host=>parsed.hostname===host || parsed.hostname.endsWith(`.${host}`))
   const archiveMatch=['archive.org','www.archive.org'].includes(parsed.hostname) && parsed.pathname.match(/^\/(?:details|download|embed)\/([a-zA-Z0-9_.-]+)(?:\/|$)/)
   const archiveId=archiveMatch ? archiveMatch[1] : null
   const sourceUrl=archiveId ? `https://archive.org/details/${archiveId}` : primary

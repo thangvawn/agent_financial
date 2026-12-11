@@ -157,3 +157,93 @@ def test_x_official_search_uses_bearer_and_discards_unattributed_posts(vendors, 
     with run_config({"twitter_source": "x"}):
         result = twitter_reach.fetch_twitter_posts("BTC-USD", start_date=start, end_date=end)
     assert "https://x.com/sample/status/101" in result and "unknown author" not in result
+
+
+def test_local_news_precedes_external_sources_and_obeys_both_dates(vendors, monkeypatch):
+    google, _, _ = vendors
+    from tradingagents.agents.tools import get_news
+    from tradingagents.dataflows.config import run_config
+
+    def article(title, published, known):
+        return {"title": title, "publisher": "Economic Daily", "link": f"https://press.example/{published}",
+                "published": f"2024-11-{published}T12:00:00+00:00",
+                "known": f"2024-11-{known}T13:00:00+00:00"}
+
+    snapshot = {"ticker": "FPT.VN", "names": ["Tập đoàn FPT"], "start": "2024-11-01", "end": "2024-11-30",
+                "articles": [article("FPT published after cutoff", 26, 26), article("FPT confirmed", 25, 25),
+                             article("FPT learned after cutoff", 24, 26), article("FPT before window", 20, 20)]}
+    monkeypatch.setattr(google, "urlopen", lambda *a, **kw: pytest.fail("unexpected RSS request"))
+    with run_config({"public_news": snapshot, "tool_vendors": {"get_news": "northstar,google_news_rss"}}):
+        result = get_news.func("FPT.VN", "2024-11-21", "2024-11-25")
+    assert "Northstar" in result and "FPT confirmed (source: Economic Daily)" in result
+    assert "2024-11-25T12:00:00+00:00" in result and "https://press.example/25" in result
+    assert result.count("### ") == 1
+
+
+def test_empty_local_sample_falls_back_to_vietnamese_issuer_rss(vendors, monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+    from xml.etree import ElementTree as ET
+    from tradingagents.agents.tools import get_news
+    from tradingagents.dataflows.config import run_config
+
+    google, _, _ = vendors
+    snapshot = {"ticker": "FPT.VN", "names": ["Tập đoàn FPT"], "start": "2024-11-01", "end": "2024-11-30",
+                "articles": []}
+    channel = ET.Element("channel")
+    feed = ET.Element("rss")
+    feed.append(channel)
+    for day, title in [(21, "Tập đoàn FPT công bố doanh thu"), (25, "Cổ phiếu FPT tăng"),
+                       (22, "FPT Retail mở cửa hàng"), (23, "Viễn thông FPT báo lãi"),
+                       (24, "Doanh nghiệp khác công bố doanh thu"), (26, "Tập đoàn FPT ngoài kỳ")]:
+        item = ET.SubElement(channel, "item")
+        for tag, value in {"title": title, "source": "Báo Đầu tư", "link": f"https://press.example/{day}",
+                           "pubDate": f"{day} Nov 2024 12:00:00 GMT"}.items():
+            ET.SubElement(item, tag).text = value
+
+    requests = []
+
+    def fetch(req, timeout):
+        requests.append(urlsplit(req.full_url))
+        return BytesIO(ET.tostring(feed, encoding="utf-8"))
+
+    monkeypatch.setattr(google, "urlopen", fetch)
+    with run_config({"public_news": snapshot, "tool_vendors": {"get_news": "northstar,google_news_rss"}}):
+        result = get_news.func("FPT.VN", "2024-11-21", "2024-11-25")
+    request, = requests
+    assert request.hostname == "news.google.com"
+    query = parse_qs(request.query)
+    assert (query["hl"], query["gl"], query["ceid"]) == (["vi"], ["VN"], ["VN:vi"])
+    for term in ('"Tập đoàn FPT"', '"cổ phiếu FPT"', "after:2024-11-20", "before:2024-11-26"):
+        assert term in query["q"][0]
+    assert "Google News RSS" in result and result.count("### ") == 2
+    assert "Tập đoàn FPT công bố doanh thu (source: Báo Đầu tư)" in result
+    assert "Cổ phiếu FPT tăng (source: Báo Đầu tư)" in result
+
+
+def test_news_report_cites_only_returned_archive_rows(vendors):
+    from langchain_core.messages import ToolMessage
+    from tradingagents.agents.report_quality import guard_report
+    from tradingagents.agents.tools import get_news
+    from tradingagents.dataflows.config import run_config
+    from tradingagents.graph.analyst_execution import ANALYST_NODE_SPECS
+    known = "2024-11-25T12:00:00+00:00"
+    visible = {"title": "Issuer statement", "publisher": "Daily", "link": "https://press.example/1",
+               "published": known, "known": known}
+    snapshot = {"ticker": "FPT.VN", "names": [], "start": "2024-11-01", "end": "2024-11-30",
+                "articles": [visible, {**visible, "link": "https://press.example/2", "known": "2024-11-28"}]}
+    with run_config({"public_news": snapshot, "tool_vendors": {"get_news": "northstar"}}):
+        fetched = get_news.func("FPT.VN", "2024-11-21", "2024-11-25")
+        state = {"messages": [ToolMessage(fetched, name="get_news", tool_call_id="1")], "trade_date": "2024-11-25"}
+        guarded = guard_report(ANALYST_NODE_SPECS["news"], state, {"news_report": "The publisher reports earnings."})
+        assert visible["link"] in guarded["news_report"] and visible["title"] in guarded["news_report"]
+        assert "https://press.example/2" not in guarded["news_report"]
+
+
+def test_unreadable_archive_is_distinct_from_empty_archive(vendors):
+    from tradingagents.agents.evidence import data_status
+    from tradingagents.agents.tools import get_news
+    from tradingagents.dataflows.config import run_config
+    snapshot = {"ticker": "FPT.VN", "names": [], "start": "2024-11-01", "end": "2024-11-30",
+                "articles": [], "unavailable": True}
+    with run_config({"public_news": snapshot, "tool_vendors": {"get_news": "northstar"}}):
+        assert data_status(get_news.func("FPT.VN", "2024-11-21", "2024-11-25")) == "unavailable"

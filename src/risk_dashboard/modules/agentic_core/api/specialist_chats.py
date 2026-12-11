@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import re
 from typing import Any, Literal
 from uuid import UUID
 
@@ -13,7 +12,6 @@ from starlette.concurrency import run_in_threadpool
 
 from risk_dashboard.modules.auth.application.dependencies import resolve_principal
 from risk_dashboard.modules.auth.schemas.principal import AuthPrincipal
-from risk_dashboard.modules.pro_lab.application import quanta_market
 
 from ..application.quant_copilot_service import run_quant_copilot
 from ..application.specialist_context import LearnContext, MarketContext
@@ -92,26 +90,8 @@ def _validate_turn_context(agent: str, cid: UUID, req: NewTurn):
     return context, ident
 
 
-async def _run_quant_turn(context, prompt: str, history: list[dict[str, str]]):
+async def _run_quant_turn(context, history: list[dict[str, str]]):
     reply = await run_quant_copilot(context.model_dump(), history=history)
-    code = reply.get("suggested_dsl")
-    if code:
-        try:
-            if not isinstance(code, str) or len(code) > 20000:
-                raise ValueError("Mã chiến lược không hợp lệ.")
-            for signal in ("rsi", "ema"):
-                if re.search(rf"\b{signal}\b", prompt, re.I) and not re.search(
-                    rf"\b{signal}\s*\(", code, re.I
-                ):
-                    raise ValueError("Sai chỉ báo.")
-            await run_in_threadpool(quanta_market.calculate, {"mode": "validate", "code": code})
-        except (ValueError, RuntimeError):
-            reply = {k: reply[k] for k in ("source", "model") if k in reply}
-            reply.update(
-                mode="analysis",
-                answer="Mã đề xuất chưa vượt qua kiểm tra cú pháp hoặc chỉ báo yêu cầu. "
-                "Hãy nêu lại điều kiện vào và thoát lệnh.",
-            )
     return reply, f"{context.ticker} · {context.interval}"
 
 
@@ -153,7 +133,7 @@ async def send(cid: UUID, req: NewTurn, ws: ChatSpace = Depends(space)):
     if existing:
         return existing
     if ws.agent == "quant":
-        reply, subject = await _run_quant_turn(context, req.prompt, history)
+        reply, subject = await _run_quant_turn(context, history)
     else:
         reply, subject = await domain_reply(ws.agent, req.prompt, context, history, owner=ws.owner)
     return await run_in_threadpool(checked, ws.append, *ident, req.prompt, reply, subject)
@@ -169,7 +149,7 @@ async def send_stream(cid: UUID, req: NewTurn, ws: ChatSpace = Depends(space)):
             yield _sse("done", existing)
             return
         if ws.agent == "quant":
-            reply, subject = await _run_quant_turn(context, req.prompt, history)
+            reply, subject = await _run_quant_turn(context, history)
             saved = await run_in_threadpool(
                 checked, ws.append, *ident, req.prompt, reply, subject
             )

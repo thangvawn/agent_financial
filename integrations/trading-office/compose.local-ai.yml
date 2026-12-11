@@ -1,0 +1,15 @@
+# Optional Docker Desktop local development, merged after the base and dev Compose files.
+services:
+  app:
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    environment:
+      NORTHSTAR_LOCAL_AI_URL: http://host.docker.internal:11500/v1
+      NORTHSTAR_LOCAL_AI_TOKEN_FILE: /run/secrets/northstar-local-gateway
+    volumes:
+      - type: bind
+        source: ${NORTHSTAR_LOCAL_AI_TOKEN_FILE:-${HOME}/.config/northstar/local-gateway.token}
+        target: /run/secrets/northstar-local-gateway
+        read_only: true
+        bind:
+          create_host_path: false

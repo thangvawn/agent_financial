@@ -1,5 +1,19 @@
 # Project memory
 
+- [Simulation Lab đối chiếu Vela, giữ zoom khi Replay và chỉnh chuyển động, hiển thị biểu đồ](sessions/2026-12-11-simulation-vela.md)
+
+- [Khôi phục bản đồ thị trường trước giờ mở cửa, tách bảng tham chiếu SSI và bảng đã khớp lệnh](sessions/2026-12-11-market-before-open.md)
+
+- [Bố cục cá nhân trong Paper Trading và Quanta Studio, tách Quant và kéo chỉnh biểu đồ sau backtest](sessions/2026-12-11-simulation-layout.md)
+
+- [Research Hub toàn cửa sổ, đọc đối chiếu PDF trên desktop và bản dịch trên màn hình hẹp](sessions/2026-12-11-research-reader.md)
+
+- [Kho paper tài chính và luồng dịch trực tiếp từ Bài nghiên cứu](sessions/2026-12-11-catalog-research.md)
+
+- [AutoQuant theo cơ chế thị trường, ngân sách rủi ro và xác thực sau chi phí](sessions/2026-12-10-autoquant-mechanisms.md)
+
+- [Gateway local cho Research Hub, Trading Office và AutoQuant; dịch PDF, kiểm định và bật/tắt khóa riêng theo tài khoản](sessions/2026-12-10-research-hub.md)
+
 - [Tối ưu dòng tin News, đo tải trang và thử bộ lọc, đọc bài trên desktop/mobile local](sessions/2026-12-07-news-optimization.md)
 
 - [Khôi phục Trading Office trên localhost, đã chạy phiên live 54 sự kiện và kiểm tra tự kết nối lại](sessions/2026-12-07-trading-office-local.md)

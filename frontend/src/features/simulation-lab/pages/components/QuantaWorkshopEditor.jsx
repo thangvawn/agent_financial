@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Check, Code2, Copy } from 'lucide-react'
 import { QUANTA_STRATEGY_PRESETS } from '../../content/quantaStrategyPresets'
 
-export default function QuantaWorkshopEditor({ code, onChange, onApplyPreset, onRunBacktest }) {
+export default function QuantaWorkshopEditor({ code, onChange, onApplyPreset, onRunBacktest, previewReady, previewError, hasFeed }) {
   const gutter = useRef(null)
   const [copied, setCopied] = useState(false)
   const lineCount = (code || '').split('\n').length
@@ -14,11 +14,8 @@ export default function QuantaWorkshopEditor({ code, onChange, onApplyPreset, on
     }).catch(() => {})
   }
 
-  const isSyntaxValid = Boolean(
-    code.includes('params:') &&
-    code.includes('detect:') &&
-    (code.includes('act:') || code.includes('score:'))
-  )
+  const statusLabel = !hasFeed ? 'Chờ dữ liệu' : previewError ? 'Lỗi xem trước' : previewReady ? 'Hợp lệ' : 'Đang kiểm tra…'
+  const statusClass = hasFeed && previewError ? 'is-warning' : previewReady ? 'is-valid' : ''
 
   return (
     <div className="simlab-editor-box">
@@ -26,8 +23,8 @@ export default function QuantaWorkshopEditor({ code, onChange, onApplyPreset, on
         <div className="simlab-editor-title">
           <Code2 size={14} />
           <span>Quanta DSL</span>
-          <span className={`simlab-status-badge ${isSyntaxValid ? 'is-valid' : 'is-warning'}`}>
-            {isSyntaxValid ? 'Hợp lệ' : 'Thiếu act/score'}
+          <span className={`simlab-status-badge ${statusClass}`} title={previewError || statusLabel}>
+            {statusLabel}
           </span>
         </div>
 

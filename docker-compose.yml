@@ -25,13 +25,6 @@ services:
       context: .
       target: trading-office
     environment:
-      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
-      GOOGLE_API_KEY: "${GOOGLE_API_KEY:-${GEMINI_API_KEY:-}}"
-      ANTHROPIC_API_KEY: "${OFFICE_ANTHROPIC_API_KEY:-}"
-      DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
-      OPENAI_MODEL: "${OPENAI_MODEL:-gpt-6-luna}"
-      OFFICE_QUICK_MODEL: "${OFFICE_QUICK_MODEL:-}"
-      OFFICE_DEEP_MODEL: "${OFFICE_DEEP_MODEL:-}"
       X_BEARER_TOKEN: "${X_BEARER_TOKEN:-}"
       TRADINGAGENTS_TWITTER_SOURCE: "${TRADINGAGENTS_TWITTER_SOURCE:-}"
       REDDIT_CLIENT_ID: "${REDDIT_CLIENT_ID:-}"
@@ -39,6 +32,7 @@ services:
       OFFICE_ENABLE_REDDIT_RSS: "${OFFICE_ENABLE_REDDIT_RSS:-0}"
       REDDIT_USER_AGENT: "${REDDIT_USER_AGENT:-}"
       FRED_API_KEY: "${FRED_API_KEY:-}"
+      NORTHSTAR_OFFICE_MODEL_BRIDGE_URL: http://app:8000/api/v1/public/simulation/office/llm/v1
       TRADINGAGENTS_OUTPUT_LANGUAGE: Vietnamese
     volumes:
       - office-socket:/run/northstar-office

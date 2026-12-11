@@ -36,7 +36,6 @@
 .studio-line-key .studio-exits { color: var(--pt-down); }
 .pt-studio .pt-legend, .studio-result-summary { font-variant-numeric: tabular-nums; }
 
-.pt-studio .studio-editor-side { width: clamp(320px, 28vw, 440px); }
 .studio-side-tabs { display: flex; gap: 3px; padding: 5px 8px; border-bottom: 1px solid var(--pt-rule); }
 .pt-studio .studio-side-tabs button { padding: 4px 9px; font-size: 12px; color: var(--pt-muted); }
 .pt-studio .studio-side-tabs button[aria-pressed=true] { background: var(--pt-control); color: var(--pt-ink); }
@@ -57,7 +56,6 @@
 .pt-studio .tearsheet-grid { min-width: 0; }
 
 @media (max-width: 760px) {
-  .pt-studio .studio-editor-side { width: 100%; }
   .pt-studio .studio-report { height: var(--pt-sheet); }
   .pt-studio .studio-summary { min-height: 30px; gap: 3px; padding-inline: 4px; }
   .studio-result-summary span, .studio-result-summary small { display: none; }

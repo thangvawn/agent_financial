@@ -1,11 +1,24 @@
 import { ema as emaSeries, rsi as rsiSeries } from '../utils/quantaIndicators.js'
+import { explicitCrossStrategy, quantRuleIntent } from '../utils/quantaChatRules.js'
 import { compileStrategy } from '../utils/quantaStrategy.js'
 import { DEFAULT_RULES, visualBacktestCode } from '../utils/quantaVisualBacktest.js'
 import { authenticatedFetch } from '../../auth/services/sessionClient.js'
 
 /** Calls backend Quant Copilot AI agent and falls back gracefully to deterministic local insight if offline. */
-export function quantContext(payload) {
-  const bars = (payload.bars || []).slice(-60).map((b) => ({
+function emaPrefix(prompt, allBars) {
+  if (allBars.length <= 260 || !/\bema(?=\b|\d)/i.test(prompt)) return null
+  const expressions = [...prompt.matchAll(/\bema\s*\(?\s*(\d+(?:(?:\s*[/,&]\s*|\s+(?:và|and)\s+)\d+)*)/gi)]
+  const periods = [...new Set(expressions.flatMap(m => m[1].match(/\d+/g).map(Number)))].slice(0, 6)
+    .filter(n => n > 0 && n <= 2000)
+  if (!periods.length) return null
+  const prefix = allBars.slice(0, -260).map(b => b.close).filter(Number.isFinite)
+  if (!prefix.length) return null
+  return { close_count:prefix.length, seeds:Object.fromEntries(periods.map(n => [n, emaSeries(prefix, n).at(-1)])) }
+}
+
+export function quantContext(payload, prompt = payload.prompt || '') {
+  const bars = (payload.bars || []).slice(-260).map((b) => ({
+    time: b.time,
     open: b.open,
     high: b.high,
     low: b.low,
@@ -13,18 +26,20 @@ export function quantContext(payload) {
     volume: b.volume,
   }))
 
-  return {...payload,bars}
+  const prefix = (!payload.action_type || payload.action_type === 'analyze') && emaPrefix(prompt, payload.bars || [])
+  return {...payload, bars, ...(prefix ? {ema_prefix:prefix} : {})}
 }
 
 export async function askQuantCopilot(sessionId, payload) {
-  const {bars:compactBars}=quantContext(payload)
+  const context=quantContext(payload)
+  const compactBars=context.bars
   try {
     const res = await authenticatedFetch(
       '/api/v1/public/agentic/quant-copilot',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...payload, bars: compactBars }),
+        body: JSON.stringify(context),
       },
       sessionId
     )
@@ -50,15 +65,23 @@ export async function askQuantCopilot(sessionId, payload) {
     // Fallback below keeps assistant usable even if network drops
   }
 
-  return buildOfflineFallback(payload, compactBars)
+  return buildOfflineFallback(payload, payload.bars || [])
 }
 
 export function buildOfflineFallback({ ticker, prompt = '', position, action_type: actionType }, bars) {
   const last = bars.at(-1)
   if (actionType === 'optimize') return { source:'quant_local', answer:'Cần kết nối model để sửa chiến lược hiện tại. Bạn có thể chạy nguyên bản trong Studio.' }
-  if (actionType === 'strategy' || ((!actionType || actionType === 'analyze') && /(?:^|\s)(?:viết|tạo|sinh|lập|write|generate|create)\s+(?:(?:một|a|an)\s+)?(?:chiến lược|strategy|dsl|code)\b/i.test(prompt))) {
-    const rsi = /rsi|quá bán/i.test(prompt), ema = /ema/i.test(prompt)
-    if (rsi === ema) return {source:'quant_local', answer:'Mẫu ngoại tuyến hỗ trợ riêng RSI và EMA. Yêu cầu này cần model hoặc một quy tắc cụ thể hơn.'}
+  if (actionType === 'strategy' || ((!actionType || actionType === 'analyze') && quantRuleIntent(prompt))) {
+    const exactRule = explicitCrossStrategy(prompt)
+    if (exactRule) return { source: 'quant_local', ...exactRule }
+
+    // A preset is appropriate only when the user asked for the unqualified template.
+    const preset = prompt.trim().match(/^(?:(?:viết|tạo|sinh|lập|write|generate|create)\s+(?:(?:một|a|an)\s+)?(?:chiến lược|strategy|dsl|code)\s+)?(rsi|ema)[.!]?$/i)
+    if (!preset) return {
+      source: 'quant_local', mode: 'analysis', suggested_dsl: null, suggested_order: null,
+      answer: 'Chế độ ngoại tuyến chưa chuyển được đầy đủ điều kiện này thành mã. Hãy nêu riêng quy tắc mua và bán, hoặc thử lại khi có kết nối.',
+    }
+    const rsi = preset[1].toLowerCase() === 'rsi'
     return {
       source:'quant_local', mode:'strategy',
       answer:`Mẫu ${rsi ? 'RSI quá bán / quá mua' : 'giao cắt EMA'} cho ${ticker}. Kiểm tra các ngưỡng mẫu trước khi chạy.`,

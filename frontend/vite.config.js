@@ -1,9 +1,35 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { viteStaticCopy } from 'vite-plugin-static-copy'
+import { version as pdfjsVersion } from 'pdfjs-dist/package.json'
+
+const pdfAssets = 'assets/pdfjs-' + pdfjsVersion
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    viteStaticCopy({
+      targets: [
+        {
+          src: [
+            'node_modules/pdfjs-dist/legacy/build/pdf.min.mjs',
+            'node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs',
+            'node_modules/pdfjs-dist/legacy/web/pdf_viewer.mjs',
+            'node_modules/pdfjs-dist/LICENSE',
+          ],
+          dest: pdfAssets,
+          rename: { stripBase: true },
+        },
+        ...['cmaps', 'standard_fonts', 'wasm', 'iccs'].map((directory) => ({
+          src: 'node_modules/pdfjs-dist/' + directory + '/*',
+          dest: pdfAssets + '/' + directory,
+          rename: { stripBase: true },
+        })),
+      ],
+    }),
+  ],
   base: '/',
   build: {
     target: 'es2020',

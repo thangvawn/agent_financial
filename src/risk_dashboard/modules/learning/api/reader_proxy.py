@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import ipaddress
 import json
 import re
-import socket
 from datetime import datetime, timezone
 from time import monotonic
 from urllib.parse import quote, unquote, urljoin, urlparse
@@ -11,6 +9,8 @@ from urllib.parse import quote, unquote, urljoin, urlparse
 import httpx
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
+
+from risk_dashboard.modules.learning.infrastructure.public_hosts import public_addresses as _assert_public_host
 
 router = APIRouter(tags=["Learning"])
 _ALLOWED_HOST_SUFFIXES = (
@@ -32,36 +32,6 @@ def _host_allowed(hostname: str) -> bool:
     return bool(host) and any(host == s or host.endswith(f".{s}") for s in _ALLOWED_HOST_SUFFIXES)
 
 
-def _parse_ip(raw_ip: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
-    cleaned = raw_ip.split("%", 1)[0].strip()
-    if not cleaned:
-        return None
-    try:
-        return ipaddress.ip_address(cleaned)
-    except ValueError:
-        return None
-
-
-def _assert_public_host(hostname: str) -> list[str]:
-    try:
-        infos = socket.getaddrinfo(hostname, None)
-    except socket.gaierror as exc:
-        raise HTTPException(502, "Chưa kết nối được nguồn tài liệu.") from exc
-    if not infos:
-        raise HTTPException(502, "Chưa kết nối được nguồn tài liệu.")
-    ips: list[str] = []
-    for info in infos:
-        parsed_ip = _parse_ip(info[4][0])
-        if parsed_ip is None or not parsed_ip.is_global:
-            raise HTTPException(400, "Host nguồn không được phép.")
-        ip_str = str(parsed_ip)
-        if ip_str not in ips:
-            ips.append(ip_str)
-    if not ips:
-        raise HTTPException(400, "Host nguồn không được phép.")
-    return ips
-
-
 def _validate_remote_url(url: str) -> str:
     parsed = urlparse(url)
     try:
@@ -73,7 +43,12 @@ def _validate_remote_url(url: str) -> str:
     mirror_file = (parsed.scheme == "https" and parsed.hostname == "mirrors.xmission.com"
                    and re.fullmatch(r"/gutenberg/(?:[0-9]/)+[0-9]+/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.pdf", parsed.path)
                    and not parsed.query and not parsed.fragment)
-    if not (mirror_file or _host_allowed(parsed.hostname or "")):
+    journal_pdf = (
+        parsed.scheme == "https" and parsed.hostname == "joss.theoj.org"
+        and not parsed.query and not parsed.fragment
+        and re.fullmatch(r"/papers/10\.21105/joss\.\d{5}\.pdf", parsed.path)
+    )
+    if not (mirror_file or journal_pdf or _host_allowed(parsed.hostname or "")):
         raise HTTPException(400, "Nguồn sách ngoài danh mục cho phép.")
     _assert_public_host(parsed.hostname or "")
     return url

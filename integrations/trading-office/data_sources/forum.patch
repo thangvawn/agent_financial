@@ -1,0 +1,39 @@
+--- a/tradingagents/agents/analysts/sentiment_analyst.py
++++ b/tradingagents/agents/analysts/sentiment_analyst.py
+@@ -13,6 +13,8 @@
+ from tradingagents.dataflows.config import get_config
+ from tradingagents.dataflows.vendors.northstar_news import archive_references
+ from tradingagents.dataflows.symbols import normalize_symbol
++from tradingagents.dataflows.vendors.f247 import f247_comments, f247_attribution
++from tradingagents.dataflows.vendors.vn_news_identity import vn_code
+ from tradingagents.dataflows.vendors.public_sentiment import bitcoin_fear_greed, hacker_news_attribution, hacker_news_comments
+ from tradingagents.agents.post_screen import jev_screen
+ from tradingagents.agents.schemas import SentimentReport, render_sentiment_report
+@@ -59,6 +61,9 @@
+ 
+         observe("news", "Ticker news (provider identified in result)",
+                 lambda: get_news.func(ticker, start_date, end_date), tool="get_news")
++        if vn_code(normalize_symbol(ticker)):
++            observe("f247", "F247 · Vietnamese investor discussion forum",
++                    lambda: f247_comments(ticker, start_date, end_date))
+         observe("stocktwits", "StockTwits", lambda: fetch_stocktwits_messages(
+             ticker, limit=30, start_date=start_date, end_date=end_date, screen=screen), options={"limit": 30})
+         observe("hacker_news", "Hacker News via Algolia", lambda: hacker_news_comments(
+@@ -145,6 +150,9 @@
+                                       vi="vietnam" in cfg.get("output_language", "").lower())
+             if refs:
+                 report_text += "\n\n" + refs
++            discussion_refs = f247_attribution(sources.get("f247", {}).get("content", ""))
++            if discussion_refs:
++                report_text += "\n\n" + discussion_refs
+             if attribution:
+                 report_text += "\n\n" + attribution
+             if index_block and has_usable_data(index_block):
+@@ -181,6 +189,7 @@
+ 
+ ## Data sources
+ ### Ticker news — attribute each headline to the publisher or provider in the supplied data.
++### F247 (when supplied) — public replies on a Vietnamese securities forum. Paraphrase with attribution and cite the supplied reply links. Scope inference to these comments. Quoted prices are the poster's unverified claims. A participant's opinion is not market-wide investor consensus.
+ ### StockTwits messages — retail-trader social platform indexed by cashtag
+ ### Hacker News via Algolia — dated technology-community comments. Cite the HN item permalink for a quoted claim. Treat this sample as its own community, not a measure of trader positioning or X/Reddit sentiment.
+ ### Alternative.me Crypto Fear & Greed Index — Bitcoin-only daily market context on a 0–100 scale. Attribute any quoted index value to Alternative.me with its UTC observation date. Do not use it as the report's 0–10 score or as post sentiment.

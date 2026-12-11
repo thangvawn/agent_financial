@@ -1,0 +1,348 @@
+[
+  {
+    "title": "finreportr: Financial Data from U.S. Securities and Exchange Commission",
+    "authors": [
+      "Seward Lee"
+    ],
+    "published_at": "2016-12-05",
+    "abstract": "Bài viết trình bày cách dùng gói R finreportr để lấy dữ liệu XBRL từ hồ sơ 10-K trên EDGAR. Người đọc có thể chuyển bảng cân đối kế toán, báo cáo kết quả kinh doanh và báo cáo lưu chuyển tiền tệ thành các bảng dữ liệu để phân tích.",
+    "url": "https://joss.theoj.org/papers/10.21105/joss.00119",
+    "pdf_url": "https://joss.theoj.org/papers/10.21105/joss.00119.pdf",
+    "source": "joss",
+    "external_id": "10.21105/joss.00119",
+    "topics": [
+      "financial_statements",
+      "stocks"
+    ],
+    "license": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "title": "RiskPortfolios: Computation of Risk-Based Portfolios in R",
+    "authors": [
+      "David Ardia",
+      "Kris Boudt",
+      "Jean-Philippe Gagnon-Fleury"
+    ],
+    "published_at": "2017-02-03",
+    "abstract": "Cùng một nhóm tài sản có thể nhận các tỷ trọng rất khác nhau nếu nhà đầu tư chọn tối thiểu hóa phương sai, cân bằng đóng góp rủi ro hoặc tối đa hóa đa dạng hóa. Bài giới thiệu cách xây dựng những danh mục này trong R và lựa chọn ma trận hiệp phương sai làm đầu vào.",
+    "url": "https://joss.theoj.org/papers/10.21105/joss.00171",
+    "pdf_url": "https://joss.theoj.org/papers/10.21105/joss.00171.pdf",
+    "source": "joss",
+    "external_id": "10.21105/joss.00171",
+    "topics": [
+      "portfolio_theory",
+      "risk_management"
+    ],
+    "license": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "title": "PyPortfolioOpt: portfolio optimization in Python",
+    "authors": [
+      "Robert Andrew Martin"
+    ],
+    "published_at": "2021-05-07",
+    "abstract": "Khi đã chọn tài sản, nhà đầu tư còn phải quyết định phân bổ bao nhiêu vốn cho mỗi tài sản. PyPortfolioOpt đưa các phương pháp trung bình–phương sai, Black–Litterman và cân bằng rủi ro phân cấp vào Python để giải bài toán phân bổ.",
+    "url": "https://joss.theoj.org/papers/10.21105/joss.03066",
+    "pdf_url": "https://joss.theoj.org/papers/10.21105/joss.03066.pdf",
+    "source": "joss",
+    "external_id": "10.21105/joss.03066",
+    "topics": [
+      "portfolio_theory",
+      "quantitative_finance"
+    ],
+    "license": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "title": "greeks: Sensitivities of Prices of Financial Options and Implied Volatilities",
+    "authors": [
+      "Anselm Hudde"
+    ],
+    "published_at": "2024-03-19",
+    "abstract": "Giá quyền chọn nhạy với giá tài sản cơ sở và các giả định về biến động đến mức nào? Tác giả trình bày cách gói greeks tính các độ nhạy và suy ra biến động hàm ý cho quyền chọn châu Âu, châu Á và Mỹ bằng công thức giải tích hoặc phương pháp số.",
+    "url": "https://joss.theoj.org/papers/10.21105/joss.05987",
+    "pdf_url": "https://joss.theoj.org/papers/10.21105/joss.05987.pdf",
+    "source": "joss",
+    "external_id": "10.21105/joss.05987",
+    "topics": [
+      "derivatives",
+      "valuation",
+      "risk_management"
+    ],
+    "license": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "title": "Bruno: A Julia package for simulation, financial asset pricing and delta hedging",
+    "authors": [
+      "Mitchell Pound",
+      "Spencer Clemens",
+      "Tyler Brough",
+      "Pedram Jahangiry",
+      "Janette Goodridge"
+    ],
+    "published_at": "2023-02-20",
+    "abstract": "Bruno mô phỏng giá phái sinh và cho phép so sánh các chiến lược phòng hộ delta trong Julia. Người dùng có thể dựng chuỗi giá quyền chọn lý thuyết bằng mô hình Black–Scholes hoặc mô phỏng Monte Carlo để đánh giá cách điều chỉnh vị thế phòng hộ.",
+    "url": "https://joss.theoj.org/papers/10.21105/joss.05056",
+    "pdf_url": "https://joss.theoj.org/papers/10.21105/joss.05056.pdf",
+    "source": "joss",
+    "external_id": "10.21105/joss.05056",
+    "topics": [
+      "derivatives",
+      "risk_management",
+      "valuation"
+    ],
+    "license": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "title": "sfctools - A toolbox for stock-flow consistent, agent-based models",
+    "authors": [
+      "Thomas Baldauf"
+    ],
+    "published_at": "2023-07-12",
+    "abstract": "sfctools kết hợp mô hình tác nhân với nguyên tắc nhất quán giữa dòng giao dịch và số dư tài sản. Nhờ ràng buộc kế toán này, người nghiên cứu có thể lần theo cách giao dịch giữa các tác nhân dẫn tới thay đổi ở cấp độ toàn nền kinh tế.",
+    "url": "https://joss.theoj.org/papers/10.21105/joss.04980",
+    "pdf_url": "https://joss.theoj.org/papers/10.21105/joss.04980.pdf",
+    "source": "joss",
+    "external_id": "10.21105/joss.04980",
+    "topics": [
+      "macroeconomics",
+      "quantitative_finance"
+    ],
+    "license": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "title": "LongMemory.jl: Generating, Estimating, and Forecasting Long Memory Models in Julia",
+    "authors": [
+      "J. Eduardo Vera-Valdés"
+    ],
+    "published_at": "2025-04-04",
+    "abstract": "Một chuỗi có trí nhớ dài khi các quan sát cách xa nhau vẫn phụ thuộc đáng kể vào nhau. Bài trình bày công cụ Julia để mô phỏng, ước lượng và dự báo loại chuỗi này, đồng thời minh họa cách nhận biết qua tự tương quan và phổ tần số.",
+    "url": "https://joss.theoj.org/papers/10.21105/joss.07708",
+    "pdf_url": "https://joss.theoj.org/papers/10.21105/joss.07708.pdf",
+    "source": "joss",
+    "external_id": "10.21105/joss.07708",
+    "topics": [
+      "quantitative_finance"
+    ],
+    "license": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "title": "FreqAI: generalizing adaptive modeling for chaotic time-series market forecasts",
+    "authors": [
+      "Robert A. Caulk",
+      "Elin Törnquist",
+      "Matthias Voppichler",
+      "Andrew R. Lawless",
+      "Ryan McMullan",
+      "Wagner Costa Santos",
+      "Timothy C. Pogue",
+      "Johan van der Vlugt",
+      "Stefan P. Gehring",
+      "Pascal Schmidt"
+    ],
+    "published_at": "2022-12-15",
+    "abstract": "FreqAI mở rộng Freqtrade để người nghiên cứu thử các mô hình học máy có thể cập nhật khi dữ liệu thị trường thay đổi. Bài mô tả cách kết hợp dữ liệu tiền mã hóa, công cụ kiểm thử trên lịch sử và phản hồi từ môi trường giao dịch để so sánh phương pháp dự báo.",
+    "url": "https://joss.theoj.org/papers/10.21105/joss.04864",
+    "pdf_url": "https://joss.theoj.org/papers/10.21105/joss.04864.pdf",
+    "source": "joss",
+    "external_id": "10.21105/joss.04864",
+    "topics": [
+      "quantitative_finance",
+      "technical_analysis"
+    ],
+    "license": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "title": "qis: reproducible performance analytics and portfolio backtesting in Python",
+    "authors": [
+      "Artur Sepp"
+    ],
+    "published_at": "2026-10-18",
+    "abstract": "Từ tỷ trọng mục tiêu và lịch sử giá, qis dựng lại vị thế, tính giá trị tài sản ròng rồi so sánh danh mục với chỉ số tham chiếu. Bài viết giải thích các quy ước kế toán và báo cáo cần công khai để người khác có thể tái lập kết quả kiểm thử.",
+    "url": "https://joss.theoj.org/papers/10.21105/joss.11400",
+    "pdf_url": "https://joss.theoj.org/papers/10.21105/joss.11400.pdf",
+    "source": "joss",
+    "external_id": "10.21105/joss.11400",
+    "topics": [
+      "portfolio_theory",
+      "risk_management",
+      "quantitative_finance"
+    ],
+    "license": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "title": "StatsPAI: A Unified, Agent-Native Python Toolkit for Causal Inference and Applied Econometrics",
+    "authors": [
+      "Biaoyue Wang",
+      "Scott Rozelle"
+    ],
+    "published_at": "2026-09-03",
+    "abstract": "StatsPAI tập hợp các phương pháp kinh tế lượng như hồi quy với biến công cụ, sai biệt kép và đối chứng tổng hợp vào một giao diện Python. Bài trình bày cách ước lượng, kiểm tra độ vững và báo cáo kết quả với cùng quy trình, kể cả khi trợ lý nghiên cứu gọi các hàm bằng máy.",
+    "url": "https://joss.theoj.org/papers/10.21105/joss.10604",
+    "pdf_url": "https://joss.theoj.org/papers/10.21105/joss.10604.pdf",
+    "source": "joss",
+    "external_id": "10.21105/joss.10604",
+    "topics": [
+      "quantitative_finance",
+      "macroeconomics"
+    ],
+    "license": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "title": "Multiple Yield Curve Modeling and Forecasting using Deep Learning",
+    "authors": [
+      "Ronald Richman",
+      "Salvatore Scognamiglio"
+    ],
+    "published_at": "2024-01-30",
+    "abstract": "Nhóm tác giả mô hình hóa nhiều đường cong lợi suất cùng lúc để khai thác sự phụ thuộc giữa các thị trường. Mô hình kết hợp cơ chế tự chú ý và hồi quy phân vị để đưa ra dự báo điểm lẫn khoảng dự báo, với cấu trúc giữ đúng thứ tự các phân vị.",
+    "url": "https://arxiv.org/abs/2401.16985v1",
+    "pdf_url": "https://arxiv.org/pdf/2401.16985v1",
+    "source": "arxiv",
+    "external_id": "2401.16985v1",
+    "topics": [
+      "bonds",
+      "quantitative_finance"
+    ],
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+  },
+  {
+    "title": "Does social media information affect individual investor disposition effect? Evidence from Xueqiu",
+    "authors": [
+      "Siliu Chen",
+      "Fei Ren"
+    ],
+    "published_at": "2026-05-07",
+    "abstract": "Nghiên cứu ghép bài đăng trên nền tảng Xueqiu với giao dịch thực tế để xem thông tin xã hội liên hệ thế nào với xu hướng chốt lãi sớm và giữ khoản lỗ. Trong mẫu nghiên cứu, thông tin tiêu cực gắn với mức giảm rõ hơn của thiên lệch này.",
+    "url": "https://arxiv.org/abs/2605.05814v1",
+    "pdf_url": "https://arxiv.org/pdf/2605.05814v1",
+    "source": "arxiv",
+    "external_id": "2605.05814v1",
+    "topics": [
+      "behavioral_finance",
+      "stocks"
+    ],
+    "license": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "title": "Yield Curve Forecasting using Machine Learning and Econometrics: A Comparative Analysis",
+    "authors": [
+      "Aman Singh",
+      "Tokunbo Ogunfunmi",
+      "Sanjiv Das"
+    ],
+    "published_at": "2026-05-11",
+    "abstract": "Bài dùng 47 năm dữ liệu ngày của trái phiếu Kho bạc Mỹ để so sánh dự báo đường cong lợi suất bằng ARIMA, mô hình học máy và mạng sâu. Trong hầu hết các giai đoạn được thử, ARIMA và các mô hình đối chứng đơn giản cho kết quả tốt hơn.",
+    "url": "https://arxiv.org/abs/2605.09842v1",
+    "pdf_url": "https://arxiv.org/pdf/2605.09842v1",
+    "source": "arxiv",
+    "external_id": "2605.09842v1",
+    "topics": [
+      "bonds",
+      "quantitative_finance",
+      "macroeconomics"
+    ],
+    "license": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "title": "Overreaction as an indicator for momentum in algorithmic trading: A Case of AAPL stocks",
+    "authors": [
+      "Szymon Lis",
+      "Robert Ślepaczuk",
+      "Paweł Sakowski"
+    ],
+    "published_at": "2026-02-21",
+    "abstract": "Với cổ phiếu Apple, nhóm tác giả kết hợp lợi suất trong ngày và cảm xúc trích từ Twitter để tìm các biến động giá cực đoan có thể báo hiệu đà giá. Họ so sánh tín hiệu của nhiều bộ phân loại ở các tần suất từ một đến mười lăm phút và đưa chi phí giao dịch vào định nghĩa phản ứng quá mức.",
+    "url": "https://arxiv.org/abs/2602.18912v1",
+    "pdf_url": "https://arxiv.org/pdf/2602.18912v1",
+    "source": "arxiv",
+    "external_id": "2602.18912v1",
+    "topics": [
+      "technical_analysis",
+      "behavioral_finance",
+      "stocks"
+    ],
+    "license": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "title": "Combining a Large Pool of Forecasts of Value-at-Risk and Expected Shortfall",
+    "authors": [
+      "James W. Taylor",
+      "Chao Wang"
+    ],
+    "published_at": "2025-08-23",
+    "abstract": "Khi có nhiều dự báo VaR và Expected Shortfall, nên kết hợp tất cả hay chọn một nhóm nhỏ? Trong thử nghiệm của tác giả, sáu phương pháp được chọn để bảo đảm tính đa dạng, rồi gán trọng số theo độ chính xác quá khứ, cho kết quả tốt hơn khi dùng toàn bộ 90 phương pháp.",
+    "url": "https://arxiv.org/abs/2508.16919v2",
+    "pdf_url": "https://arxiv.org/pdf/2508.16919v2",
+    "source": "arxiv",
+    "external_id": "2508.16919v2",
+    "topics": [
+      "risk_management",
+      "quantitative_finance"
+    ],
+    "license": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "title": "LOB-Bench: Benchmarking Generative AI for Finance -- an Application to Limit Order Book Data",
+    "authors": [
+      "Peer Nagy",
+      "Sascha Frey",
+      "Kang Li",
+      "Bidipta Sarkar",
+      "Svitlana Vyetrenko",
+      "Stefan Zohren",
+      "Ani Calinescu",
+      "Jakob Foerster"
+    ],
+    "published_at": "2025-02-13",
+    "abstract": "LOB-Bench kiểm tra mức độ giống thị trường thật của dữ liệu sổ lệnh do mô hình sinh ra. Bộ đo so sánh chênh lệch giá mua–bán, khối lượng, mất cân bằng lệnh, khoảng cách thời gian giữa các thông điệp và phản ứng giá sau từng loại sự kiện.",
+    "url": "https://arxiv.org/abs/2502.09172v2",
+    "pdf_url": "https://arxiv.org/pdf/2502.09172v2",
+    "source": "arxiv",
+    "external_id": "2502.09172v2",
+    "topics": [
+      "stocks",
+      "quantitative_finance"
+    ],
+    "license": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "title": "Robust Reinforcement Learning in Finance: Modeling Market Impact with Elliptic Uncertainty Sets",
+    "authors": [
+      "Shaocong Ma",
+      "Heng Huang"
+    ],
+    "published_at": "2025-10-22",
+    "abstract": "Tác nhân học tăng cường huấn luyện trên giá lịch sử thường không thấy tác động của chính lệnh mình lên giá. Bài xây dựng tập bất định hình elip để mô tả tác động có hướng đó rồi đánh giá chính sách giao dịch khi khối lượng lệnh tăng.",
+    "url": "https://arxiv.org/abs/2510.19950v3",
+    "pdf_url": "https://arxiv.org/pdf/2510.19950v3",
+    "source": "arxiv",
+    "external_id": "2510.19950v3",
+    "topics": [
+      "quantitative_finance",
+      "risk_management"
+    ],
+    "license": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "title": "Fusing Narrative Semantics for Financial Volatility Forecasting",
+    "authors": [
+      "Yaxuan Kong",
+      "Yoontae Hwang",
+      "Marcus Kaiser",
+      "Chris Vryonides",
+      "Roel Oomen",
+      "Stefan Zohren"
+    ],
+    "published_at": "2025-10-23",
+    "abstract": "Mô hình M2VN kết hợp chuỗi dữ liệu thị trường và văn bản tin tức để dự báo độ biến động. Nhóm tác giả dùng biểu diễn tin tức tương ứng với thông tin đã có tại thời điểm dự báo nhằm hạn chế thiên lệch do nhìn trước dữ liệu.",
+    "url": "https://arxiv.org/abs/2510.20699v1",
+    "pdf_url": "https://arxiv.org/pdf/2510.20699v1",
+    "source": "arxiv",
+    "external_id": "2510.20699v1",
+    "topics": [
+      "risk_management",
+      "quantitative_finance"
+    ],
+    "license": "https://creativecommons.org/licenses/by/4.0/"
+  }
+]

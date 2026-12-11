@@ -14,7 +14,7 @@ const PANE_TITLES = {
 }
 
 export default function PaperOrderSide({
-  onPaperLibrary, pane, ticker, desk, portfolio, position, held, quote, feed,
+  divider, onPaperLibrary, pane, ticker, desk, portfolio, position, held, quote, feed,
   side, setSide, type, setType, size, setSize, limit, setLimit,
   busy, refreshing, loadError, problem, validSize, price, notional, estFee,
   watch, setWatch, quantityInput, setNotice, onClose, onSubmit, onReload,
@@ -58,6 +58,7 @@ export default function PaperOrderSide({
 
   return (
     <aside className="pt-side" aria-label={PANE_TITLES[pane] || 'Bảng bên'}>
+      {divider}
       <header className="pt-panel-head">
         <b>{PANE_TITLES[pane] || 'Bảng bên'}</b>
         <button type="button" className="pt-tool" aria-label="Đóng bảng bên" onClick={onClose}>

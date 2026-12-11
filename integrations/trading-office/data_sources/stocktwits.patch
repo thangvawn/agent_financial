@@ -1,0 +1,114 @@
+--- a/tradingagents/dataflows/vendors/stocktwits.py
++++ b/tradingagents/dataflows/vendors/stocktwits.py
+@@ -18,14 +18,12 @@
+ import html
+ import http.client
+ import json
+-import logging
+ from datetime import datetime
++from urllib.error import HTTPError, URLError
+ from urllib.request import Request, urlopen
+ 
+ from tradingagents.dataflows.date_window import coverage_gap, in_window
+ from tradingagents.dataflows.symbols import crypto_base
+-
+-logger = logging.getLogger(__name__)
+ 
+ _API = "https://api.stocktwits.com/api/2/streams/symbol/{ticker}.json"
+ _UA = "tradingagents/0.2 (+https://github.com/TauricResearch/TradingAgents)"
+@@ -71,6 +69,23 @@
+     return f"{base}.X" if base else ticker.strip().upper()
+ 
+ 
++def _http_failure(exc: HTTPError) -> str:
++    status = exc.code
++    # Only a provider-confirmed symbol error distinguishes missing coverage from
++    # a route or intermediary 404. Never forward the response body or headers.
++    if status == 404:
++        try:
++            data = json.loads(exc.read(4096))
++        except (OSError, http.client.HTTPException, ValueError):
++            data = None
++        errors = data.get("errors") if isinstance(data, dict) else None
++        if isinstance(errors, list) and any(
++            isinstance(item, dict) and item.get("message") == "Symbol not found" for item in errors
++        ):
++            return "DATA_UNAVAILABLE: StockTwits HTTP 404 (Symbol not found)."
++    return f"DATA_UNAVAILABLE: StockTwits HTTP {status}."
++
++
+ def fetch_stocktwits_messages(
+     ticker: str,
+     limit: int = 30,
+@@ -99,13 +114,20 @@
+     try:
+         with urlopen(req, timeout=timeout) as resp:
+             data = json.loads(resp.read())
+-    except (OSError, http.client.HTTPException, json.JSONDecodeError) as exc:
+-        # OSError covers URLError/TimeoutError/connection resets; HTTPException
+-        # covers chunked-transfer errors (IncompleteRead/BadStatusLine, #1024).
+-        logger.warning("StockTwits fetch failed for %s: %s", ticker, exc)
+-        return f"<stocktwits unavailable: {type(exc).__name__}>"
++    except HTTPError as exc:
++        with exc:
++            return _http_failure(exc)
++    except (OSError, http.client.HTTPException) as exc:
++        cause = exc.reason if isinstance(exc, URLError) else exc
++        if isinstance(cause, TimeoutError):
++            return "DATA_UNAVAILABLE: StockTwits request timed out."
++        return "DATA_UNAVAILABLE: StockTwits connection or transfer failed."
++    except ValueError:
++        return "DATA_UNAVAILABLE: StockTwits returned an invalid stream response."
+ 
+-    fetched = data.get("messages", []) if isinstance(data, dict) else []
++    fetched = data.get("messages") if isinstance(data, dict) else None
++    if not isinstance(fetched, list) or any(not isinstance(message, dict) for message in fetched):
++        return "DATA_UNAVAILABLE: StockTwits returned an invalid stream response."
+     messages = _within_window(fetched, start_date, end_date)
+     if not messages:
+         if start_date and end_date:
+@@ -114,10 +136,10 @@
+                 "StockTwits", f"messages about ${ticker.upper()}",
+             )
+             return gap or (
+-                f"<no StockTwits messages for ${ticker.upper()} within "
+-                f"{start_date}..{end_date}>"
++                f"DATA_EMPTY: No StockTwits messages for ${ticker.upper()} within "
++                f"{start_date}..{end_date}."
+             )
+-        return f"<no StockTwits messages found for ${ticker.upper()}>"
++        return f"DATA_EMPTY: No StockTwits messages found for ${ticker.upper()}."
+ 
+     note = ""
+     if screen:
+--- a/tradingagents/agents/source_diagnostics.py
++++ b/tradingagents/agents/source_diagnostics.py
+@@ -5,6 +5,18 @@
+ 
+ 
+ def failure_code(source: str, status: str, content: str) -> str:
++    if source == 'stocktwits' and status == 'unavailable':
++        if content == 'DATA_UNAVAILABLE: StockTwits HTTP 404 (Symbol not found).':
++            return 'stocktwits_symbol_not_found'
++        http_status = re.fullmatch(r'DATA_UNAVAILABLE: StockTwits HTTP ([1-5][0-9]{2})\.', content)
++        if http_status:
++            return f'stocktwits_http_{http_status[1]}'
++        failures = {
++            'DATA_UNAVAILABLE: StockTwits request timed out.': 'stocktwits_timeout',
++            'DATA_UNAVAILABLE: StockTwits connection or transfer failed.': 'stocktwits_transport_error',
++            'DATA_UNAVAILABLE: StockTwits returned an invalid stream response.': 'stocktwits_invalid_response',
++        }
++        return failures.get(content, status)
+     if source == 'get_macro_indicators' and re.search(r'FRED_API_KEY.*(?:not set|not configured)', content, re.I):
+         return 'fred_key_missing'
+     if source == 'get_prediction_markets' and status == 'withheld':
+@@ -18,6 +30,9 @@
+ 
+ def failure_guidance(code: str, *, vi=False) -> str:
+     messages = {
++        'stocktwits_symbol_not_found': (
++            'StockTwits trả HTTP 404 và cho biết không tìm thấy mã trên luồng tin.',
++            'StockTwits returned HTTP 404 and reported that it could not find this symbol.'),
+         'fred_key_missing': (
+             'Thiếu FRED_API_KEY. Cấu hình khóa FRED trong .env rồi khởi động lại Office.',
+             'FRED_API_KEY is missing. Configure the FRED key in .env and restart Office.'),

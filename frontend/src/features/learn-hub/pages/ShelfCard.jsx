@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { BookOpen, ExternalLink, FileText, MoreHorizontal, Pencil, Sparkles, Trash2 } from 'lucide-react'
+import { BookOpen, ExternalLink, FileText, MoreHorizontal, NotebookPen, Pencil, Sparkles, Trash2, Upload } from 'lucide-react'
 import { DOCUMENT_KINDS, READING_STATUSES, shelfBook } from '../services/personalLibraryApi'
+import { needsBookPdf } from './legacyShelfBook'
 
-export default function ShelfCard({ item, onOpen, library }) {
+export default function ShelfCard({ item, onOpen, onUpload, library }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(false)
@@ -17,6 +18,7 @@ export default function ShelfCard({ item, onOpen, library }) {
     try { await operation() } catch (cause) { setError(cause.message) } finally { setBusy(false) }
   }
 
+  const missingPdf = needsBookPdf(item)
   const pct = item.page_count > 0 ? Math.min(100, Math.round((item.current_page / item.page_count) * 100)) : 0
 
   return (
@@ -30,11 +32,11 @@ export default function ShelfCard({ item, onOpen, library }) {
       <p className="pl-author">{item.author || 'Chưa rõ tác giả'}</p>
 
       <div className="pl-card-meta">
-        <span>{item.page_count ? `Trang ${item.current_page}/${item.page_count} (${pct}%)` : 'Tài liệu trực tuyến'}</span>
+        <span>{missingPdf ? 'Chưa có PDF toàn văn. PDF tải lên sẽ được lưu thành mục riêng.' : item.page_count ? `Trang ${item.current_page}/${item.page_count} (${pct}%)` : 'Tài liệu trực tuyến'}</span>
         {item.size_bytes > 0 && <span>{(item.size_bytes / 1024 / 1024).toFixed(1)} MB</span>}
       </div>
 
-      {item.page_count > 0 && (
+      {!missingPdf && item.page_count > 0 && (
         <div className="pl-progress" aria-label={`Tiến độ đọc trang ${item.current_page}/${item.page_count}`}>
           <span style={{ width: `${pct}%` }} />
         </div>
@@ -51,15 +53,19 @@ export default function ShelfCard({ item, onOpen, library }) {
       </div>
 
       <div className="pl-card-actions">
-        <button type="button" className="lhc-btn lhc-btn--primary" onClick={() => onOpen(shelfBook(item))}>
-          <BookOpen size={14} />{item.read_count > 0 ? 'Đọc tiếp' : 'Mở đọc'}
+        <button type="button" className="lhc-btn lhc-btn--primary" onClick={missingPdf ? onUpload : () => onOpen(shelfBook(item))}>
+          {missingPdf ? <><Upload size={14} />Thêm PDF của bạn</> : <><BookOpen size={14} />{item.read_count > 0 ? 'Đọc tiếp' : 'Mở đọc'}</>}
         </button>
         <details className="lh-card-menu">
           <summary aria-label="Tùy chọn tài liệu"><MoreHorizontal size={15} /></summary>
           <div className="lh-card-menu__list">
-            <button type="button" onClick={() => onOpen({ ...shelfBook(item), defaultNotebookTab: 'notebooklm' })}>
-              <Sparkles size={13} />Upload &amp; Hỏi NLM
-            </button>
+            {missingPdf ? (
+              <button type="button" onClick={() => onOpen(shelfBook(item))}><NotebookPen size={13} />Mở ghi chú A4</button>
+            ) : (
+              <button type="button" onClick={() => onOpen({ ...shelfBook(item), defaultNotebookTab: 'notebooklm' })}>
+                <Sparkles size={13} />Upload &amp; Hỏi NLM
+              </button>
+            )}
             {library.notebookLinks?.[item.id] && (
               <a href={library.notebookLinks[item.id]} target="_blank" rel="noreferrer">
                 <ExternalLink size={13} />Mở NotebookLM
@@ -85,7 +91,7 @@ export default function ShelfCard({ item, onOpen, library }) {
       )}
       {confirmDelete && (
         <div className="pl-delete-confirm">
-          <p>{item.origin === 'upload' ? 'Xóa tài liệu sẽ xóa cả file PDF đã tải lên và lịch sử đọc.' : 'Gỡ khỏi kệ cá nhân (bản gốc trong thư viện vẫn còn).'}</p>
+          <p>{item.origin === 'upload' ? 'Xóa tài liệu sẽ xóa cả file PDF đã tải lên và lịch sử đọc.' : missingPdf ? 'Gỡ mục này khỏi kệ cá nhân?' : 'Gỡ khỏi kệ cá nhân (bản gốc trong thư viện vẫn còn).'}</p>
           <div className="pl-card-actions"><button type="button" className="lhc-btn lhc-btn--outline" disabled={busy} onClick={() => setConfirmDelete(false)}>Giữ lại</button><button type="button" className="lhc-btn pl-danger" disabled={busy} onClick={() => act(() => library.remove(item.id))}>Xác nhận xóa</button></div>
         </div>
       )}

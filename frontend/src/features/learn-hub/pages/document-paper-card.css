@@ -2,7 +2,7 @@
 
 .lh-papers-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
   gap: 1.25rem;
 }
 
@@ -15,6 +15,7 @@
 .lh-paper-card {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   padding: 1.25rem;
   background: var(--surface, #1e293b);
   border: 1px solid var(--line, rgba(255, 255, 255, 0.08));
@@ -122,10 +123,21 @@
   border-top: 1px solid var(--line, rgba(255, 255, 255, 0.06));
 }
 
+.lh-paper-card__author-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Modal paper dialog */
 .lh-modal-dialog--paper {
   max-width: 680px;
-  width: 90vw;
+  width: min(90vw, 680px);
+  max-height: 88dvh;
+  overflow: auto;
+  margin: auto;
+  padding: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 .lh-paper-modal__title {
@@ -155,4 +167,17 @@
   line-height: 1.6;
   font-size: 0.875rem;
   color: #cbd5e1;
+}
+
+
+.lh-modal-dialog--paper::backdrop {
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.lh-modal-dialog--paper .lh-modal__footer {
+  flex-wrap: wrap;
+}
+
+.lh-modal-dialog--paper .lh-paper-card__topics {
+  margin-top: 12px;
 }

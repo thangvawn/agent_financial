@@ -36,6 +36,15 @@ def finite_number(value):
         return None
 
 
+def has_traded_quotes(snapshot: dict) -> bool:
+    """Reference prices alone do not establish that any trade took place."""
+    return any(
+        (finite_number(row.get(field)) or 0) > 0
+        for row in snapshot.get("items") or []
+        for field in ("value", "volume")
+    )
+
+
 def heatmap_items(quotes: list[dict]) -> list[dict]:
     result = {}
     for row in quotes:

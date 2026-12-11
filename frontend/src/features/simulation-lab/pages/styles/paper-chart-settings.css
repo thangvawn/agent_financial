@@ -1,0 +1,93 @@
+.pt-analysis { container: paper-analysis / inline-size; }
+.pt-terminal .pt-analysis-controls { overflow-x: auto; scrollbar-width: thin; }
+.pt-terminal .pt-analysis-controls > button { flex: none; }
+.pt-terminal .pt-analysis-controls .pt-settings-trigger svg { width: 16px; color: inherit; }
+.pt-chart-settings {
+  position: fixed;
+  inset: var(--settings-top, 8px) auto auto var(--settings-left, 8px);
+  margin: 0;
+  width: min(320px, calc(100vw - 16px));
+  max-height: min(530px, calc(100dvh - 16px));
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--pt-rule);
+  border-radius: 10px;
+  background: var(--pt-panel);
+  color: var(--pt-ink);
+  box-shadow: 0 12px 38px #0004;
+  font: inherit;
+}
+.pt-chart-settings:popover-open { display: flex; flex-direction: column; }
+.pt-chart-settings > :is(header, footer) {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px 6px 14px;
+}
+.pt-chart-settings header { border-bottom: 1px solid var(--pt-rule); }
+.pt-chart-settings header strong { display: flex; align-items: center; gap: 8px; font-weight: 630; }
+.pt-chart-settings header strong svg { width: 16px; height: 16px; color: var(--pt-muted); }
+.pt-terminal .pt-chart-settings header button { min-width: 32px; min-height: 32px; justify-content: center; }
+.pt-settings-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 14px; scrollbar-width: thin; }
+.pt-settings-body section { padding-block: 12px 9px; }
+.pt-settings-body section + section, .pt-chart-settings footer { border-top: 1px solid var(--pt-rule); }
+.pt-terminal .pt-settings-body h3 { margin-bottom: 6px; color: var(--pt-muted); font-size: 11px; font-weight: 650; }
+.pt-setting-choice { position: relative; padding: 0; margin: 0 0 5px; border: 0; min-width: 0; }
+.pt-setting-choice legend { float: left; display: flex; align-items: center; height: 32px; font: inherit; padding: 0; }
+.pt-setting-choice > div { display: flex; justify-content: flex-end; }
+.pt-setting-choice label { position: relative; cursor: pointer; }
+.pt-setting-choice input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.pt-setting-choice label span {
+  display: flex; align-items: center; justify-content: center; gap: 4px; height: 32px; min-width: 55px;
+  padding: 0 7px; font-size: 12px; color: var(--pt-muted); border: 1px solid transparent; border-radius: 5px;
+}
+.pt-setting-choice label span svg { width: 13px; height: 13px; }
+.pt-setting-choice input:checked + span { color: var(--pt-ink); background: var(--pt-control); border-color: var(--pt-rule); font-weight: 600; }
+.pt-setting-choice input:focus-visible + span { outline: 2px solid var(--pt-muted); outline-offset: -2px; }
+.pt-setting-switch { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 31px; cursor: pointer; }
+.pt-settings-body .pt-setting-switch input {
+  appearance: none; width: 28px; height: 16px; border-radius: 20px; border: 1px solid var(--pt-muted);
+  background: var(--pt-control); margin: 0 2px; padding: 2px; box-shadow: none; cursor: inherit;
+}
+.pt-setting-switch input::before { content: ''; display: block; border-radius: 50%; width: 10px; height: 10px; background: var(--pt-muted); }
+.pt-setting-switch input:checked { background: var(--pt-active); border-color: var(--pt-active); }
+.pt-setting-switch input:checked::before { transform: translateX(12px); background: var(--pt-active-ink); }
+.pt-settings-body .pt-setting-switch input:focus-visible { outline-offset: 2px; }
+.pt-setting-switch:has(input:disabled) { opacity: .5; cursor: default; }
+.pt-terminal .pt-chart-settings footer button { min-height: 31px; font-size: 12px; }
+.pt-terminal .pt-chart-settings footer button:first-child { color: var(--pt-muted); }
+.pt-terminal .pt-chart-settings footer button:last-child { background: var(--pt-active); color: var(--pt-active-ink); padding-inline: 13px; font-weight: 620; }
+@container paper-analysis (max-width: 490px) {
+  .pt-terminal .pt-analysis-controls > button { justify-content: center; min-width: 32px; padding-inline: 5px; }
+  .pt-analysis-controls button:not([aria-expanded]) > span { display: none; }
+  .pt-analysis-controls button[aria-expanded] > svg:nth-of-type(2) { display: none; }
+  .pt-analysis-controls > i { display: none; }
+}
+@container paper-analysis (max-width: 365px) {
+  .pt-analysis-controls button > span { display: none; }
+  .pt-terminal .pt-analysis-controls { padding-inline: 2px; gap: 0; }
+}
+@media (max-width: 760px) {
+  .pt-chart-settings {
+    inset: auto 0 0;
+    width: min(100%, 480px);
+    margin-inline: auto;
+    max-height: min(45dvh, 440px);
+    border-radius: 14px 14px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    box-shadow: 0 -8px 28px #0003;
+  }
+  .pt-chart-settings::before { content: ''; flex: none; width: 34px; height: 4px; margin: 7px auto 0; border-radius: 4px; background: var(--pt-rule); }
+  .pt-chart-settings > header { padding-block: 1px 4px; }
+  .pt-setting-switch, .pt-setting-choice legend, .pt-setting-choice label span,
+  .pt-terminal .pt-chart-settings header button, .pt-terminal .pt-chart-settings footer button { min-height: 42px; }
+  .pt-chart-settings .pt-setting-choice label span { padding-inline: 10px; }
+  .pt-terminal .pt-analysis-controls > button { min-width: 36px; min-height: 38px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pt-chart-settings:popover-open, .pt-analysis .pt-palette { animation: pt-chart-menu-in 130ms ease-out; }
+  .pt-setting-switch input::before { transition: transform 110ms ease; }
+  @keyframes pt-chart-menu-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+}

@@ -14,14 +14,13 @@ export function cachedBookCheck(key) {
   return entry && entry.expires>Date.now() ? entry.result : null
 }
 export function clearBookCheck(key) {cache.delete(key)}
-export function matchesBookFormat(book, format, availability) {
-  if (format === 'all') return true
+export function isBookPdfCandidate(book) {
   const source = resolveBookSource(book)
-  const isSupplement = ['notes', 'sample'].includes(source.contentRole)
-  if (format === 'notes') return isSupplement
-  if (format !== 'pdf' || isSupplement) return false
-  const kind = availability?.status === 'ready' ? availability.kind : source.kind
-  return kind === 'pdf'
+  return source.contentRole === 'fulltext' && source.canCheck && ['pdf', 'archive'].includes(source.kind)
+}
+
+export function isReadableBookPdf(book, check) {
+  return isBookPdfCandidate(book) && check?.status === 'ready' && check.kind === 'pdf'
 }
 function bookPriority(book) {
   const source = resolveBookSource(book)
@@ -77,7 +76,7 @@ export async function checkBookSource(book,{signal,force=false,fetchImpl=fetch}=
     else if(!source.canCheck)result={status:'external',message:'Tài liệu này được đọc hoặc tải tại website nguồn.'}
     else if(source.isLocalAsset || source.isPrivate) {
       const request=source.isPrivate ? authenticatedFetch : fetchImpl
-      const response=await request(source.sourceUrl,{headers:{Range:'bytes=0-4095'},signal:signalWithTimeout(signal,15000),cache:'no-cache'})
+      const response=await request(source.sourceUrl,{headers:{Range:'bytes=0-4095'},signal:signalWithTimeout(signal,15000),cache:'no-store'})
       if(!response.ok)result=httpFailure(response.status)
       else {
         const rawSize=response.headers.get('content-range')?.split('/').at(-1) || response.headers.get('content-length')

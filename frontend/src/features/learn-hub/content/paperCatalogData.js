@@ -100,45 +100,83 @@ export const DOCUMENT_FOLDERS = [
   },
 ]
 
-export function normalizeDbPaper(row) {
-  if (!row) return null
-  const authorsList = Array.isArray(row.authors) ? row.authors : []
-  const authorsStr = authorsList.length > 0
-    ? authorsList.slice(0, 3).join(', ') + (authorsList.length > 3 ? ' và cs.' : '')
-    : (row.source === 'nber' ? 'NBER Policy Research' : 'Federal Reserve Board')
-  const dateStr = row.published_at
-    ? new Date(row.published_at).toLocaleDateString('vi-VN', { year: 'numeric', month: '2-digit', day: '2-digit' })
-    : '2026'
-  const sourceLabel = row.source === 'arxiv'
-    ? 'arXiv (q-fin)'
-    : row.source === 'openalex'
-      ? 'OpenAlex'
-      : row.source?.includes('fed')
-        ? 'Federal Reserve (FED)'
-        : row.source === 'nber'
-          ? 'NBER Working Paper'
-          : 'Research Paper'
+function publicationDate(value) {
+  if (!value) return ''
+  const text = String(value)
+  if (/^\d{4}$/.test(text)) return text
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(text)) return text.slice(5) + '/' + text.slice(0, 4)
+  const date = new Date(text)
+  if (!Number.isFinite(date.getTime())) return ''
+  return date.toLocaleDateString('vi-VN', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'UTC' })
+}
 
+const SOURCE_LABELS = {
+  arxiv: 'arXiv', openalex: 'OpenAlex', nber: 'NBER Working Paper',
+  fed_feds: 'Federal Reserve (FEDS)', fed_ifdp: 'Federal Reserve (IFDP)', joss: 'JOSS',
+}
+
+export function normalizeDbPaper(row) {
+  if (!row?.paper_id || !row.title) return null
+  const authors = Array.isArray(row.authors) ? row.authors.filter(name => typeof name === 'string' && name.trim()) : []
   return {
+    ...row,
     item_id: row.paper_id,
-    paper_id: row.paper_id,
     type: 'paper',
-    title: row.title,
-    author: authorsStr,
-    authors: authorsList,
-    date: dateStr,
-    published_at: row.published_at,
-    source: row.source,
-    source_label: sourceLabel,
-    category: row.category || 'q-fin',
+    author: authors.join(', '),
+    authors,
+    date: publicationDate(row.published_at),
+    source_label: row.source === 'arxiv' && row.category?.startsWith('q-fin')
+      ? 'arXiv (q-fin)' : SOURCE_LABELS[row.source] || row.source || 'Bài nghiên cứu',
     topics: Array.isArray(row.topics) ? row.topics : [],
-    summary: row.abstract || 'Bài báo nghiên cứu định lượng và kinh tế học tài chính.',
+    summary: row.synopsis_vi || row.abstract || '',
     abstract: row.abstract || '',
-    url: row.url,
-    pdf_url: row.pdf_url || (row.url?.endsWith('.pdf') ? row.url : null),
-    citation_count: row.citation_count ?? null,
-    language: row.language || 'en',
+    pdf_url: row.pdf_url || (/\.pdf(?:$|[?#])/i.test(row.url || '') ? row.url : null),
+    translation_source: typeof row.translation_source === 'string' ? row.translation_source.trim() : '',
   }
+}
+
+export function paperTranslationLabel(paper) {
+  return paper.translation_source ? 'Dịch trong Research Hub' : 'Tải PDF lên để dịch'
+}
+
+export function foldCatalogText(value) {
+  return String(value || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+    .replaceAll('đ', 'd').replace(/[_\s]+/g, ' ').trim()
+}
+
+const TOPIC_KEYWORDS = {
+  financial_statements: 'báo cáo tài chính', derivatives: 'quyền chọn hợp đồng tương lai phòng hộ',
+  portfolio_theory: 'lý thuyết danh mục tối ưu hóa danh mục', behavioral_finance: 'tài chính hành vi',
+  stocks: 'chứng khoán', vietnam_market: 'thị trường chứng khoán Việt Nam VN-Index VN30',
+  bonds: 'lãi suất thu nhập cố định đường cong lợi suất', macroeconomics: 'chính sách tiền tệ',
+  quantitative_finance: 'định lượng', etfs_funds: 'quỹ đầu tư',
+}
+
+export function matchesDocumentSearch(item, query) {
+  const key = foldCatalogText(query)
+  if (!key || item.discoveredFor?.includes(key)) return true
+  const topics = (item.topics || []).flatMap(topic => [topic, formatTopicLabel(topic), TOPIC_KEYWORDS[topic]])
+  const fields = [
+    item.title, item.author, ...(item.authors || []), item.summary, item.abstract, item.category,
+    item.source, item.source_label, item.external_id, item.doi, item.translation_source,
+    item.url, item.published_at, item.synopsis_vi, ...topics,
+  ]
+  return fields.some(field => foldCatalogText(field).includes(key))
+}
+
+// A discovery may return an existing record for a second, differently worded query.
+export function mergeDiscoveredPapers(previous, rawItems, query) {
+  const papers = new Map(previous.map(paper => [paper.paper_id, paper]))
+  const fresh = new Map()
+  const key = foldCatalogText(query)
+  for (const row of rawItems) {
+    const paper = normalizeDbPaper(row)
+    if (!paper) continue
+    const existing = papers.get(paper.paper_id)
+    const discoveredFor = [...new Set([...(existing?.discoveredFor || []), key])]
+    fresh.set(paper.paper_id, { ...existing, ...paper, discoveredFor })
+  }
+  return [...fresh.values(), ...previous.filter(paper => !fresh.has(paper.paper_id))]
 }
 
 export function matchesFolder(item, folderId) {

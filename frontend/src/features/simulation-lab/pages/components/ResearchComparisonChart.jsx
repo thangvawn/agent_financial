@@ -6,6 +6,7 @@ import { periodDate, pct } from '../../utils/backtestReport'
 const labels = { ema: 'EMA', ema_volume: 'EMA + khối lượng', rsi: 'RSI' }
 const colors = { ema: '#399bed', ema_volume: '#11a68e', rsi: '#ab74cf' }
 
+const marketLabel = 'Mua giữ 100% vốn trước phí'
 const additionalColors = Object.values(colors)
 const seriesLabel = f => labels[f.family] || f.name.split(' · ')[0]
 const seriesColor = (f, i) => colors[f.family] || additionalColors[i % additionalColors.length]
@@ -23,10 +24,10 @@ export default function ResearchComparisonChart({ report, capital }) {
       localization: {locale:'vi-VN'},
     })
     const lines = report.finalists.map((f,i) => [seriesLabel(f), seriesColor(f,i), f.equity])
-    lines.push(['Mua và giữ', color('average'), report.benchmark])
+    lines.push([marketLabel, color('average'), report.benchmark])
     for (const [name, shade, values] of lines) {
       const series = chart.addSeries(LineSeries, { color:shade, lineWidth:2,
-        lineStyle:name==='Mua và giữ'?LineStyle.Dashed:LineStyle.Solid, lastValueVisible:false,
+        lineStyle:name===marketLabel?LineStyle.Dashed:LineStyle.Solid, lastValueVisible:false,
         priceLineVisible:false, priceFormat:{type:'custom',minMove:0.01,formatter:v=>pct(v)} })
       series.setData(report.dates.map((time,i)=>({time,value:(values[i]/capital-1)*100})))
     }
@@ -40,7 +41,7 @@ export default function ResearchComparisonChart({ report, capital }) {
   return <figure className="aq-figure">
     <figcaption><h3>Đường vốn ngoài mẫu</h3><div className="aq-legend">
       {report.finalists.map((f,i)=><span key={f.family}><i style={{background:seriesColor(f,i)}}/>{seriesLabel(f)}</span>)}
-      <span><i className="aq-benchmark"/>Mua và giữ</span>
+      <span><i className="aq-benchmark"/>{marketLabel}</span>
     </div></figcaption>
     <div className="aq-chart" ref={host} aria-label="Lợi suất theo ngày, tính từ vốn đầu kỳ"/>
     <div className="aq-readout" ref={readout}/>

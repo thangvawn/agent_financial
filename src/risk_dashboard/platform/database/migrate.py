@@ -660,6 +660,14 @@ def _apply_specialist_chats_expand_migration(conn) -> None:
 
 SPECIALIST_CHATS_SQL = (_SCHEMA_DIR / "specialist_chats.sql").read_text(encoding="utf-8")
 
+RESEARCH_PAPERS_SQL = (_SCHEMA_DIR / "research_papers.sql").read_text(encoding="utf-8")
+
+RESEARCH_KEYS_SQL = (_SCHEMA_DIR / "research_provider_keys.sql").read_text(encoding="utf-8")
+
+ACCOUNT_AI_ROUTES_SQL = (_SCHEMA_DIR / "account_ai_routes.sql").read_text(encoding="utf-8")
+
+LEARNING_PAPER_SOURCES_SQL = (_SCHEMA_DIR / "learning_paper_sources.sql").read_text(encoding="utf-8")
+
 MIGRATIONS: list[tuple[str, str]] = [
     ("001_baseline", ""),  # filled at runtime from baseline.sql
     ("002_ingest_runs", INGEST_RUNS_SQL),
@@ -688,6 +696,11 @@ MIGRATIONS: list[tuple[str, str]] = [
     ("025_office_drafts", OFFICE_DRAFTS_SQL),
     ("026_specialist_chats", SPECIALIST_CHATS_SQL),
     ("027_specialist_chats_all_agents", ""),
+    ("028_research_papers", RESEARCH_PAPERS_SQL),
+    ("029_research_provider_keys", RESEARCH_KEYS_SQL),
+    ("030_account_ai_routes", ACCOUNT_AI_ROUTES_SQL),
+    ("031_press_observation", ""),
+    ("032_learning_paper_sources", LEARNING_PAPER_SOURCES_SQL),
 ]
 
 
@@ -774,6 +787,11 @@ def apply_migrations(conn) -> list[str]:
             ("025_office_drafts", OFFICE_DRAFTS_SQL),
             ("026_specialist_chats", SPECIALIST_CHATS_SQL),
             ("027_specialist_chats_all_agents", ""),
+            ("028_research_papers", RESEARCH_PAPERS_SQL),
+            ("029_research_provider_keys", RESEARCH_KEYS_SQL),
+            ("030_account_ai_routes", ACCOUNT_AI_ROUTES_SQL),
+            ("031_press_observation", ""),
+            ("032_learning_paper_sources", LEARNING_PAPER_SOURCES_SQL),
         ]
         for mid, sql in migrations:
             if mid in applied:
@@ -782,6 +800,12 @@ def apply_migrations(conn) -> list[str]:
                 _apply_ai_tutor_migration(conn)
             elif mid == "017_agentic_memory_retention":
                 _apply_retention_migration(conn)
+            elif mid == "029_research_provider_keys":
+                conn.executescript(sql)
+                _add_column_if_not_exists(conn, "research_papers", "billing_provider TEXT")
+            elif mid == "031_press_observation":
+                _add_column_if_not_exists(conn, "news_articles", "press_known_at TEXT")
+                _add_column_if_not_exists(conn, "news_articles", "press_date_verified INTEGER")
             elif mid == "024_autoquant_removal":
                 _add_column_if_not_exists(conn, "quanta_research", "removed_at TEXT")
             elif mid == "018_learning_video_agent":

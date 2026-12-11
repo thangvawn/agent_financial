@@ -1,13 +1,14 @@
 """Public, dated inputs for the Office sentiment analyst."""
-from datetime import UTC, date, datetime, time, timedelta
-from html.parser import HTMLParser
 import json
 import re
+from datetime import UTC, date, datetime, time, timedelta
+from html.parser import HTMLParser
 
 import requests
-
 from tradingagents.dataflows.symbols import normalize_symbol
 from tradingagents.dataflows.vendors.google_news_rss import ASSET_SEARCH_NAMES
+from tradingagents.dataflows.vendors.northstar_news import vn_names
+from tradingagents.dataflows.vendors.vn_news_identity import issuer_matcher, vn_code
 
 HN_API = "https://hn.algolia.com/api/v1/search_by_date"
 FEAR_GREED_API = "https://api.alternative.me/fng/"
@@ -64,12 +65,16 @@ def hacker_news_comments(ticker, start_date, end_date, limit=15):
         identifiers.append(rf"(?<!\w){re.escape(alias)}(?!\w)")
     if any(c in symbol for c in '.-'):
         identifiers.append(rf"(?<![\w.-]){re.escape(symbol)}(?![\w.-])")
-    relevant = re.compile("|".join(identifiers), re.I)
+    relevant = re.compile("|".join(identifiers), re.I).search
+    code = vn_code(symbol)
+    if code:
+        relevant = issuer_matcher(code, vn_names(symbol))
+
     start, stop = _window(start_date, end_date)
     if stop <= start:
         return "DATA_UNAVAILABLE: the Hacker News window has not elapsed."
 
-    params = {"query": alias or symbol, "tags": "comment", "hitsPerPage": 100,
+    params = {"query": code or alias or symbol, "tags": "comment", "hitsPerPage": 100,
               "numericFilters": f"created_at_i>={int(start.timestamp())},created_at_i<{int(stop.timestamp())}",
               "attributesToRetrieve": "objectID,author,created_at_i,comment_text", "attributesToHighlight": ""}
     try:
@@ -94,7 +99,7 @@ def hacker_news_comments(ticker, start_date, end_date, limit=15):
         reader.feed(raw)
         reader.close()
         text = " ".join("".join(reader.parts).split())
-        match = relevant.search(text)
+        match = relevant(text)
         if not match:
             continue
         offset = max(0, match.start() - 180)

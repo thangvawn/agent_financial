@@ -25,11 +25,15 @@ _screener = StockScreenerService()
 @router.get("/vn-market/heatmap")
 def get_vn_heatmap(refresh: bool = False, update_if_stale: bool = False) -> dict:
     # Serve the saved board immediately. Provider I/O belongs to the background producer.
-    payload = _vn_market.snapshot(read_only=True)
+    latest = _vn_market.snapshot(read_only=True)
     cache_only = non_commercial_feed_disabled()
-    should_update = refresh or (update_if_stale and payload.get("freshness") != "fresh")
+    should_update = refresh or (update_if_stale and latest.get("freshness") != "fresh")
     if should_update and not cache_only:
         _vn_market.refresh_in_background()
+    payload, board_state = _vn_market.heatmap_snapshot(latest)
+    recovering = board_state != "trading" and not cache_only and _vn_market.recover_previous_close(
+        latest.get("items") or [], payload, request=refresh or update_if_stale,
+    )
     quotes, _, classification = _industries.enrich(payload.get("items") or [])
     items = heatmap_items(quotes)
     last_success = payload.get("last_success_at") or payload.get("as_of")
@@ -37,13 +41,16 @@ def get_vn_heatmap(refresh: bool = False, update_if_stale: bool = False) -> dict
     return {
         "items": items,
         "total": len(items),
+        "board_state": board_state,
+        "latest_board_as_of": latest.get("as_of"),
+        "trading_date": payload.get("trading_date"),
         "as_of": payload.get("as_of"),
         "last_success_at": last_success,
         "age_seconds": _age_seconds(last_success),
         "source": payload.get("source"),
         "freshness": payload.get("freshness", "degraded"),
         "stale_reason": "non_commercial_feed_disabled" if cache_only and payload.get("freshness") != "fresh" else payload.get("stale_reason"),
-        "refresh_requested": should_update and not cache_only,
+        "refresh_requested": (should_update and not cache_only) or recovering,
         "industry_coverage": classification,
         "market_session": "open" if market_open else "closed",
         "refresh_interval_seconds": 30 if market_open else 300,

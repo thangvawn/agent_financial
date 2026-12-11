@@ -13,6 +13,7 @@ OFFICE_PYTHON ?= python3.12
 install-office:
 	$(OFFICE_PYTHON) -m venv .venv-office
 	.venv-office/bin/python -m pip install "fastapi>=0.109" "uvicorn>=0.27" integrations/trading-office/packages/tradingagents-*.whl
+	.venv-office/bin/python -m pip install --force-reinstall --no-deps integrations/trading-office/packages/tradingagents-*.whl
 
 dev-office:
 	.venv-office/bin/python scripts/office/run_local.py

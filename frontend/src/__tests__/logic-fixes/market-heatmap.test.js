@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildHeatmap, priceState, formatMetric, formatChange } from '../../features/market-portfolio/services/marketHeatmapModel.js'
+import { boardSnapshotLabel, heatmapBoardState, buildHeatmap, priceState, formatMetric, formatChange } from '../../features/market-portfolio/services/marketHeatmapModel.js'
 import { createHeatmapLayout, createHeatmapLayoutEngine } from '../../features/market-portfolio/services/marketHeatmapLayout.js'
 import { clampView, zoomAt, focusBounds, projectCells, reanchorView, retainLiveView } from '../../features/market-portfolio/services/marketHeatmapViewport.js'
 
@@ -30,6 +30,35 @@ test('a missing price/change is retained in the table but never rendered as an u
   assert.equal(model.total, 50)
   assert.equal(model.mapTotal, 10)
   assert.deepEqual(model.mapRows.map(r => r.symbol), ['AAA'])
+})
+
+test('last-traded label uses the displayed snapshot time in Vietnam even when the board was polled days later', () => {
+  const board = { board_state: 'last_traded', as_of: '2026-12-04T07:45:00Z', latest_board_as_of: '2026-12-07T01:50:00Z' }
+  assert.match(boardSnapshotLabel(board), /14:45/)
+  assert.match(boardSnapshotLabel(board), /04.12.2026/)
+  assert.doesNotMatch(boardSnapshotLabel(board), /07.12.2026/)
+  assert.equal(boardSnapshotLabel({ ...board, board_state: 'trading', freshness: 'fresh' }), '')
+  assert.match(boardSnapshotLabel({ ...board, board_state: 'trading' }, 'Lỗi mạng'), /Bảng đã lưu/)
+})
+
+test('reference-only rows do not count as flat even if capitalization is present and volume is missing', () => {
+  const reference = quote('REF', null, { volume: null, change_pct: 0, market_cap: 1e6 })
+  assert.equal(heatmapBoardState({ items: [reference] }), 'awaiting_trades')
+  assert.equal(heatmapBoardState({ items: [] }), 'unavailable')
+  assert.equal(heatmapBoardState({ items: [reference], board_state: 'unavailable' }), 'unavailable')
+  const model = buildHeatmap([reference], { metric: 'market_cap' })
+  assert.equal(model.rows.length, 1)
+  assert.equal(model.mapRows.length, 0)
+  assert.equal(priceState({ ...reference, value: 15000 }), 'flat')
+})
+
+test('an unavailable area metric suggests a metric with drawable rows in the same scope', () => {
+  const items = [quote('AAA', 200), quote('BBB', null, { exchange: 'HNX' })]
+  assert.equal(buildHeatmap(items, { metric: 'market_cap', exchange: 'HOSE' }).alternativeMetric, 'value')
+  assert.equal(buildHeatmap(items, { metric: 'market_cap', exchange: 'HNX' }).alternativeMetric, 'volume')
+  const empty = buildHeatmap(items, { metric: 'market_cap', exchange: 'UPCOM' })
+  assert.equal(empty.selected, 0)
+  assert.ok(!empty.alternativeMetric)
 })
 
 test('actual prices decide floor/ceiling; value units stay in billions of VND', () => {

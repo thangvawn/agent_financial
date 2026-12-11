@@ -174,7 +174,8 @@ class NewsRssProducer:
             )
             url = _canonical_url(_find_link(item))
             image_url = _find_image_url(item, base_url=url)
-            published_at, sort_ts = _published_at(item, region=source.region)
+            timestamp, verified = _feed_timestamp(item, source.region, fetched_at)
+            published_at, sort_ts = timestamp.isoformat(), int(timestamp.timestamp())
             article_id = _article_id(source.source_id, url or headline)
             articles.append(
                 NewsArticle(
@@ -192,6 +193,7 @@ class NewsRssProducer:
                     published_at=published_at,
                     fetched_at=fetched_at,
                     sort_ts=sort_ts,
+                    press_date_verified=verified,
                 )
             )
         return articles
@@ -427,17 +429,28 @@ def _default_tz_for_naive_region(region: str) -> ZoneInfo:
     return ZoneInfo("UTC")
 
 
+def _feed_timestamp(item: ET.Element, region: str, fallback: str) -> tuple[datetime, bool]:
+    # An Atom update time is useful for display but cannot establish publication.
+    for tag in ("pubDate", "published", "updated"):
+        value = _find_text(item, (tag,)).strip()
+        if not value:
+            continue
+        try:
+            stamp = parsedate_to_datetime(value)
+        except (TypeError, ValueError, OverflowError):
+            try:
+                stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            except ValueError:
+                continue
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=_default_tz_for_naive_region(region))
+        return stamp.astimezone(timezone.utc), tag != "updated"
+    return datetime.fromisoformat(fallback), False
+
+
 def _published_at(item: ET.Element, *, region: str) -> tuple[str, int]:
-    value = _find_text(item, ("pubDate", "published", "updated", "{http://www.w3.org/2005/Atom}published", "{http://www.w3.org/2005/Atom}updated"))
-    parsed: datetime
-    try:
-        parsed = parsedate_to_datetime(value) if value else datetime.now(timezone.utc)
-    except Exception:  # noqa: BLE001
-        parsed = datetime.now(timezone.utc)
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=_default_tz_for_naive_region(region))
-    parsed_utc = parsed.astimezone(timezone.utc)
-    return parsed_utc.isoformat(), int(parsed_utc.timestamp())
+    stamp, _ = _feed_timestamp(item, region, utc_now_iso())
+    return stamp.isoformat(), int(stamp.timestamp())
 
 
 def _clean(value: str) -> str:

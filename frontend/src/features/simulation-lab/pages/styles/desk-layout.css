@@ -1,0 +1,26 @@
+.pt-divider {
+  position: relative;
+  z-index: 5;
+  flex: none;
+  min-height: 0;
+  min-width: 0;
+  touch-action: none;
+  user-select: none;
+  background: var(--pt-panel);
+}
+.pt-divider--x { width: 8px; cursor: col-resize; }
+.pt-divider--y { height: 8px; cursor: row-resize; }
+.pt-divider::before, .pt-divider::after { content: ''; position: absolute; inset: 0; margin: auto; }
+.pt-divider::before { background: var(--pt-rule); }
+.pt-divider--x::before { width: 1px; }
+.pt-divider--y::before { height: 1px; }
+.pt-divider::after { border-radius: 2px; background: var(--pt-muted); }
+.pt-divider--x::after { width: 3px; height: min(30px,60%); }
+.pt-divider--y::after { width: min(34px,60%); height: 3px; }
+.pt-divider:is(:hover,:focus-visible,:active)::after { background: var(--accent); }
+.pt-divider:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+
+/* Chart autosize follows the report pane while its other sections can still scroll. */
+.pt-terminal :is(.studio-report, .pt-script-report) { container-type: size; }
+.pt-terminal :is(.studio-report, .pt-script-report) .equity-chart-host { height: clamp(150px, 45cqh, 335px); }
+.pt-terminal :is(.studio-report, .pt-script-report) .chart-only .equity-chart-host { height: clamp(120px, calc(100cqh - 146px), 100cqh); }

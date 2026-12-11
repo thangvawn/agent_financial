@@ -9,8 +9,6 @@ export function DocumentToolbar({
   activeFolderId,
   onFolderChange,
   folderCounts,
-  bookFormat,
-  onBookFormatChange,
 }) {
   return (
     <div className="lh-doc-toolbar">
@@ -44,21 +42,6 @@ export function DocumentToolbar({
             className="lhc-search-box__input"
           />
         </div>
-
-        {docType !== 'paper' && (
-          <div className="lh-doc-toolbar__controls">
-            <select
-              className="lh-doc-toolbar__select"
-              value={bookFormat}
-              onChange={(event) => onBookFormatChange(event.target.value)}
-              aria-label="Loại bản đọc"
-            >
-              <option value="pdf">PDF toàn văn</option>
-              <option value="notes">Ghi chú &amp; tài liệu mẫu</option>
-              <option value="all">Tất cả định dạng</option>
-            </select>
-          </div>
-        )}
       </div>
 
       <div className="lh-topic-rail" role="navigation" aria-label="Chủ đề tài liệu">

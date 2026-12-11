@@ -2,8 +2,8 @@ import { useState } from 'react'
 import BacktestPerformance from './BacktestPerformance'
 import { reasonLabels } from '../../utils/backtestReport'
 
-export default function SimLabTearsheet({ result, capital, onSelectTrade }) {
-  const [section, setSection] = useState('metrics')
+export default function SimLabTearsheet({ result, capital, onSelectTrade, initialSection = 'metrics' }) {
+  const [section, setSection] = useState(initialSection)
   const [filterType, setFilterType] = useState('all')
 
   const {metrics, trades = []} = result || {}

@@ -1,3 +1,4 @@
+import { explicitCrossStrategy, quantRuleIntent } from './quantaChatRules.js'
 import { discoverIdeas } from './quantaIdeaDiscovery.js'
 import { evaluateResearch } from './quantaResearch.js'
 import { readFileSync } from 'node:fs'
@@ -8,8 +9,12 @@ import { runQuantaSimulation } from './quantaBacktestSimulator.js'
 try {
   const task = JSON.parse(readFileSync(0, 'utf8'))
   const { code, bars, slippageBps, dailyV2 = true } = task
-  if (task.mode === 'discover_ideas') {
-    process.stdout.write(JSON.stringify(discoverIdeas(bars)))
+  if (task.mode === 'chat_rule') {
+    const strategy = explicitCrossStrategy(task.prompt)
+    if (strategy) compileStrategy(strategy.suggested_dsl, [])
+    process.stdout.write(JSON.stringify({ intent: quantRuleIntent(task.prompt), strategy }))
+  } else if (task.mode === 'discover_ideas') {
+    process.stdout.write(JSON.stringify(discoverIdeas(bars, { capital: task.capital, slippageBps, riskBudgetPct: task.riskBudgetPct })))
   } else if (['research_plan', 'research_dev', 'research_holdout'].includes(task.mode)) {
     process.stdout.write(JSON.stringify(evaluateResearch(task)))
   } else if (task.mode === 'validate') {

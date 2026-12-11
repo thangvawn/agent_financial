@@ -17,8 +17,7 @@ from risk_dashboard.modules.learning.infrastructure.library_notebook import (
 )
 from risk_dashboard.modules.learning.schemas.library_notebook import BookAssistRequest
 
-OPENAI_MODEL = "gpt-4o-mini"
-OPENAI_URL = "https://api.openai.com/v1/chat/completions"
+from risk_dashboard.modules.learning.application.model_config import OPENAI_MODEL, OPENAI_URL
 
 
 def _build_cache_key(

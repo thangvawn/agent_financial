@@ -35,6 +35,23 @@ def test_bundled_pdf_is_served_with_range_support(assets):
     assert client.get("/learning-assets/books/book.pdf").content == body
 
 
+def test_probe_and_full_book_share_identity_bytes_when_browser_accepts_gzip(assets):
+    settings, _ = assets
+    body = b"%PDF-1.7\n" + bytes(range(256)) * 300 + b"\n%%EOF"
+    (settings.frontend_dist / "learning-assets/books/book.pdf").write_bytes(body)
+    client = TestClient(app_factory.create_app(), headers={"Accept-Encoding": "gzip"})
+    url = "/learning-assets/books/book.pdf"
+    probe = client.get(url, headers={"Range": "bytes=0-4095"})
+    full = client.get(url)
+    assert probe.status_code == 206 and full.status_code == 200
+    assert probe.headers["content-range"] == f"bytes 0-4095/{len(body)}"
+    assert probe.headers["etag"] == full.headers["etag"]
+    for response, data in ((probe, body[:4096]), (full, body)):
+        assert "content-encoding" not in response.headers
+        assert int(response.headers["content-length"]) == len(data)
+        assert response.content == data
+
+
 def test_user_asset_takes_precedence_over_bundle(assets):
     settings, _ = assets
     (settings.learning_assets_dir / "books").mkdir()

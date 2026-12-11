@@ -417,20 +417,26 @@ def test_generated_ideas_are_fit_only_and_freeze_the_executable_rules(lab, monke
 
     client, _ = lab
     bars = []
-    for i in range(730):
-        day = date(2023, 1, 2) + timedelta(days=i)
+    for i in range(1460):
+        day = date(2021, 1, 2) + timedelta(days=i)
         if day.weekday() < 5:
             bars.append(dict(time=day.isoformat(), open=round(10000+500*math.sin(i/6)),
                              close=round(10000+500*math.sin((i+1)/6)), high=10900,
                              low=9100, volume=300000+(i%4)*60000))
     monkeypatch.setattr(market, "history", lambda *_: ("fixture", bars))
-    req = dict(ticker="FPT", generation="discovery", start="2023-01-02",
+    req = dict(ticker="FPT", generation="discovery", start="2021-01-04",
                holdout_start="2024-01-02", end="2024-12-27")
     preview = post(client, "/research/ideas", req)
     assert 1 <= len(preview["ideas"]) <= 3
     assert preview["examined"] > len(preview["ideas"])
     assert all(i["events"] >= preview["min_events"] and i["lift_pp"] > 0 for i in preview["ideas"])
-    assert len(preview["candidates"]) == 2 * len(preview["ideas"])
+    assert {c["family"] for c in preview["candidates"]} == {i["family"] for i in preview["ideas"]}
+    assert len(preview["ideas"]) <= len(preview["candidates"]) <= 2 * len(preview["ideas"])
+    assert preview["method"] == "quanta-mechanism-discovery-v2"
+    tiny = post(client, "/research/ideas", {**req, "capital": 100})
+    assert tiny["fit_capital"] == 100 and not tiny["candidates"]  # Cannot fund a board lot.
+    costly = post(client, "/research/ideas", {**req, "slippage_bps": 950})
+    assert costly["fit_slippage_bps"] == 950 and not costly["ideas"]
     assert client.get(ROOT+"/research").json()["items"] == []
 
     # Change every validation and holdout price. Preview still has the same code and scores.
@@ -451,8 +457,9 @@ def test_generated_ideas_are_fit_only_and_freeze_the_executable_rules(lab, monke
     for winner in result["finalists"]:
         trial = next(t for t in result["trials"] if t["id"] == winner["id"])
         assert trial["selected"] and trial["validation"]["totalTrades"] > 0
-        assert "event_study" in trial and "event_study" in winner
-        assert 5 * winner["event_study"]["events"] <= len(result["dates"])
+        assert trial["validation_checks"]["passed"]
+        assert len(trial["validation_checks"]["windows"]) == 2
+        assert "benchmark_return_pct" in winner
         replay = post(client, "/research/" + study["id"] + "/replay/" + winner["backtest_id"], {})
         assert replay["version"]["code"] == winner["code"]
     old_mode = {**req, "generation": "templates"}
@@ -518,10 +525,10 @@ def test_office_excerpt_through_research_replay_and_paper(lab, monkeypatch):
     snap["ticker"]="FPT.VN"
     observation="RSI(14) ở mức 38 trong phiên gần nhất."
     snap["reports"]["market_report"] += "\n\n" + observation
-    async def propose_test(_text, *, propose=False):
+    async def propose_test(_text, *, owner, propose=False):
         if not propose:
-            return None, "Chỉ mô tả dữ liệu."
-        return hypotheses.Rule.model_validate(draft["rule"]), None
+            return None, "Chỉ mô tả dữ liệu.", "local", "test-model"
+        return hypotheses.Rule.model_validate(draft["rule"]), None, "local", "test-model"
     with monkeypatch.context() as patch:
         patch.setenv("OPENAI_API_KEY","fixture")
         patch.setattr(hypotheses,"_model_rule",propose_test)
@@ -551,7 +558,7 @@ def test_office_excerpt_through_research_replay_and_paper(lab, monkeypatch):
     snap.update(ticker="FPT.VN", reports={"market_report":long_quote})
     async def long_signal(_text, **_):
         return hypotheses.Rule(name="SMA200",entry="Trên SMA200",exit="Dưới SMA200",
-                               assumptions="30% vốn",code='detect:\n  avg = sma(market.close,200)\nact:\n  when market.close > avg:\n    enter long with wnav 30pct\n  when market.close < avg:\n    close long'), None
+                               assumptions="30% vốn",code='detect:\n  avg = sma(market.close,200)\nact:\n  when market.close > avg:\n    enter long with wnav 30pct\n  when market.close < avg:\n    close long'), None, 'local', 'test-model'
     monkeypatch.setattr(hypotheses,"_model_rule",long_signal)
     long_draft=post(client,url,{**ref,"excerpt":long_quote})
     short_req={**req,"office_draft":long_draft["id"],"holdout_start":"2023-09-01","end":"2023-12-22"}
@@ -560,7 +567,7 @@ def test_office_excerpt_through_research_replay_and_paper(lab, monkeypatch):
     assert len(client.get(ROOT+"/research").json()["items"]) == 1
 
     async def invalid_model(_text, **_options):
-        return hypotheses.Rule(name="Test",entry="Test",exit="Test",assumptions="Test",code="missing_rule"),None
+        return hypotheses.Rule(name="Test",entry="Test",exit="Test",assumptions="Test",code="missing_rule"),None,"local","test-model"
     monkeypatch.setattr(hypotheses,"_model_rule",invalid_model)
     snap.update(ticker="FPT", reports={"market_report":"Buy the moving average breakout."})
     assert post(client,url,{**ref,"excerpt":snap["reports"]["market_report"]})["status"]=="blocked"
@@ -584,3 +591,14 @@ def test_office_model_crossover_matches_preview_and_runner():
     stop = {"left":{"kind":"loss"},"op":"at_least","right":{"kind":"number","value":4}}
     rule = OfficeRuleSpec.model_validate({**spec,"exit":[condition("cross_down"),stop]}).rule(quote)
     assert market.calculate({"mode":"validate","code":rule["code"]})["warmup"] >= 20
+
+
+def test_office_rsi_decimal_is_observed_value_not_lookback():
+    from risk_dashboard.modules.pro_lab.autoquant.office_rule_spec import OfficeRuleSpec
+    rule=OfficeRuleSpec.model_validate({
+        "name":"RSI reversal", "entry":[{"left":{"kind":"rsi","value":14},"op":"cross_up","right":{"kind":"number","value":50}}],
+        "exit":[{"left":{"kind":"rsi","value":14},"op":"cross_down","right":{"kind":"number","value":50}}],
+        "exit_join":"or","size_pct":30,"assumptions":"Chu kỳ giả định 14 phiên, 30% vốn."})
+    assert "rsi(market.close, 14)" in rule.rule("rsi 44,71, duoi nguong 50",propose=True)["code"]
+    with pytest.raises(ValueError,match="Chu kỳ"):
+        rule.rule("rsi(21) o muc 44,71",propose=True)

@@ -10,7 +10,7 @@ export default function OfficeResearchRule({draft, holdoutStart}) {
     <header><h3>{rule.name}</h3><p>{source.ticker} · {periodDate(source.report_date)} · {titles[source.report_key] || source.report_key}</p></header>
     <blockquote>{source.excerpt}</blockquote>
     <p><a href={'/trading-office/index.html#'+reportHash} target="_blank" rel="noreferrer">Mở báo cáo nguồn</a></p>
-    {source.intent === 'propose' && <p><b>{draft.method === 'openai' ? 'Giả thuyết mới do AI đề xuất' : 'Giả thuyết mới từ mẫu định lượng'}</b> · Điều kiện dưới đây được thêm để thử nghiệm quan sát trong báo cáo.</p>}
+    {source.intent === 'propose' && <p><b>{['local_gateway','openai','anthropic','gemini'].includes(draft.method) ? 'Giả thuyết mới do AI đề xuất' : 'Giả thuyết mới từ mẫu định lượng'}</b> · Điều kiện dưới đây được thêm để thử nghiệm quan sát trong báo cáo.</p>}
     <p><b>Vào lệnh</b> · {rule.entry}</p><p><b>Thoát lệnh</b> · {rule.exit}</p>
     <p><b>Giả định</b> · {rule.assumptions}</p>
     {source.data_status && !['available','complete','ok'].includes(source.data_status) && <p>Trạng thái dữ liệu của báo cáo nguồn · {source.data_status}</p>}

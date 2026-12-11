@@ -6,7 +6,6 @@ import { resolveBookSource } from '../pages/bookSource.js'
 import { DEMO_COURSES } from './demoCourses.js'
 
 export { COURSE_CATEGORIES, DEMO_COURSES } from './demoCourses.js'
-export { DEMO_BOOKS } from './demoBooks.js'
 
 export function findCourseById(courseId, catalog = DEMO_COURSES) {
   return catalog.find((c) => c.course_id === courseId) || null
@@ -173,6 +172,5 @@ export function normalizeDbBook(row) {
     download_url: row.download_url || '',
     pdf_url: source.kind === 'pdf' ? source.sourceUrl : '',
     file_name: source.sourceUrl.split('/').pop() || '',
-    key_takeaways: row.key_takeaways || [row.description || row.summary].filter(Boolean),
   }
 }

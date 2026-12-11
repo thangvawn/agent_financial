@@ -16,6 +16,7 @@ import {resolveBookSource} from './bookSource'
 import CourseCard from './CourseCard'
 import CoursePlayerPage from './CoursePlayerPage'
 import CourseSectionHeader from './CourseSectionHeader'
+import ResearchHub from '../research/ResearchHub'
 import LearningTopControls from './LearningTopControls'
 import { LEARN_SUBTABS } from '../content/learnSubTabs'
 import { AgentRunPanel } from '../../../shared/agentic/AgentRunPanel'
@@ -28,6 +29,27 @@ export default function LearningHomePage({ sessionId, onBack, initialSubTab = 'c
   const accountId = useAccountId()
   const progress = useCourseProgress(accountId, sessionId)
   const [activeSubTab, setActiveSubTab] = useState(() => LEARN_SUBTABS.find(tab => tab.id === (new URLSearchParams(window.location.search).get('tab') || initialSubTab))?.id ?? 'courses')
+  const [catalogId, setCatalogId] = useState(() => new URLSearchParams(window.location.search).get('catalogPaper'))
+  function openTab(tab, paperId = null) {
+    setActiveSubTab(tab)
+    setCatalogId(paperId)
+    const url = new URL(window.location.href)
+    url.searchParams.set('tab', tab)
+    url.searchParams.delete('paper')
+    if (paperId) url.searchParams.set('catalogPaper', paperId)
+    else url.searchParams.delete('catalogPaper')
+    if (tab !== 'research') url.searchParams.delete('settings')
+    window.history[paperId ? 'pushState' : 'replaceState'](window.history.state, '', url.pathname + url.search + url.hash)
+  }
+  useEffect(() => {
+    const restore = () => {
+      const params = new URLSearchParams(window.location.search)
+      setActiveSubTab(LEARN_SUBTABS.find(tab => tab.id === params.get('tab'))?.id || 'courses')
+      setCatalogId(params.get('catalogPaper'))
+    }
+    window.addEventListener('popstate', restore)
+    return () => window.removeEventListener('popstate', restore)
+  }, [])
   const [search, setSearch] = useState(initialSearch)
   const [difficulty, setDifficulty] = useState('all')
   const [sortBy, setSortBy] = useState('latest')
@@ -110,7 +132,7 @@ export default function LearningHomePage({ sessionId, onBack, initialSubTab = 'c
     return <><section className="lh-shell" data-domain="learn_hub" data-subtab={activeSubTab} hidden={Boolean(activeBook)}>
       <LearningTopControls
         activeSubTab={activeSubTab}
-        onSubTabChange={setActiveSubTab}
+        onSubTabChange={value => openTab(value)}
         search={search}
         onSearchChange={setSearch}
         difficulty={difficulty}
@@ -126,7 +148,7 @@ export default function LearningHomePage({ sessionId, onBack, initialSubTab = 'c
       <div className="lh-body" key={activeSubTab} id={'lh-panel-' + activeSubTab} role="tabpanel" aria-labelledby={'lh-tab-' + activeSubTab}>
         {content}
       </div>
-      {showUpload && <UploadDocumentDialog onClose={()=>setShowUpload(false)} onUpload={library.upload} onAdded={()=>setActiveSubTab('shelf')}/>}
+      {showUpload && <UploadDocumentDialog onClose={()=>setShowUpload(false)} onUpload={library.upload} onAdded={()=>openTab('shelf')}/>}
       <SpecialistChat
         bubbleOnly
         key={sessionId} agent="learn" sessionId={sessionId} caption={selectedCourse?.title || 'Học viện Northstar'}
@@ -172,11 +194,13 @@ export default function LearningHomePage({ sessionId, onBack, initialSubTab = 'c
 
         {activeSubTab === 'docs' ? (
           <div className="lh-catalog-container">
-            <DocumentLibrary onOpenBook={openBook} onUpload={()=>setShowUpload(true)} library={library} onShowShelf={()=>setActiveSubTab('shelf')} />
+            <DocumentLibrary onTranslatePaper={paper => openTab('research', paper.paper_id)} onOpenBook={openBook} onUpload={()=>setShowUpload(true)} library={library} onShowShelf={()=>openTab('shelf')} />
           </div>
         ) : null}
 
-        {activeSubTab === 'shelf' && <div className="lh-catalog-container"><PersonalLibrary library={library} onOpenBook={openBook} onUpload={()=>setShowUpload(true)} onBrowse={()=>setActiveSubTab('docs')}/></div>}
+        {activeSubTab === 'research' && <ResearchHub key={sessionId} sessionId={sessionId} catalogId={catalogId}
+          onCloseCatalog={() => openTab('research')} />}
+        {activeSubTab === 'shelf' && <div className="lh-catalog-container"><PersonalLibrary library={library} onOpenBook={openBook} onUpload={()=>setShowUpload(true)} onBrowse={()=>openTab('docs')}/></div>}
 
   </>)
 }

@@ -76,12 +76,13 @@ export async function askVideoAgent(sessionId, lessonId, { question, sourceUrl, 
 
 const inFlightCatalog = new Map()
 
-export async function fetchLearningCatalog(kind = 'video', { topic, tier, language, limit } = {}) {
+export async function fetchLearningCatalog(kind = 'video', { topic, tier, language, limit, offset } = {}) {
   const params = new URLSearchParams({ kind })
   if (topic) params.set('topic', topic)
   if (tier) params.set('tier', tier)
   if (language) params.set('language', language)
   if (limit) params.set('limit', String(limit))
+  if (offset) params.set('offset', String(offset))
   const key = params.toString()
   if (inFlightCatalog.has(key)) return inFlightCatalog.get(key)
   const task = fetch(`/api/v1/public/learning/catalog?${key}`).then(expectJson)
@@ -91,6 +92,35 @@ export async function fetchLearningCatalog(kind = 'video', { topic, tier, langua
   } finally {
     inFlightCatalog.delete(key)
   }
+}
+
+// Folder counts and bilingual search use the entire paper catalog, including older pages.
+export async function fetchPaperCatalog({ signal } = {}) {
+  const papers = new Map()
+  let offset = 0
+  const limit = 120
+  let warning = false
+  try {
+    while (!signal?.aborted) {
+      const page = await fetchLearningCatalog('paper', { offset, limit })
+      const rows = page?.items
+      if (page?.warning || !Array.isArray(rows)) {
+        warning = true
+        break
+      }
+      const before = papers.size
+      for (const paper of rows) papers.set(paper.paper_id, paper)
+      offset += rows.length
+      if (page.total == null || offset >= page.total) break
+      if (papers.size === before) {
+        warning = true
+        break
+      }
+    }
+  } catch {
+    warning = true
+  }
+  return { items: [...papers.values()], warning }
 }
 
 export async function fetchCheckpoint(sessionIdOrLessonOrOptions, lessonIdOrOptions, maybeDifficulty) {
@@ -184,9 +214,9 @@ export async function completeCheckpoint(sessionIdOrPayload, verifiedEventId, id
   return expectJson(res)
 }
 
-export async function discoverLearningPapers(query, { limit = 5 } = {}) {
+export async function discoverLearningPapers(query, { limit = 5, signal } = {}) {
   const res = await fetch('/api/v1/public/learning/catalog/papers/discover', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, limit }),
+    method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, limit }),
   })
   return expectJson(res)
 }

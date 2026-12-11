@@ -1,14 +1,16 @@
 import { useState } from 'react'
-import { Activity, ArrowLeftRight, ArrowUp, Loader2, Play, Sparkles, X } from 'lucide-react'
+import { Activity, ArrowLeftRight, ArrowUp, Loader2, Play, Sparkles } from 'lucide-react'
+import QuantPanelFrame from './QuantPanelFrame'
 import TutorMessageContent from '../../../learn-hub/components/TutorMessageContent'
 import ChatHistoryControls from '../../../../shared/agentic/ChatHistoryControls'
 import {useSpecialistChat} from '../../../../shared/agentic/useSpecialistChat'
 import { buildOfflineFallback, quantContext } from '../../services/quantCopilotService'
+import { quantRuleIntent } from '../../utils/quantaChatRules'
 import { detectQuantStudies } from '../../utils/quantChartActions'
 import { formatVnd } from '../../../market-portfolio/pages/formatMoney'
 import '../styles/simlab-quant-drawer.css'
 
-const SOURCES = { openai:'AI', quant_engine:'Định lượng', quant_local:'Định lượng', request_error:'Lỗi yêu cầu' }
+const SOURCES = { openai:'OpenAI',local_gateway:'Gateway local',gemini:'Gemini',anthropic:'Anthropic', quant_engine:'Định lượng', quant_local:'Định lượng', request_error:'Lỗi yêu cầu' }
 
 const QUICK_ACTIONS = [
   ['analyze', 'Phân tích biểu đồ'],
@@ -18,6 +20,7 @@ const QUICK_ACTIONS = [
 ]
 
 export default function PaperQuantPanel({
+  desk,
   sessionId,
   replaying = false,
   ticker,
@@ -47,37 +50,26 @@ export default function PaperQuantPanel({
     {...turn.reply,id:turn.sequence+'a',role:'assistant',subject:turn.subject},
   ])
 
-  async function submitPrompt(text, actionType='analyze') {
+  async function submitPrompt(text, actionType) {
     const clean=text.trim()
     if(!clean || busy) return
     setPending(clean)
     setLocal(null)
     const context=quantContext({
-      action_type:actionType,ticker,interval,bars:feed?.bars || [],
+      action_type:actionType ?? quantRuleIntent(clean) ?? 'analyze',ticker,interval,bars:feed?.bars || [],
       position:position ? {quantity:position.quantity,avg_cost:position.avg_cost,mark_price:position.mark_price} : null,
       cash_balance:cashBalance ?? null,current_code:currentCode || null,metrics:metrics || null,
-    })
+    }, clean)
     const sent=await history.send(clean,context,chatId=>{
       setLocal({sequence:'offline',question:clean,subject,chatId,
-        reply:buildOfflineFallback({...context,prompt:clean},context.bars)})
+        reply:buildOfflineFallback({...context,prompt:clean},feed?.bars || [])})
     })
     setPending('')
     if(sent) setQuery('')
   }
 
   return (
-    <aside className="pt-quant" aria-label="Quant AI Agent">
-      <header className="pt-panel-head">
-        <b><Sparkles size={14} /> Quant Agent</b>
-        <div className="pt-quant-head-actions">
-          {replayDate && <span className="pt-quant-source">Replay · {replayDate}</span>}
-          <span className="pt-quant-source">{ticker} · {interval.toUpperCase()}</span>
-          <button type="button" className="pt-tool" aria-label="Đóng Quant" onClick={onClose}>
-            <X size={15} />
-          </button>
-        </div>
-      </header>
-
+    <QuantPanelFrame desk={desk} ticker={ticker} interval={interval} replayDate={replayDate} onClose={onClose}>
       <ChatHistoryControls state={history} onSwitch={()=>{setQuery('');setLocal(null)}}/>
       <div className="pt-quant-thread" role="log" aria-label="Trao đổi Quant">
         {messages.length === 0 ? (
@@ -92,14 +84,14 @@ export default function PaperQuantPanel({
           </div>
         ) : (
           messages.map((msg) => {
-            const detectedStudies = msg.subject === subject && onApplyStudies ? detectQuantStudies(msg) : []
+            const detectedStudies = msg.subject === subject && !msg.suggested_dsl && onApplyStudies ? detectQuantStudies(msg) : []
             return (
               <div key={msg.id} className={`pt-quant-msg ${msg.role === 'user' ? 'is-user' : 'is-assistant'}`}>
                 {msg.role === 'user' ? (
                   <p>{msg.text}</p>
                 ) : (
                   <>
-                    <small className="pt-quant-source">{SOURCES[msg.source] || 'Chưa xác định nguồn'}{msg.source === 'openai' && msg.model && ' · '+msg.model} · {msg.subject}{msg.source==='quant_local' && ' · Chưa lưu'}</small>
+                    <small className="pt-quant-source">{SOURCES[msg.source] || 'Chưa xác định nguồn'}{msg.model && ' · '+msg.model} · {msg.subject}{msg.source==='quant_local' && ' · Chưa lưu'}</small>
                     <TutorMessageContent content={msg.answer}/>
                     {msg.bullets?.length > 0 && (
                       <ul className="pt-quant-bullets">
@@ -156,6 +148,6 @@ export default function PaperQuantPanel({
         </form>
         <small className="pt-quant-foot">Quant hỗ trợ phân tích &amp; tạo mã; hãy kiểm chứng trước khi đặt lệnh.</small>
       </div>
-    </aside>
+    </QuantPanelFrame>
   )
 }

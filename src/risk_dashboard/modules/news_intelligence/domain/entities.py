@@ -56,6 +56,7 @@ class NewsArticle:
     what_to_monitor: list[str] = field(default_factory=list)
     learn_links: list[dict[str, str]] = field(default_factory=list)
     related_entities: list[dict[str, str]] = field(default_factory=list)
+    press_date_verified: bool | None = None
 
     def to_dict(self) -> dict[str, Any]:
         time_label = self.published_at[11:16] if "T" in self.published_at else ""

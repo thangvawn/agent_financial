@@ -15,6 +15,8 @@ from typing import Iterable
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
+from risk_dashboard.platform.database.migrate import LEARNING_PAPER_SOURCES_SQL
+
 from .topics import TOPIC_BY_ID, normalize_topics, tier_for_topic
 
 USER_AGENT = "NorthstarLearningCrawler/0.1 (+https://github.com/anthropics; educational use)"
@@ -144,6 +146,12 @@ CREATE INDEX IF NOT EXISTS idx_learning_crawl_runs_started ON learning_crawl_run
 """
 
 
+# Keep the standalone crawler schema compatible with migrated databases.
+LEARNING_CATALOG_SCHEMA += LEARNING_PAPER_SOURCES_SQL + """
+CREATE TABLE IF NOT EXISTS app_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+"""
+
+
 def default_db_path() -> Path:
     """Shared Northstar DB path (same as platform.database.config.get_db_path)."""
     from risk_dashboard.platform.database.config import get_db_path
@@ -245,26 +253,22 @@ _BOOK_COLUMNS = (
     "url", "download_url", "cover_url", "language", "publication_year",
     "topics_json", "tier", "fetched_at", "is_active",
 )
-_PAPER_COLUMNS = (
-    "paper_id", "source", "external_id", "title", "authors_json", "abstract",
-    "url", "pdf_url", "category", "language", "topics_json", "tier",
-    "published_at", "fetched_at", "citation_count", "is_active",
-)
-
-
 _TABLE_BY_KIND = {
     "course": ("learning_courses", _COURSE_COLUMNS, "course_id"),
     "video": ("learning_videos", _VIDEO_COLUMNS, "video_id"),
     "book": ("learning_books", _BOOK_COLUMNS, "book_id"),
-    "paper": ("learning_papers", _PAPER_COLUMNS, "paper_id"),
 }
 
 
 def upsert_resource(conn: sqlite3.Connection, row: ResourceRow) -> str:
     """Insert or update a resource. Returns 'inserted' | 'updated' | 'skipped'.
 
-    Uses (source, external_id) as the dedup key — guaranteed unique via index.
+    Papers also reconcile arXiv versions and JOSS DOIs across source indexes.
     """
+    if row.kind == "paper":
+        from .paper_store import upsert_paper
+
+        return upsert_paper(conn, row)[0]
     if row.kind not in _TABLE_BY_KIND:
         raise ValueError(f"unknown resource kind: {row.kind}")
     table, columns, pk = _TABLE_BY_KIND[row.kind]

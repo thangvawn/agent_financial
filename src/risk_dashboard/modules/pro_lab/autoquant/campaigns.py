@@ -17,6 +17,21 @@ VERSION = "autoquant-vn-1"
 ENGINE = "quanta-daily-v2"
 FAMILIES = {"ema": "EMA", "ema_volume": "EMA + khối lượng", "rsi": "RSI"}
 FOLD = SimpleNamespace(validation_folds=1, min_validation_bars=30, validation_gap_bars=1)
+MECHANISM_METHOD = "quanta-mechanism-discovery-v2"
+MECHANISM_POLICY = {
+    "id": "quanta-mechanism-validation-v1",
+    "label": "Xác thực sau chi phí trên hai giai đoạn",
+    "explanation": (
+        "Cần ít nhất 3 lệnh đóng và tổng lãi đã chốt vẫn dương khi bỏ lệnh tốt nhất. "
+        "Mỗi nửa kỳ dùng tài khoản mới, cần có lệnh đóng và lợi suất dương. "
+        "Lợi suất toàn kỳ phải cao hơn mức tốt hơn giữa tiền mặt và mua giữ cùng tỷ trọng "
+        "ít nhất 0,10 điểm %. Khi tăng trượt giá thêm 10 bps mỗi chiều, tài khoản và "
+        "các lệnh đã đóng vẫn phải có lãi. Trong mỗi nhóm đạt chuẩn, ưu tiên lợi suất "
+        "của nửa kỳ yếu nhất, sau đó lợi suất khi tăng trượt giá rồi đến chênh lệch so với nền."
+    ),
+    "window_count": 2, "min_closed_trades": 3, "min_excess_pp": 0.1,
+    "extra_slippage_bps": 10, "cash_return_pct": 0,
+}
 
 
 @dataclass(frozen=True)
@@ -87,6 +102,8 @@ def library(owner):
 
 
 def _check_dates(req):
+    if req.generation != "discovery" and req.risk_budget_pct != 0.75:
+        raise ValueError("Ngân sách rủi ro chỉ áp dụng khi tự sinh chiến lược.")
     if (req.generation == "office") != bool(req.office_draft):
         raise ValueError("Chọn đúng bản giả thuyết Office để kiểm định.")
     if req.idea_signature and req.generation != "discovery":
@@ -108,8 +125,12 @@ def _data(req, *, include_holdout):
     return source, bars, split, fit_end, valid_start
 
 
-def _discover(training):
-    plan = market.calculate({"mode": "discover_ideas", "bars": training})
+def _discover(training, req):
+    plan = market.calculate({"mode": "discover_ideas", "bars": training,
+                             "capital": req.capital, "slippageBps": req.slippage_bps,
+                             "riskBudgetPct": req.risk_budget_pct})
+    if plan.get("method") == MECHANISM_METHOD:
+        plan["validation_policy"] = dict(MECHANISM_POLICY)
     plan["signature"] = digest({"training_hash": digest(training), "plan": plan})
     return plan
 
@@ -119,18 +140,22 @@ def preview_ideas(req):
     if req.generation == "office":
         raise ValueError("Dùng quy tắc đã xem trước trong bản giả thuyết Office.")
     source, bars, _, fit_end, _ = _data(req, include_holdout=False)
-    return {"ticker": req.ticker, "source": source, **_discover(bars[:fit_end])}
+    return {"ticker": req.ticker, "source": source, **_discover(bars[:fit_end], req)}
 
 
-def _check_preview(req, config):
+def _check_preview(req, config, *, reserved=False):
     if req.idea_signature and req.idea_signature != config.get("discovery", {}).get("signature"):
+        if reserved:
+            raise HoldoutConflict("Bản xem trước khác quy tắc đã khóa cho kỳ ngoài mẫu này. Mở nghiên cứu đã lưu hoặc chọn kỳ ngoài mẫu khác.")
         raise HoldoutConflict("Dữ liệu hoặc quy tắc đã thay đổi. Hãy sinh lại ý tưởng trước khi kiểm định.")
 
 
 def _reservation(owner, req):
     _check_dates(req)
     # Keep fingerprints of existing template studies stable across the API upgrade.
-    spec = req.model_dump(mode="json", exclude={"generation", "idea_signature", "office_draft"})
+    spec = req.model_dump(mode="json", exclude={"generation", "idea_signature", "office_draft", "risk_budget_pct"})
+    if req.risk_budget_pct != 0.75:
+        spec["risk_budget_pct"] = req.risk_budget_pct
     draft = None
     if req.generation == "office":
         draft = get_draft(owner, str(req.office_draft))
@@ -145,7 +170,7 @@ def _reservation(owner, req):
         if existing:
             if existing["removed_at"] is not None:
                 raise HoldoutConflict("Nghiên cứu đã xóa từng dùng kỳ ngoài mẫu này. Hãy chọn kỳ khác.")
-            _check_preview(req, json.loads(existing["config"]))
+            _check_preview(req, json.loads(existing["config"]), reserved=True)
             return existing
     source, bars, split, fit_end, valid_start = _data(req, include_holdout=True)
     config = {**spec, "version": VERSION, "engine": ENGINE, "split": split,
@@ -160,12 +185,14 @@ def _reservation(owner, req):
         config["office"] = draft
         config["candidates"] = [{"id":"office-rule", "family":"office", "name":rule["name"], "code":rule["code"]}]
     elif req.generation == "discovery":
-        plan = _discover(bars[:fit_end])
+        plan = _discover(bars[:fit_end], req)
         config["candidates"] = plan.pop("candidates")
         config["discovery"] = plan
         _check_preview(req, config)
         if not config["candidates"]:
-            raise ValueError("Chưa tìm được ý tưởng đủ quan sát và cao hơn mức nền trong kỳ huấn luyện.")
+            raise ValueError("Chưa tìm được ý tưởng đủ điều kiện. " + (
+                plan.get("empty_message") or "Mở bản xem trước để kiểm tra dữ liệu huấn luyện."
+            ))
     else:
         config["candidates"] = market.calculate({"mode": "research_plan", "candidates": candidates()})
     study = str(uuid4())
@@ -175,7 +202,7 @@ def _reservation(owner, req):
         if existing:
             if existing["removed_at"] is not None:
                 raise HoldoutConflict("Nghiên cứu đã xóa từng dùng kỳ ngoài mẫu này. Hãy chọn kỳ khác.")
-            _check_preview(req, json.loads(existing["config"]))
+            _check_preview(req, json.loads(existing["config"]), reserved=True)
             return existing
         overlap = conn.execute("""SELECT id FROM quanta_research WHERE owner=? AND ticker=?
             AND holdout_start<=? AND holdout_end>=?""", (owner, req.ticker, spec["end"], spec["holdout_start"])).fetchone()
@@ -190,8 +217,33 @@ def _reservation(owner, req):
 
 
 def _rank(trial):
+    checks = trial.get("validation_checks")
+    if checks:
+        return (min(w["net_return_pct"] for w in checks["windows"]),
+                checks["stress_return_pct"], checks["excess_pp"])
     m = trial["validation"]
     return (m["totalTrades"] > 0, m["totalReturnPct"], -m["maxDrawdown"], trial["fit"]["totalReturnPct"])
+
+
+def _validation_reason(trial, policy):
+    checks = trial["validation_checks"]
+    if checks["passed"]:
+        return ("Đạt các ngưỡng và được chọn trong nhóm" if trial["selected"]
+                else "Đạt các ngưỡng nhưng xếp sau biến thể cùng nhóm")
+    failure = checks["failed_checks"][0]
+    if failure == "closed_trades":
+        return f"Chỉ đóng {checks['closed_trades']}/{policy['min_closed_trades']} lệnh cần có trong kỳ xác thực."
+    if failure == "economic_hurdle":
+        return (f"Lợi suất ròng {checks['net_return_pct']:.2f}% thấp hơn ngưỡng "
+                f"{checks['required_return_pct']:.2f}% sau khi đối chiếu tiền mặt và mua giữ.")
+    if failure == "stable_windows":
+        windows = (f"{w['net_return_pct']:.2f}% ({w['closed_trades']} lệnh đóng)" for w in checks["windows"])
+        return "Hai nửa kỳ chưa cùng đạt lợi suất dương và có lệnh đóng: " + ", ".join(windows) + "."
+    if failure == "realized_without_best":
+        return (f"Bỏ lệnh có lãi cao nhất, các lệnh còn lại đóng góp "
+                f"{checks['realized_without_best_pct']:.2f}% vốn ban đầu.")
+    return (f"Ở trượt giá {checks['stress_slippage_bps']:g} bps mỗi chiều, lợi suất tài khoản "
+            f"{checks['stress_return_pct']:.2f}%, lãi/lỗ đã chốt {checks['stress_realized_pct']:.2f}% vốn.")
 
 
 def run(owner, req):
@@ -202,20 +254,29 @@ def run(owner, req):
     split, study = config["split"], row["id"]
     options = {"capital": config["capital"], "slippageBps": config["slippage_bps"]}
     specs = config["candidates"]
+    discovery = config.get("discovery", {})
+    policy = discovery["validation_policy"] if discovery.get("method") == MECHANISM_METHOD else None
     # No holdout candles enter parameter selection. Freeze a winner per mechanism.
     dev = market.calculate(dict(mode="research_dev", bars=bars[:split], candidates=specs,
                                 fitEnd=config["fit_end"], validationStart=config["validation_start"],
-                                measureIdeas="discovery" in config, **options))
+                                measureIdeas="discovery" in config and not policy, validationPolicy=policy, **options))
     by_id = {x["id"]: x for x in specs}
     trials = [{**by_id[t["id"]], **t} for t in dev]
     winners = []
     for family in dict.fromkeys(t["family"] for t in trials):
-        best = max((t for t in trials if t["family"] == family), key=_rank)
-        if "discovery" not in config or best["validation"]["totalTrades"] > 0:
-            winners.append(best)
+        family_trials = [t for t in trials if t["family"] == family]
+        if policy:
+            family_trials = [t for t in family_trials if t["validation_checks"]["passed"]]
+        elif "discovery" in config:
+            family_trials = [t for t in family_trials if t["validation"]["totalTrades"] > 0]
+        if family_trials:
+            winners.append(max(family_trials, key=_rank))
     ids = {t["id"] for t in winners}
     for t in trials:
         t["selected"] = t["id"] in ids
+        if policy:
+            t["reason"] = _validation_reason(t, policy)
+            continue
         t["reason"] = ("Quy tắc cố định từ báo cáo" if "office" in config else "Được chọn trong nhóm" if t["selected"] else
                        "Chưa có lệnh đóng khi xác thực" if not t["validation"]["totalTrades"] else
                        "Xếp sau theo tiêu chí xác thực")
@@ -223,7 +284,7 @@ def run(owner, req):
     if winners:
         evaluated = market.calculate(dict(mode="research_holdout", bars=bars, evaluationStart=split,
                                           candidates=[by_id[t["id"]] for t in winners],
-                                          measureIdeas="discovery" in config, **options))
+                                          measureIdeas="discovery" in config and not policy, validationPolicy=policy, **options))
     scored = bars[split:]
     with open_db() as conn:
         conn.execute("BEGIN IMMEDIATE")
@@ -249,12 +310,16 @@ def run(owner, req):
             conn.execute("INSERT INTO quanta_backtests VALUES (?,?,?,?,?,?,?,?,?)",
                          (test, owner, ver["id"], key, digest(manifest), row["created_at"], encode(manifest), encode(scored), encode(result)))
             hypothesis_test = {"event_study": item["event_study"]} if "event_study" in item else {}
+            if "benchmark_return_pct" in item:
+                hypothesis_test["benchmark_return_pct"] = item["benchmark_return_pct"]
             finalists.append({**spec, **hypothesis_test, "code": item["code"], "backtest_id": test, "version_id": ver["id"], "metrics": result["metrics"],
                               "equity": [p["equity"] for p in result["equityCurve"]]})
         report = {"trials": trials, "finalists": finalists, "dates": [b["time"] for b in scored],
                   "benchmark": [options["capital"] * b["close"] / scored[0]["close"] for b in scored],
                   "training_from": bars[0]["time"], "fit_to": bars[config["fit_end"] - 1]["time"],
                   "validation_from": bars[config["validation_start"]]["time"], "validation_to": bars[split-1]["time"]}
+        if policy:
+            report["validation_policy"] = policy
         conn.execute("UPDATE quanta_research SET result=? WHERE id=?", (encode(report), study))
     return detail(owner, study)
 

@@ -3,16 +3,10 @@ import { ArrowLeft, ArrowUpRight, Expand, Minus, Plus, Scan, List, Map as MapIco
 import useHeatmapLayout from '../hooks/useHeatmapLayout'
 import useHeatmapCamera from '../hooks/useHeatmapCamera'
 import { projectCells, projectSectors, focusBounds } from '../services/marketHeatmapViewport'
-import { buildHeatmap, formatChange, formatMetric, formatNumber, METRICS, priceState, STATE_LABEL, HEATMAP_COLOR_LEGEND, tileColor } from '../services/marketHeatmapModel'
+import { boardSnapshotLabel, boardTime, buildHeatmap, heatmapBoardState, formatChange, formatMetric, formatNumber, METRICS, priceState, STATE_LABEL, HEATMAP_COLOR_LEGEND, tileColor } from '../services/marketHeatmapModel'
 import './market-heatmap.css'
 
 const EMPTY = []
-const timeLabel = value => {
-  const date = new Date(value || '')
-  return Number.isNaN(date.valueOf()) ? 'Chưa rõ thời gian' : new Intl.DateTimeFormat('vi-VN', {
-    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh',
-  }).format(date)
-}
 const HeatmapCell = memo(function HeatmapCell({ id, sector, label, color, x, y, width, height, font, index, active, tabIndex }) {
   return <g data-cell-id={id} data-cell-index={index} role="button" tabIndex={tabIndex}
     aria-label={`${id}, ${label}, ${sector}`}>
@@ -39,7 +33,10 @@ export default function MarketHeatmap({ onSelectSymbol, feed }) {
   const [fullscreen, setFullscreen] = useState(false)
   const [screenError, setScreenError] = useState('')
   const panelRef = useRef(null), plotRef = useRef(null), svgRef = useRef(null)
-  const items = data?.items || EMPTY
+  const boardState = heatmapBoardState(data)
+  const hasTrades = boardState === 'last_traded' || boardState === 'trading'
+  const snapshotLabel = boardSnapshotLabel(data, error)
+  const items = hasTrades ? data.items : EMPTY
   const mobile = width > 0 && width < 640
   const height = mobile ? 540 : fullscreen ? Math.max(500, window.innerHeight - 210) : 650
   const model = useMemo(() => buildHeatmap(items, { metric, exchange, sector }), [items, metric, exchange, sector])
@@ -93,6 +90,7 @@ export default function MarketHeatmap({ onSelectSymbol, feed }) {
   }, [])
 
   function change(setter, value) { setter(value); setHover(null); setFocusId(''); setQuery('') }
+  function clearFilters() { change(setExchange, ''); setSector(''); setMetric('value') }
   function reload() { refresh(); if (layoutError) retryLayout() }
   function drill(id) { change(setSector, id); setQuery('') }
   function showTip(cell, event, pinned = false) {
@@ -164,6 +162,7 @@ export default function MarketHeatmap({ onSelectSymbol, feed }) {
     </header>
     <div className="vn-heatmap__summary">
       <div className="vn-heatmap__caption">
+        {snapshotLabel && <strong className="vn-heatmap__stale">{snapshotLabel}</strong>}
         {sector && <button type="button" onClick={() => drill('')} aria-label="Bỏ lọc ngành"><ArrowLeft size={13} />Tất cả ngành</button>}
       </div>
       {!table && model.mapRows.length > 0 && <div className="vn-heatmap__view-controls" aria-label="Điều khiển bản đồ">
@@ -173,13 +172,22 @@ export default function MarketHeatmap({ onSelectSymbol, feed }) {
         <button onClick={camera.reset} disabled={!layout} aria-label="Về toàn cảnh" title="Về toàn cảnh"><Scan size={15} /><span>Toàn cảnh</span></button>
       </div>}
     </div>
-    {(error || screenError) && <div className="vn-heatmap__message" role="alert">{error || screenError}{error && <button onClick={reload}>Thử lại</button>}</div>}
+    {((error && hasTrades) || screenError) && <div className="vn-heatmap__message" role="alert">{error || screenError}{error && <button onClick={reload}>Thử lại</button>}</div>}
     {layoutError && layout && <div className="vn-heatmap__message" role="alert">Chưa cập nhật được diện tích ô; đang giữ bố cục trước.<button onClick={retryLayout}>Thử dựng lại bản đồ</button></div>}
     <div className={`vn-heatmap__plot${table ? ' is-table' : ''}`} ref={plotRef} style={{ '--map-height': `${height}px` }}>
       {loading && !data ? <div className="vn-heatmap__empty" role="status">Đang tải bản đồ thị trường…</div>
-        : !data && error ? <div className="vn-heatmap__empty"><h3>Chưa tải được dữ liệu thị trường</h3><p>Bấm Thử lại để kết nối lại nguồn dữ liệu.</p></div>
-        : !model.eligible ? <div className="vn-heatmap__empty"><h3>Chưa có mã đủ dữ liệu trong phạm vi này</h3><p>Thử một ngành, sàn hoặc cách tính diện tích khác.</p><button onClick={() => { setSector(''); setExchange(''); setQuery(''); setMetric('value') }}>Xóa bộ lọc</button></div>
-          : table ? <div className="vn-heatmap__table-wrap"><table><thead><tr><th>Mã</th><th>Ngành</th><th>Giá (đ)</th><th>Biến động</th><th>{METRICS[metric].label}</th></tr></thead><tbody>{model.rows.map(item => <tr key={item.symbol}><td><button onClick={() => onSelectSymbol(item.symbol)}>{item.symbol}</button></td><td>{item.sector}</td><td>{formatNumber(item.price, 0)}</td><td>{formatChange(item.change_pct)}</td><td>{formatMetric(item[metric], metric)}</td></tr>)}</tbody></table></div>
+        : !hasTrades ? <div className="vn-heatmap__empty" role="status">
+          <h3>{boardState === 'awaiting_trades' ? 'Bảng giá chưa ghi nhận khớp lệnh' : 'Chưa có dữ liệu bảng giá'}</h3>
+          <p>{error || (boardState === 'awaiting_trades' ? 'Bản đồ sẽ tự cập nhật khi có dữ liệu khớp lệnh.' : 'Đang chờ dữ liệu từ nguồn bảng giá.')}</p>
+          <button onClick={reload} disabled={loading}>Thử lại</button>
+        </div>
+        : !model.eligible ? <div className="vn-heatmap__empty" role="status">
+          <h3>{!model.selected ? 'Không có mã trong sàn hoặc ngành đã chọn' : `Chưa có dữ liệu diện tích theo ${METRICS[metric].label.toLowerCase()}`}</h3>
+          {model.alternativeMetric && <button onClick={() => change(setMetric, model.alternativeMetric)}>Xem theo {METRICS[model.alternativeMetric].label.toLowerCase()}</button>}
+          {(exchange || sector) && <button onClick={clearFilters}>Xóa bộ lọc</button>}
+          {!model.alternativeMetric && !exchange && !sector && <button onClick={reload} disabled={loading}>Tải lại dữ liệu</button>}
+        </div>
+          : table ? <div className="vn-heatmap__table-wrap"><table><thead><tr><th>Mã</th><th>Ngành</th><th>Giá (đ)</th><th>Biến động</th><th>{METRICS[metric].label}</th></tr></thead><tbody>{model.rows.map(item => <tr key={item.symbol}><td><button onClick={() => onSelectSymbol(item.symbol)}>{item.symbol}</button></td><td>{item.sector}</td><td>{formatNumber(item.price, 0)}</td><td>{priceState(item) === 'unknown' ? '—' : formatChange(item.change_pct)}</td><td>{formatMetric(item[metric], metric)}</td></tr>)}</tbody></table></div>
             : !model.mapRows.length ? <div className="vn-heatmap__empty"><h3>Chưa có mã đủ giá và % biến động</h3><p>Các mã thiếu thông tin vẫn có trong dạng bảng.</p><button onClick={() => setTable(true)}>Xem dạng bảng</button></div>
             : layoutError && !layout ? <div className="vn-heatmap__empty" role="alert"><p>{layoutError}</p><button onClick={retryLayout}>Thử dựng lại bản đồ</button><button onClick={() => setTable(true)}>Xem dạng bảng</button></div>
               : <>
@@ -214,7 +222,8 @@ export default function MarketHeatmap({ onSelectSymbol, feed }) {
       <details className="vn-heatmap__info"><summary>Dữ liệu & cách xem</summary>
         <div><p>Diện tích theo {METRICS[metric].label.toLowerCase()}; màu theo % so với tham chiếu. Nhóm ngành ICB.</p>
           <p>Kéo để di chuyển. Ctrl + cuộn hoặc chụm hai ngón để zoom. Chọn ô để xem chi tiết.</p>
-          <p>Cập nhật {timeLabel(data?.last_success_at || data?.as_of)}{data?.source ? ` · ${data.source.toUpperCase()}` : ''}.</p>
+          {hasTrades && <p>Dữ liệu hiển thị lúc {boardTime(data.as_of)}{data.source ? ` · ${data.source.toUpperCase()}` : ''}.</p>}
+          {data?.latest_board_as_of && data.latest_board_as_of !== data.as_of && <p>Lần ghi nhận bảng giá mới nhất · {boardTime(data.latest_board_as_of)}.</p>}
           <p>{model.missing > 0 ? `${formatNumber(model.missing, 0)} mã thiếu dữ liệu diện tích. ` : ''}{model.zero > 0 ? `${formatNumber(model.zero, 0)} mã có giá trị bằng 0. ` : ''}{model.missingChange > 0 ? `${model.missingChange} mã chưa có % hợp lệ, xem ở dạng bảng.` : ''}</p>
         </div>
       </details>

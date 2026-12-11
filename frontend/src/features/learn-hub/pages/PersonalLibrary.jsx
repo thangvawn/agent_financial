@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, Plus, Search, Upload } from 'lucide-react'
 import { DOCUMENT_KINDS, READING_STATUSES, filterShelf, shelfBook } from '../services/personalLibraryApi'
 import LearnSectionHeader from './LearnSectionHeader'
 import ShelfCard from './ShelfCard'
+import { needsBookPdf } from './legacyShelfBook'
 import './library-editorial.css'
 import './personal-library.css'
 
@@ -16,6 +17,7 @@ export default function PersonalLibrary({ library, onOpenBook, onUpload, onBrows
   const recentItem = filterShelf(library.items, { status: 'history' })[0]
     || library.items.find((item) => item.status === 'reading')
     || null
+  const recentNeedsPdf = needsBookPdf(recentItem)
   const recentPct = recentItem?.page_count > 0
     ? Math.min(100, Math.round((recentItem.current_page / recentItem.page_count) * 100))
     : 0
@@ -36,13 +38,13 @@ export default function PersonalLibrary({ library, onOpenBook, onUpload, onBrows
           <div className="pl-hero__info">
             <span className="pl-hero__eyebrow">Đang đọc gần nhất · {DOCUMENT_KINDS[recentItem.kind] || 'Tài liệu'}</span>
             <h3>{recentItem.title}</h3>
-            <p className="pl-author">{recentItem.author || 'Tài liệu lưu trữ'} {recentItem.page_count > 0 ? `· Trang ${recentItem.current_page}/${recentItem.page_count} (${recentPct}%)` : ''}</p>
-            {recentItem.page_count > 0 && (
+            <p className="pl-author">{recentItem.author || 'Tài liệu lưu trữ'} {recentNeedsPdf ? '· Chưa có PDF toàn văn' : recentItem.page_count > 0 ? `· Trang ${recentItem.current_page}/${recentItem.page_count} (${recentPct}%)` : ''}</p>
+            {!recentNeedsPdf && recentItem.page_count > 0 && (
               <div className="pl-progress pl-hero__progress"><span style={{ width: `${recentPct}%` }} /></div>
             )}
           </div>
-          <button type="button" className="lhc-btn lhc-btn--primary" onClick={() => onOpenBook(shelfBook(recentItem))}>
-            Đọc tiếp<ArrowRight size={15} />
+          <button type="button" className="lhc-btn lhc-btn--primary" onClick={recentNeedsPdf ? onUpload : () => onOpenBook(shelfBook(recentItem))}>
+            {recentNeedsPdf ? <>Thêm PDF của bạn<Upload size={15} /></> : <>Đọc tiếp<ArrowRight size={15} /></>}
           </button>
         </section>
       )}
@@ -76,7 +78,7 @@ export default function PersonalLibrary({ library, onOpenBook, onUpload, onBrows
       {library.loading ? (
         <p className="pl-loading" role="status">Đang tải kệ sách…</p>
       ) : items.length ? (
-        <div className="pl-grid">{items.map((item) => <ShelfCard key={item.id} item={item} library={library} onOpen={onOpenBook} />)}</div>
+        <div className="pl-grid">{items.map((item) => <ShelfCard key={item.id} item={item} library={library} onOpen={onOpenBook} onUpload={onUpload} />)}</div>
       ) : (
         <div className="pl-empty">
           <BookOpen size={28} />

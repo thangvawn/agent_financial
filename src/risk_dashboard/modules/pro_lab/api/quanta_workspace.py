@@ -95,6 +95,7 @@ def control(sid: UUID, req: Control, p: AuthPrincipal = Depends(resolve_principa
 
 
 class ResearchPlan(BaseModel):
+    risk_budget_pct: float = Field(default=0.75, ge=0.25, le=2, allow_inf_nan=False)
     generation: Literal["templates", "discovery", "office"] = "templates"
     idea_signature: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     office_draft: UUID | None = None

@@ -133,6 +133,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             or "/ai/" in path
             or "/agentic/" in path
             or "/ai-tutor" in path
+            or "/learning/research/papers/" in path
             or "/video-agent/" in path
             or path.endswith("/pro-lab/runs")
             or path.endswith("/simulation/office/sessions")
@@ -144,11 +145,14 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         is_reader_get = method == "GET" and (
             "/learning/reader/check" in path or "/learning/reader/stream" in path
         )
+        is_research_key_write = method in {"PUT", "DELETE"} and path.startswith(
+            "/api/v1/public/learning/research/keys/"
+        )
         if is_auth_post:
             limiter = _AUTH_LIMITER
             limit = _env_int("AUTH_RATE_LIMIT_MAX_REQUESTS", 15)
             bucket_key = f"auth:{_client_key(request)}"
-        elif is_ai_or_compute_post or is_reader_get:
+        elif is_ai_or_compute_post or is_reader_get or is_research_key_write:
             limiter = _AI_LIMITER
             limit = _env_int("AI_RATE_LIMIT_MAX_REQUESTS", 60)
             bucket_key = f"ai:{_client_key(request)}"

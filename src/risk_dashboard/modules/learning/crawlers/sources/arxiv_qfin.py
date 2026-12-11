@@ -5,6 +5,7 @@ No API key required. We map arXiv subcategories to our internal topics.
 """
 from __future__ import annotations
 
+import re
 import sqlite3
 import xml.etree.ElementTree as ET
 from urllib.parse import urlencode
@@ -15,6 +16,7 @@ from ..common import (
     stable_id,
     upsert_resource,
 )
+from ..paper_store import translation_source
 from ..runner import CrawlResult
 
 KIND = "paper"
@@ -70,7 +72,8 @@ def crawl(conn: sqlite3.Connection, *, limit: int, run_id: str) -> CrawlResult: 
 
         for entry in root.findall("a:entry", ATOM_NS):
             arxiv_id_raw = entry.findtext("a:id", default="", namespaces=ATOM_NS)
-            external_id = arxiv_id_raw.rsplit("/", 1)[-1].split("v")[0].strip()
+            publisher_id = translation_source("arxiv", arxiv_id_raw, None)
+            external_id = re.sub(r"v\d+$", "", publisher_id or "")
             if not external_id:
                 result.skipped += 1
                 continue
@@ -112,6 +115,7 @@ def crawl(conn: sqlite3.Connection, *, limit: int, run_id: str) -> CrawlResult: 
                     "abstract": abstract[:4000],
                     "pdf_url": pdf_url,
                     "category": category,
+                    "publisher_id": publisher_id,
                     "published_at": published,
                 },
             )

@@ -49,7 +49,6 @@ export default function SimulationLabWorkspace({ sessionId, initialDesign = fals
   }, [])
   const officeDraft = mode === 'research' ? new URLSearchParams(location.search).get('officeDraft') : null
   const [quantaCode, setQuantaCode] = useState(workflow.preloadedStrategyCode || sharedInit.code || DEFAULT_QUANTA_CODE)
-  const [quantOpen, setQuantOpen] = useState(false)
   const [isBlueprintModalOpen, setIsBlueprintModalOpen] = useState(false)
   const [versionDialog, setVersionDialog] = useState(enterDesigner)
   const [design, setDesign] = useState(enterDesigner)
@@ -148,6 +147,7 @@ export default function SimulationLabWorkspace({ sessionId, initialDesign = fals
   return (
     <div className="quanta-simulation-lab pt-workspace">
       <SimLabModeSwitch mode={mode} onMode={changeMode}>
+        {(officeTool || mode === 'research') && <a className="sim-ai-settings-link" href="/learn?tab=research&settings=ai-keys">Cấu hình dịch vụ AI</a>}
         {officeTool && <button type="button" aria-label={expanded ? 'Thu nhỏ Trading Office' : 'Mở rộng Trading Office'} title={expanded ? 'Thu nhỏ' : 'Toàn màn hình'} onClick={() => {
           const workspace = content.current?.closest('.pt-workspace')
           const openOffice = () => window.open('/trading-office/index.html#view=' + officeTool.officeView, '_blank', 'noopener')
@@ -167,7 +167,7 @@ export default function SimulationLabWorkspace({ sessionId, initialDesign = fals
               <SimLabPaperDesk key={JSON.stringify([accountId, sessionId])} accountId={accountId} sessionId={sessionId} ticker={ticker}
                 feed={marketSourceInfo?.period === period && marketSourceInfo?.interval === interval ? marketSourceInfo : null}
                 chartError={error} onChoose={setTicker} interval={interval} period={period} onInterval={setInterval} onPeriod={selectPeriod} onMode={changeMode}
-                onDesign={openDesigner} onPaperLibrary={() => openVersions(true)} onCreateStrategy={createFromChart} quant={quantOpen} setQuant={setQuantOpen} quantaCode={quantaCode} setQuantaCode={setQuantaCode}
+                onDesign={openDesigner} onPaperLibrary={() => openVersions(true)} onCreateStrategy={createFromChart} quantaCode={quantaCode} setQuantaCode={setQuantaCode}
                 initialStudies={sharedInit.studies} onShare={handleShareWorkspace} shareCopied={shareCopied} />
             </main>
           ) : (
@@ -176,7 +176,7 @@ export default function SimulationLabWorkspace({ sessionId, initialDesign = fals
               startEditing={fromChart || Boolean(preloadedStrategyCode)} period={period} feed={marketSourceInfo} result={simulationResult} error={error} isRunning={isRunning}
               code={quantaCode} setCode={setQuantaCode} onChoose={setTicker} onInterval={setInterval} onPeriod={selectPeriod}
               onMode={changeMode} onRun={handleManualReRun} manualRun={manualRun} startReport={startReport} onDesign={openDesigner} onSaved={() => openVersions()} fixedRange={frozen ? frozen.manifest.start + ' — ' + frozen.manifest.end : null}
-              quantOpen={quantOpen} setQuantOpen={setQuantOpen} onApplyStrategy={(dsl) => applyAndRunStrategy(dsl, 'studio')} onShare={() => handleShareWorkspace()} shareCopied={shareCopied} />
+              onApplyStrategy={(dsl) => applyAndRunStrategy(dsl, 'studio')} onShare={() => handleShareWorkspace()} shareCopied={shareCopied} />
           )}
       </div>
       {versionDialog && <StrategyVersionDialog onResearch={() => { setVersionDialog(false); changeMode('research') }} design={design} startVisual={startVisual} onReport={(data) => { loadTest(data); setStartReport(true); setEditingKey((i) => i + 1) }} initialLibrary={openLibrary} sessionId={sessionId} code={quantaCode} ticker={ticker} interval={interval} feed={marketSourceInfo}

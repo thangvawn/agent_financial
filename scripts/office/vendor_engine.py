@@ -34,10 +34,15 @@ def main():
         (office/"gateway.py").unlink()
         subprocess.run(["git", "apply", str(dest/"provider"/"server.patch")], cwd=stage, check=True)
         vendors = stage / "tradingagents" / "dataflows" / "vendors"
-        for name in ("google_news_rss.py", "reddit_oauth.py", "public_sentiment.py"):
+        for name in ("google_news_rss.py", "reddit_oauth.py", "public_sentiment.py", "northstar_news.py", "f247.py"):
             shutil.copyfile(dest/"data_sources"/name, vendors/name)
         subprocess.run(["git", "apply", str(dest/"data_sources"/"engine.patch")], cwd=stage, check=True)
         subprocess.run(["git", "apply", str(dest/"data_sources"/"sentiment.patch")], cwd=stage, check=True)
+        identity = dest.parents[1] / "src/risk_dashboard/modules/pro_lab/application/vn_news_identity.py"
+        shutil.copyfile(identity, vendors / identity.name)
+        subprocess.run(["git", "apply", str(dest/"data_sources"/"press.patch")], cwd=stage, check=True)
+        for name in ("forum.patch", "stocktwits.patch"):
+            subprocess.run(["git", "apply", str(dest/"data_sources"/name)], cwd=stage, check=True)
         os.chdir(stage)
         wheel = build_wheel(str(dest/"packages"))
         print(wheel, hashlib.sha256((dest/"packages"/wheel).read_bytes()).hexdigest())

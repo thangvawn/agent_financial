@@ -82,3 +82,6 @@
 .aq-asset-menu button:is(:hover,:focus-visible,[aria-pressed=true]) {background:var(--pt-control)}
 .aq-asset-menu small {margin-left:auto;color:var(--pt-muted)}
 .aq-asset-menu p {padding:6px}
+.aq-results caption {white-space:normal}
+.aq-audit td:last-child {white-space:normal;min-width:14em;text-align:left}
+.aq-rejections {margin:7px 0;padding-inline-start:17px;color:var(--pt-muted);font-size:12px}

@@ -74,7 +74,9 @@ class SSESafeGZipMiddleware:
             await self.app(scope, receive, send)
             return
         path = scope.get("path", "")
-        if any(path.endswith(suffix) for suffix in _SSE_PATH_SUFFIXES):
+        # A reader may first probe a byte range and then fetch the full book.
+        # Serve both from the same on-disk representation and ETag.
+        if path.startswith("/learning-assets/books/") or path.endswith(_SSE_PATH_SUFFIXES):
             await self.app(scope, receive, send)
             return
         headers = dict(scope.get("headers") or [])

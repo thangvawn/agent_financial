@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { cancelMpOrder, checkPaperLimits, fetchPaperDesk, placeMpOrder, recheckMpOrder } from '../../../market-portfolio/services/marketPortfolioApi'
 import { formatVnd } from '../../../market-portfolio/pages/formatMoney'
-import { ArrowLeftRight, BookOpen, RefreshCw, X } from 'lucide-react'
+import { ArrowLeftRight, BookOpen, ChartNoAxesCombined, RefreshCw, X } from 'lucide-react'
 import PaperPriceChart, { ChartTool } from './PaperPriceChart'
 import SimLabCompareChart from './SimLabCompareChart'
 import PaperQuantPanel from './PaperQuantPanel'
@@ -10,10 +10,14 @@ import PaperDockBars from './PaperDockBars'
 import SimLabHeader from './SimLabHeader'
 import SimLabRangeFooter from './SimLabRangeFooter'
 import { runDeterministicBacktest } from '../../utils/quantaBacktestSimulator'
+import { useStrategyPlotOverlay } from './useStrategyPlotOverlay'
 import { parseQuantaParams } from '../../utils/quantaParamParser'
 import PaperLedger from './PaperLedger'
 import { paperStatus } from '../../utils/paperStatus'
+import { DeskDivider, useDeskLayout } from './DeskLayout'
+import SimLabTearsheet from './SimLabTearsheet'
 import '../styles/paper-terminal.css'
+import '../styles/paper-desk-layout.css'
 
 const BUY_FEE_RATE = 0.0015
 const SELL_FEE_RATE = 0.0025
@@ -24,22 +28,38 @@ function errorText(reason) {
   return reason.message
 }
 
-export default function SimLabPaperWorkspace(props) {
-  const [studies, setStudies] = useState(() => props.initialStudies || [])
-  const [pane, setPane] = useState('')
-  const [ledger, setLedger] = useState(false)
-  const [splitView, setSplitView] = useState(false)
-  useEffect(() => {
-    const mobile = window.matchMedia('(max-width:760px)')
-    const change = () => { props.setQuant(false); setLedger(false); setPane('') }
-    mobile.addEventListener('change', change)
-    return () => mobile.removeEventListener('change', change)
-  }, [props])
-  return <SimLabPaperDesk key={props.ticker} {...props} studies={studies} setStudies={setStudies} pane={pane} setPane={setPane} ledger={ledger} setLedger={setLedger} splitView={splitView} setSplitView={setSplitView} />
+function watchCompact(callback) {
+  const media = window.matchMedia('(max-width:760px)')
+  media.addEventListener('change', callback)
+  return () => media.removeEventListener('change', callback)
 }
 
-function SimLabPaperDesk({ ticker, studies, setStudies, accountId, sessionId, feed, chartError, onChoose, interval, period, onInterval, onPeriod, onMode, onPaperLibrary, quant, setQuant, pane, setPane, ledger, setLedger, quantaCode, setQuantaCode, splitView, setSplitView, onShare, shareCopied }) {
-  const [desk, setDesk] = useState(null); const [scriptResult, setScriptResult] = useState(null); const [scriptError, setScriptError] = useState('')
+export default function SimLabPaperWorkspace(props) {
+  const [studies, setStudies] = useState(() => props.initialStudies || [])
+  const personal = useDeskLayout(props.accountId, 'paper')
+  const compact = useSyncExternalStore(watchCompact, () => window.matchMedia('(max-width:760px)').matches)
+  const [sheet, setSheet] = useState('')
+  const { layout, update } = personal
+  const quant = compact ? sheet === 'quant' : layout.chatOpen
+  const pane = compact ? (['order', 'account', 'watchlist', 'script'].includes(sheet) ? sheet : '') : layout.sidePanel
+  const lower = compact ? (['ledger', 'performance'].includes(sheet) ? sheet : '') : layout.reportOpen && layout.lowerPanel
+  const setPane = (id) => compact ? setSheet(id) : update({ sidePanel: id })
+  const setQuant = (open) => compact ? setSheet(open ? 'quant' : '') : update({ chatOpen: open })
+  const setLower = (id) => compact ? setSheet(id) : update(id ? { reportOpen: true, lowerPanel: id } : { reportOpen: false })
+  return <SimLabPaperDesk key={props.ticker} {...props} studies={studies} setStudies={setStudies}
+    personal={personal} compact={compact} quant={quant} setQuant={setQuant} pane={pane} setPane={setPane}
+    lower={lower} setLower={setLower} />
+}
+
+function SimLabPaperDesk({ ticker, studies, setStudies, accountId, sessionId, feed, chartError, onChoose,
+  interval, period, onInterval, onPeriod, onMode, onDesign, onCreateStrategy, onPaperLibrary, quant, setQuant, pane, setPane,
+  lower, setLower, personal, compact, quantaCode, setQuantaCode, onShare, shareCopied }) {
+  const { layout, update } = personal
+  const ledger = lower === 'ledger'
+  const splitView = layout.splitView
+  const center = useRef(null)
+  const pair = useRef(null)
+  const [desk, setDesk] = useState(null); const [scriptRun, setScriptRun] = useState(null); const [scriptError, setScriptError] = useState('')
   const terminal = useRef(null)
   const [side, setSide] = useState('BUY'); const [type, setType] = useState('MP'); const [size, setSize] = useState('100')
   const [limit, setLimit] = useState(''); const [notice, setNotice] = useState(''); const [loadError, setLoadError] = useState('')
@@ -107,23 +127,28 @@ function SimLabPaperDesk({ ticker, studies, setStudies, accountId, sessionId, fe
     act(async () => { const order = await placeMpOrder(sessionId, { symbol: ticker, side, orderType: type, quantity, limitPrice: limit, clientOrderId: submission.current.id }); submission.current = null; return order }, pendingLabel)
   }
 
-  const isMobile = () => window.matchMedia('(max-width:760px)').matches
-  const showPane = (next) => { if (isMobile()) { setQuant(false); setLedger(false) } setPane(next) }
+  const showPane = setPane
   const openSide = (next) => { showPane('order'); setSide(next); setNotice('') }
-  const toggleQuant = () => { if (isMobile()) { setPane(''); setLedger(false) } setQuant(!quant) }
-  const toggleLedger = () => { if (isMobile()) { setPane(''); setQuant(false) } setLedger(!ledger) }
+  const toggleQuant = () => setQuant(!quant)
+  const toggleLedger = () => setLower(ledger ? '' : 'ledger')
   const currentFeed = feed?.ticker === ticker ? feed : null
   const replayControl = useState({ key: '', count: null, speed: 1, playing: false })
-  const replayKey = [ticker, interval, period, currentFeed?.bars.length || 0].join(':')
-  const cursor = replayControl[0].key === replayKey ? replayControl[0].count : null
+  const replayKey = [ticker, interval, period].join(':')
+  const cursor = currentFeed && replayControl[0].key === replayKey ? replayControl[0].count : null
   const quantFeed = cursor == null ? currentFeed : { ...currentFeed, bars: currentFeed.bars.slice(0, cursor) }
+
+  const chartResult = currentFeed && scriptRun?.feed === currentFeed ? scriptRun.result : null
+  const scriptResult = scriptRun?.cursor === cursor ? chartResult : null
+  const performanceOpen = lower === 'performance' && Boolean(scriptResult)
+  const lowerOpen = ledger || performanceOpen
+  const addOverlay = useStrategyPlotOverlay(chartResult?.plots)
 
   const runOverlayWithCode = (nextCode = quantaCode) => {
     setScriptError('')
     try {
       const res = runDeterministicBacktest(nextCode, parseQuantaParams(nextCode), quantFeed?.bars || [], { interval })
-      setScriptResult(res); setNotice(`Chiến lược chạy trên ${ticker}: ${res.metrics.totalReturnPct >= 0 ? '+' : ''}${res.metrics.totalReturnPct.toFixed(2)}% (${res.trades.length} lệnh).`)
-    } catch (reason) { setScriptError(reason.message) }
+      setScriptRun({ feed: currentFeed, cursor, result: res }); setLower('performance'); setNotice(`Chiến lược chạy trên ${ticker}: ${res.metrics.totalReturnPct >= 0 ? '+' : ''}${res.metrics.totalReturnPct.toFixed(2)}% (${res.trades.length} lệnh).`)
+    } catch (reason) { setScriptRun(null); setNotice(''); setScriptError(reason.message) }
   }
 
   const applyStudiesFromQuant = (ids) => {
@@ -134,50 +159,68 @@ function SimLabPaperDesk({ ticker, studies, setStudies, accountId, sessionId, fe
   const ledgerCount = (portfolio?.positions?.length || 0) + (desk?.pending?.length || 0)
   const primaryChart = (
     <PaperPriceChart replayControl={replayControl} replayKey={replayKey} active={studies} toggleStudy={(id) => setStudies((c) => c.includes(id) ? c.filter((s) => s !== id) : [...c, id])} key={interval} accountId={accountId} ticker={ticker} interval={interval} feed={currentFeed} chartError={chartError} quote={quote?.price}
-      pending={desk?.pending} basis={position?.avg_cost} draftLimit={type === 'LO' ? Number(limit) : null} strategyMarkers={scriptResult?.markers}
+      pending={desk?.pending} basis={position?.avg_cost} draftLimit={type === 'LO' ? Number(limit) : null} strategyMarkers={chartResult?.markers} addOverlay={chartResult?.plots.length ? addOverlay : undefined}
       onTrade={openSide} onPickLimit={(p) => { setType('LO'); setLimit(String(p)); showPane('order') }} />
   )
 
   return (
-    <section className="pt-terminal" ref={terminal} aria-label="Paper Trading" data-quant={quant} data-pane={pane || 'none'} data-ledger={ledger}>
+    <section className="pt-terminal pt-paper-personal" ref={terminal} aria-label="Paper Trading"
+      data-quant={quant} data-pane={pane || 'none'} data-ledger={lowerOpen}
+      style={{ '--pt-side-width': layout.sidePct + 'cqw', '--pt-lower-height': layout.bottomPct + '%',
+        '--pt-sheet': layout.mobilePct + '%', '--pt-compare-width': layout.comparePct + '%' }}>
       {quant && (
-        <PaperQuantPanel key={sessionId + ticker + interval + (cursor == null ? 'live' : 'replay' + quantFeed.bars.at(-1)?.time)} replaying={cursor != null} sessionId={sessionId} ticker={ticker} interval={interval} feed={quantFeed} position={cursor == null ? position : null} cashBalance={cursor == null ? portfolio?.cash_balance : null}
+        <PaperQuantPanel desk={personal} key={sessionId + ticker + interval + (cursor == null ? 'live' : 'replay' + quantFeed.bars.at(-1)?.time)} replaying={cursor != null} sessionId={sessionId} ticker={ticker} interval={interval} feed={quantFeed} position={cursor == null ? position : null} cashBalance={cursor == null ? portfolio?.cash_balance : null}
           currentCode={quantaCode} metrics={cursor == null ? scriptResult?.metrics : null} onClose={() => setQuant(false)}
           onApplyStudies={applyStudiesFromQuant}
           onApplyStrategy={(dsl) => { setQuantaCode(dsl); showPane('script'); runOverlayWithCode(dsl) }}
           onApplyOrderIdea={cursor != null ? undefined : (idea) => { showPane('order'); setSide(idea.side === 'SELL' ? 'SELL' : 'BUY'); setType(idea.orderType || 'LO'); if (idea.limitPrice) setLimit(String(idea.limitPrice)) }} />
       )}
-      <div className="pt-center">
-        <SimLabHeader ticker={ticker} onChoose={onChoose} interval={interval} onInterval={onInterval} quantOpen={quant} onToggleQuant={toggleQuant}
-          splitView={splitView} onToggleSplit={() => setSplitView((v) => !v)} onShare={onShare ? () => onShare({ studies }) : undefined} shareCopied={shareCopied}>
+      <SimLabHeader onDesign={onDesign} ticker={ticker} onChoose={onChoose} interval={interval} onInterval={onInterval} quantOpen={quant} onToggleQuant={toggleQuant}
+          splitView={splitView} onToggleSplit={() => update({ splitView: !splitView })} onShare={onShare ? () => onShare({ studies }) : undefined} shareCopied={shareCopied}>
           <button type="button" className="pt-trade-top" onClick={() => showPane(pane === 'order' ? '' : 'order')} aria-expanded={pane === 'order'}><ArrowLeftRight size={14} /> Giao dịch</button>
-        </SimLabHeader>
-        {splitView ? (
-          <div className="pt-split-charts">
-            <div className="pt-primary-pane">{primaryChart}</div>
-            <SimLabCompareChart primaryTicker={ticker} primaryInterval={interval} period={period} onClose={() => setSplitView(false)} />
-          </div>
-        ) : primaryChart}
+      </SimLabHeader>
+      <div className="pt-center" ref={center}>
+        <div className="pt-split-charts" data-paired={splitView} ref={pair}>
+          <div className="pt-primary-pane">{primaryChart}</div>
+          {splitView && <>
+            <DeskDivider axis="x" containerRef={pair} value={layout.comparePct} min={25} max={75} defaultValue={50}
+              label="Chiều rộng biểu đồ chính" onChange={n => update({ comparePct: n })} />
+            <SimLabCompareChart accountId={accountId} primaryTicker={ticker} primaryInterval={interval}
+              period={period} onClose={() => update({ splitView: false })} />
+          </>}
+        </div>
         <SimLabRangeFooter period={period} onPeriod={onPeriod}>
+          {scriptResult && <button type="button" className="pt-paper-performance" aria-expanded={performanceOpen}
+            onClick={() => setLower(performanceOpen ? '' : 'performance')}><ChartNoAxesCombined size={14} /> Hiệu suất</button>}
           <button type="button" className="pt-journal-toggle" aria-expanded={ledger} onClick={toggleLedger}><BookOpen size={14} /> Sổ giao dịch{ledgerCount ? ` (${ledgerCount})` : ''}</button>
         </SimLabRangeFooter>
+        {lowerOpen && !compact && <DeskDivider axis="y" reverse containerRef={center} value={layout.bottomPct} min={22} max={65}
+          defaultValue={30} label="Chiều cao bảng dưới biểu đồ" onChange={n => update({ bottomPct: n })} />}
+        {performanceOpen && <section className="pt-journal pt-script-report" aria-label="Hiệu suất Quanta Script">
+          <header className="pt-panel-head"><b><ChartNoAxesCombined size={15} /> Hiệu suất chiến lược</b>
+            <ChartTool icon={X} label="Đóng hiệu suất" onClick={() => setLower('')} /></header>
+          <SimLabTearsheet result={scriptResult} initialSection="equity" />
+        </section>}
         {ledger && (
-          <section className="pt-journal"><header className="pt-panel-head"><b>Sổ giao dịch</b><ChartTool icon={X} label="Đóng sổ giao dịch" onClick={() => setLedger(false)} /></header>
+          <section className="pt-journal"><header className="pt-panel-head"><b>Sổ giao dịch</b><ChartTool icon={X} label="Đóng sổ giao dịch" onClick={() => setLower('')} /></header>
             {desk ? <PaperLedger desk={desk} ticker={ticker} onChoose={onChoose} onSell={(amt) => { showPane('order'); setSide('SELL'); setType('MP'); setSize(String(amt)); setNotice(''); requestAnimationFrame(() => quantityInput.current?.focus()) }} busy={busy}
               onOrderAction={(order, action) => act(() => (action === 'cancel' ? cancelMpOrder : recheckMpOrder)(sessionId, order.order_id))} /> : <p>Đang tải tài khoản…</p>}
           </section>
         )}
       </div>
-      {pane && <PaperOrderSide onPaperLibrary={onPaperLibrary} pane={pane} ticker={ticker} desk={desk} portfolio={portfolio} position={position} held={held} quote={quote} feed={currentFeed}
+      {compact && (quant || pane || lowerOpen) && <DeskDivider axis="y" reverse containerRef={terminal} value={layout.mobilePct}
+        min={26} max={70} defaultValue={48} label="Chiều cao bảng công cụ" className="pt-paper-sheet-grip" onChange={n => update({ mobilePct: n })} />}
+      {pane && <PaperOrderSide divider={!compact && <DeskDivider axis="x" reverse containerRef={terminal} value={layout.sidePct}
+        min={18} max={40} defaultValue={23} label="Chiều rộng bảng công cụ" className="pt-paper-side-grip" onChange={n => update({ sidePct: n })} />}  onPaperLibrary={onPaperLibrary} pane={pane} ticker={ticker} desk={desk} portfolio={portfolio} position={position} held={held} quote={quote} feed={currentFeed}
         side={side} setSide={setSide} type={type} setType={setType} size={size} setSize={setSize} limit={limit} setLimit={setLimit}
         busy={busy} refreshing={refreshing} loadError={loadError} problem={problem} validSize={validSize} price={price} notional={notional} estFee={estFee}
         watch={watch} setWatch={setWatch} quantityInput={quantityInput} setNotice={setNotice} onClose={() => setPane('')} onSubmit={submit} onReload={reload}
         onChoose={onChoose} scriptCode={quantaCode} setScriptCode={setQuantaCode} scriptResult={scriptResult} scriptError={scriptError}
-        onRunOverlay={() => runOverlayWithCode(quantaCode)} onClearOverlay={() => { setScriptResult(null); setScriptError('') }} onOpenStudio={() => onMode('studio')} />}
-      <PaperDockBars pane={pane} quant={quant} ledger={ledger} refreshing={refreshing} busy={busy}
+        onRunOverlay={() => runOverlayWithCode(quantaCode)} onClearOverlay={() => { setScriptRun(null); setScriptError('') }} onOpenStudio={onCreateStrategy || (() => onMode('studio'))} />}
+      <PaperDockBars onReset={personal.reset} pane={pane} quant={quant} ledger={ledger} refreshing={refreshing} busy={busy}
         showPane={showPane} toggleQuant={toggleQuant} toggleLedger={toggleLedger} onReload={reload}
         onFullscreen={async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await terminal.current.requestFullscreen() } catch { setNotice('Trình duyệt chưa hỗ trợ toàn màn hình.') } }}
-        onChartFocus={() => { setPane(''); setQuant(false); setLedger(false) }} />
+        onChartFocus={() => setPane('')} />
       {(loadError || notice) && <div className="pt-toast" role={loadError ? 'alert' : 'status'}>{loadError || notice}
         <button type="button" aria-label={loadError ? 'Tải lại tài khoản' : 'Đóng thông báo'} onClick={loadError ? reload : () => setNotice('')}>{loadError ? <RefreshCw size={14} /> : <X size={14} />}</button></div>}
     </section>

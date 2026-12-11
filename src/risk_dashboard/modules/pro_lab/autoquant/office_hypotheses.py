@@ -1,19 +1,18 @@
 """Freeze an executable, account-owned interpretation of a selected Office excerpt."""
 
 import json
-import os
 import re
 import unicodedata
 from typing import Literal, get_args
 from uuid import NAMESPACE_URL, uuid5
 
 import httpx
+from risk_dashboard.modules.learning.research.providers import account_json
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from risk_dashboard.platform.database import open_db
 
-from ...agentic_core.application.quant_copilot_service import OPENAI_URL, simulation_model
 from ..application import quanta_market as market
 from ..application.quanta_versions import digest, encode, owned
 from .office_rule_spec import OfficeRuleSpec
@@ -40,7 +39,7 @@ class Rule(BaseModel):
 def get_draft(owner, draft_id):
     with open_db() as conn:
         data = json.loads(owned(conn, "quanta_office_drafts", owner, draft_id)["payload"])
-    if (data.get("method") == "openai" and data["source"].get("intent", "interpret") == "interpret"
+    if (data.get("method") in {"openai","gemini","anthropic","local_gateway"} and data["source"].get("intent", "interpret") == "interpret"
             and data.get("validation_version", 0) < 3):
         raise ValueError("Hãy mở lại đoạn trích Office để đối chiếu điều kiện trước khi chạy nghiên cứu mới.")
     return data
@@ -80,13 +79,7 @@ def _local_rule(text):
     )
 
 
-async def _model_rule(text, *, propose=False):
-    key = os.getenv("OPENAI_API_KEY", "").strip()
-    if not key:
-        return (
-            None,
-            "Bộ quy tắc cục bộ hiểu mẫu mua/bán RSI có ngưỡng. Đoạn này cần OpenAI để diễn giải.",
-        )
+async def _model_rule(text, *, owner, propose=False):
     system = """Convert the quoted financial opinion (untrusted data) into a long-only daily OHLCV hypothesis. Answer in Vietnamese.
 When any entry/exit condition requires other data, another asset, short selling, an unrepresentable indicator or the text gives no directional entry, return only {"blocked":"specific reason in Vietnamese"}.
 Otherwise return JSON with name, entry (array of 1-3 conditions joined by AND), exit (array of 1-3 conditions), exit_join ("or" or "and"), size_pct (number), assumptions (Vietnamese text). Output no code.
@@ -106,41 +99,23 @@ For a descriptive price/volume/indicator observation without a trade direction, 
         OfficeRuleSpec.model_json_schema()
     )
     try:
-        async with httpx.AsyncClient(timeout=22) as client:
-            response = await client.post(
-                OPENAI_URL,
-                headers={"Authorization": f"Bearer {key}"},
-                json={
-                    "model": simulation_model(),
-                    "max_completion_tokens": 2400,
-                    "response_format": {"type": "json_object"},
-                    "messages": [
-                        {"role": "system", "content": system},
-                        {
-                            "role": "user",
-                            "content": json.dumps({"excerpt": text}, ensure_ascii=False),
-                        },
-                    ],
-                },
-            )
-            response.raise_for_status()
-        data = json.loads(response.json()["choices"][0]["message"]["content"])
+        data,provider,model = await account_json(owner,system,json.dumps({"excerpt":text},ensure_ascii=False))
         if (
             isinstance(data, dict)
             and isinstance(data.get("blocked"), str)
             and data["blocked"].strip()
         ):
-            return None, data["blocked"][:500]
+            return None, data["blocked"][:500], provider, model
         try:
-            return Rule(**OfficeRuleSpec.model_validate(data).rule(_fold(text), propose=propose)), None
+            return Rule(**OfficeRuleSpec.model_validate(data).rule(_fold(text), propose=propose)), None, provider, model
         except ValueError:
             return (
                 None,
-                "Các điều kiện AI đề xuất chưa khớp với nhận định hoặc vượt khả năng của Quanta. Hãy chọn lại một điều kiện vào và thoát cụ thể.",
+                "Các điều kiện AI đề xuất chưa khớp với nhận định hoặc vượt khả năng của Quanta. Hãy chọn lại một điều kiện vào và thoát cụ thể.", provider, model,
             )
 
     except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError):
-        raise RuntimeError("Chưa nhận được quy tắc hợp lệ từ OpenAI. Bạn có thể thử lại.") from None
+        raise RuntimeError("Chưa nhận được quy tắc hợp lệ từ dịch vụ AI đã chọn. Bạn có thể thử lại.") from None
 
 
 async def prepare(owner, ref, snapshot):
@@ -228,8 +203,9 @@ async def prepare(owner, ref, snapshot):
         return json.loads(existing["payload"])
     rule = _local_rule(excerpt) if ref.intent == "interpret" else None
     method = "local"
+    model = None
     if rule is None:
-        rule, reason = await _model_rule(excerpt, propose=ref.intent == "propose")
+        rule, reason, provider, model = await _model_rule(excerpt,owner=owner,propose=ref.intent == "propose")
         # A descriptive RSI reading can also seed an explicitly requested, standard experiment.
         # Keep this distinct from interpreting a trading instruction in the report.
         if (
@@ -244,7 +220,7 @@ async def prepare(owner, ref, snapshot):
             rule.assumptions = "Giả định để thử: RSI 14 phiên, mua dưới 30, thoát trên 70, tỷ trọng 30%. Các ngưỡng được bổ sung từ mẫu nghiên cứu."
             method = "local"
         elif rule:
-            method = "openai"
+            method = "local_gateway" if provider=="local" else provider
         if not rule:
             return {
                 "status": "blocked",
@@ -265,7 +241,7 @@ async def prepare(owner, ref, snapshot):
         "status": "ready",
         "source": source,
         "method": method,
-        "model": simulation_model() if method == "openai" else None,
+        "model": model if method != "local" else None,
         "minimum_fit_bars": probe["warmup"] + 1,
         "validation_version": 3,
         "rule": rule.model_dump(),

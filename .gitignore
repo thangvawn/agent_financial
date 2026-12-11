@@ -31,6 +31,8 @@ learning_library_files/
 !data/db/README.md
 data/cache/
 data/vn_screener/
+data/vn_market/previous_close.json
+data/vn_market/last_traded_snapshot.json
 data/vn_market/industries.json
 data/global_market_prices/*.json
 data/global_market_prices/*.json.tmp.*

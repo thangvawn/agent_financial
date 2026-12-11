@@ -1,14 +1,14 @@
 """On-demand paper discovery service (OpenAlex primary, arXiv q-fin fallback)."""
 from __future__ import annotations
 
-import json
 import os
 import sqlite3
 import time
 from collections.abc import Callable
 from typing import Any
 
-from risk_dashboard.modules.learning.crawlers.common import ResourceRow, upsert_resource
+from risk_dashboard.modules.learning.crawlers.common import ResourceRow
+from risk_dashboard.modules.learning.crawlers.paper_store import serialize_paper, upsert_paper
 from risk_dashboard.platform.database import open_app_state_db
 
 from .paper_discovery_sources import (
@@ -24,34 +24,29 @@ _CACHE: dict[str, tuple[float, list[dict[str, Any]]]] = {}
 _CACHE_TTL_SEC = 900.0
 
 
-def _serialize_row(row: ResourceRow) -> dict[str, Any]:
-    return {
-        "paper_id": row.resource_id,
-        "source": row.source,
-        "title": row.title,
-        "authors": json.loads(str(row.fields.get("authors_json") or "[]")),
-        "abstract": str(row.fields.get("abstract") or ""),
-        "url": row.url,
-        "pdf_url": row.fields.get("pdf_url"),
-        "category": row.fields.get("category") or row.source,
-        "language": row.language,
-        "topics": row.normalized_topics(),
-        "published_at": row.fields.get("published_at"),
-        "citation_count": row.fields.get("citation_count"),
-    }
-
-
 def _persist_rows(
     rows: list[ResourceRow], conn: sqlite3.Connection | None
 ) -> tuple[int, int, list[dict[str, Any]]]:
     def _write(db: sqlite3.Connection) -> tuple[int, int, list[dict[str, Any]]]:
         ins = upd = 0
+        paper_ids = []
         for row in rows:
-            st = upsert_resource(db, row)
+            st, paper_id = upsert_paper(db, row)
+            if paper_id not in paper_ids:
+                paper_ids.append(paper_id)
             ins += st == "inserted"
             upd += st == "updated"
+        items = []
+        for paper_id in paper_ids:
+            stored = db.execute("""
+                SELECT p.*, s.translation_source, s.synopsis_vi, s.license FROM learning_papers p
+                LEFT JOIN learning_paper_sources s USING (paper_id)
+                WHERE p.paper_id=? AND p.is_active=1
+            """, (paper_id,)).fetchone()
+            if stored:
+                items.append(serialize_paper(stored))
         db.commit()
-        return ins, upd, [_serialize_row(r) for r in rows]
+        return ins, upd, items
 
     if conn is not None:
         return _write(conn)

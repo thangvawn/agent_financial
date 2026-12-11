@@ -12,21 +12,20 @@ import shutil
 import tempfile
 import threading
 
-from fastapi import Body, FastAPI, HTTPException, Query
+from fastapi import Body, FastAPI, Header, HTTPException, Query
 from tradingagents.default_config import build_default_config
 from tradingagents.office.events import AGENTS
-from tradingagents.office.direct import PROVIDER, PROVIDERS, DEFAULT_QUICK_MODEL, DEFAULT_DEEP_MODEL, BASE_URL
-from tradingagents.office.models import ModelChoices
-from tradingagents.office.server import SessionManager, TERMINAL
+from tradingagents.office.direct import PROVIDER, DEFAULT_QUICK_MODEL, DEFAULT_DEEP_MODEL, BASE_URL
+from tradingagents.office.server import TERMINAL
+from routed_room import RoutedRoom
 
 ROOT = Path(os.getenv("OFFICE_SESSIONS_DIR", "/var/lib/northstar-office"))
 rooms = OrderedDict()
 lock = threading.RLock()
 start_lock = threading.Lock()
-catalog = ModelChoices()
 
 
-class AccountRoom(SessionManager):
+class AccountRoom(RoutedRoom):
     def import_archives(self):
         # An operator imports the original desktop recordings to one nominated account.
         # Reports written during a run already exist as sessions in this room.
@@ -61,7 +60,6 @@ def room(owner):
                        results_dir=str(root/"results"), data_cache_dir=str(root/"cache"),
                        memory_log_path=str(root/"memory"/"trading_memory.md"))
             mgr = AccountRoom(root/"recordings", cfg)
-            mgr.model_choices = catalog
             rooms[owner] = [mgr, 0]
         rooms.move_to_end(owner)
         rooms[owner][1] += 1
@@ -91,21 +89,7 @@ def health():
 @app.get("/rooms/{owner}/bootstrap")
 def bootstrap(owner: str):
     with room(owner) as m:
-        configured = {p: spec.configured for p, spec in PROVIDERS.items()}
-        defaults = dict(m.defaults)
-        if not configured[defaults["provider"]] and any(configured.values()):
-            defaults.update(provider=next(p for p in PROVIDERS if configured[p]), quick_model="", deep_model="")
-        return {"agents": AGENTS, "defaults": defaults, "providers": list(PROVIDERS),
-                "provider_labels": {p: spec.label for p, spec in PROVIDERS.items()},
-                "provider_configured": configured, "mode":"live", "active_session_id":m.active_id}
-
-
-@app.get("/rooms/{owner}/models")
-def models(owner: str, provider: str = PROVIDER):
-    if provider not in PROVIDERS:
-        raise HTTPException(400, "Nhà cung cấp chưa được hỗ trợ.")
-    with room(owner):
-        return catalog.get(provider)
+        return {"agents": AGENTS, "defaults": dict(m.defaults), "mode":"live", "active_session_id":m.active_id}
 
 
 @app.get("/rooms/{owner}/sessions")
@@ -115,13 +99,15 @@ def sessions(owner: str):
 
 
 @app.post("/rooms/{owner}/sessions", status_code=201)
-def start(owner: str, payload: dict = Body(...)):
+def start(owner: str, payload: dict = Body(...), x_northstar_office_grant: str = Header(default="")):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{48}", x_northstar_office_grant):
+        raise HTTPException(403,"Thiếu quyền gọi model cho phiên Office.")
     with room(owner) as m, start_lock:
         with lock:
             if sum(bool(x.active_id) for x,_ in rooms.values()) >= 3:
                 raise HTTPException(409, "Đã có ba phiên đang phân tích. Vui lòng thử lại sau.")
         try:
-            return {"id":m.start(payload)}
+            return {"id":m.start_routed(payload,x_northstar_office_grant)}
         except ValueError as exc:
             raise HTTPException(400, str(exc)[:320]) from exc
         except RuntimeError as exc:

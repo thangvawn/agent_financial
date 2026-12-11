@@ -69,6 +69,7 @@
   gap: 8px;
   flex-wrap: nowrap;
 }
+.lh-paper-card__actions { flex-wrap: wrap; }
 .lh-book-card__actions .lhc-btn--primary, .lh-paper-card__actions .lhc-btn--primary { flex: 1; justify-content: center; }
 .lh-card-menu { position: relative; margin-left: auto; }
 .lh-card-menu > summary {

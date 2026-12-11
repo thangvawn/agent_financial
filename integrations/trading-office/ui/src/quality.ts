@@ -7,6 +7,14 @@ export const qualityLabels:Record<string,string> = {
 };
 
 const sourceGuidance:Record<string,string> = {
+  stocktwits_symbol_not_found:'StockTwits cho biết không tìm thấy mã này (HTTP 404).',
+  stocktwits_http_401:'Yêu cầu cần được xác thực (HTTP 401).',
+  stocktwits_http_403:'Nguồn từ chối quyền truy cập (HTTP 403).',
+  stocktwits_http_404:'Nguồn không tìm thấy tài nguyên được yêu cầu (HTTP 404).',
+  stocktwits_http_429:'Số yêu cầu đã vượt giới hạn của nguồn (HTTP 429).',
+  stocktwits_timeout:'Đã hết thời gian chờ phản hồi từ StockTwits.',
+  stocktwits_transport_error:'Đã xảy ra lỗi khi kết nối hoặc nhận dữ liệu từ StockTwits.',
+  stocktwits_invalid_response:'Office không đọc được danh sách bài đăng trong phản hồi của StockTwits.',
   invalid_tool_arguments:'Tham số gọi công cụ chưa hợp lệ. Xem tên trường và định dạng trong chi tiết lỗi.',
   x_missing_posts:'Nguồn X chưa trả bài có tác giả và thời điểm xác định. Có thể cấu hình X_BEARER_TOKEN có quyền tìm kiếm trên máy chủ.',
   reddit_dns:'Office không phân giải được tên miền Reddit. Kiểm tra DNS từ container trading-office.',
@@ -20,7 +28,34 @@ const sourceGuidance:Record<string,string> = {
 };
 
 export function sourceGuidanceText(source: string, status: string, detail: string, code?: string): string {
-  if (code && sourceGuidance[code]) return sourceGuidance[code];
+  if (code && Object.hasOwn(sourceGuidance, code)) return sourceGuidance[code];
+  if (source === 'stocktwits') {
+    if (status === 'empty') return 'Mẫu đã kiểm tra không có bài đăng phù hợp với mã trong kỳ.';
+    if (status === 'unavailable') {
+      if (detail.includes('HTTP 404 (Symbol not found)')) return sourceGuidance.stocktwits_symbol_not_found;
+      const httpStatus = code?.match(/^stocktwits_http_([1-5]\d{2})$/)?.[1] || detail.match(/\bHTTP ([1-5]\d{2})\b/)?.[1];
+      if (httpStatus) return sourceGuidance['stocktwits_http_' + httpStatus] || `Nguồn trả về mã HTTP ${httpStatus}.`;
+      if (/\bHTTPError\b/.test(detail)) return 'Nguồn trả về lỗi HTTP. Bản ghi không lưu mã lỗi cụ thể.';
+      if (/timed out|TimeoutError/i.test(detail)) return sourceGuidance.stocktwits_timeout;
+      if (/connection or transfer failed|URLError|ConnectionError|ConnectionResetError/i.test(detail)) return sourceGuidance.stocktwits_transport_error;
+      if (detail.includes('invalid stream response')) return sourceGuidance.stocktwits_invalid_response;
+    }
+  }
+  if (source === 'f247') {
+    if (status === 'empty') return 'Chưa thấy bình luận công khai phù hợp trong các chủ đề đã kiểm tra cho mã này.';
+    if (status === 'unavailable') {
+      const http = detail.match(/\bHTTP (\d{3})\b/)?.[1];
+      return http ? `Diễn đàn trả HTTP ${http} khi đọc thảo luận.` : 'Office chưa đọc được mẫu thảo luận từ diễn đàn.';
+    }
+  }
+  if (source === 'hacker_news') {
+    if (status === 'empty') return 'Đã kiểm tra mẫu bình luận trong kỳ. Không tìm thấy bình luận nào về mã này có đủ tác giả và ngày đăng.';
+    if (status === 'unavailable') {
+      if (detail.includes('window has not elapsed')) return 'Chưa đến khoảng thời gian cần lấy bình luận.';
+      const httpStatus = detail.match(/\bHTTP ([1-5]\d{2})\b/)?.[1];
+      return httpStatus ? `Truy vấn bình luận gặp lỗi HTTP ${httpStatus}.` : 'Office chưa lấy được mẫu bình luận để kiểm tra.';
+    }
+  }
   if (source === 'twitter' && detail.includes('no attributable, dated posts')) return sourceGuidance.x_missing_posts;
   if (source === 'reddit') {
     if (detail.includes('dns_error')) return sourceGuidance.reddit_dns;
@@ -35,6 +70,11 @@ export function sourceGuidanceText(source: string, status: string, detail: strin
 }
 
 function escapeNotice(text:string){return text.replace(/[\\`*_{}\[\]()#+.!<>|~-]/g,'\\$&').replace(/\r?\n/g,' ');}
+
+function observationTime(iso: string): string {
+  const utc = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2}:\d{2}(?:\.\d+)?)(?:Z|\+00:00)$/.exec(iso);
+  return utc ? `${utc[4]} UTC ngày ${utc[3]}/${utc[2]}/${utc[1]}` : escapeNotice(iso);
+}
 
 export function qualityLabel(agent:AgentView){return qualityLabels[agent.report_status||''] || (agent.data_status&&agent.data_status!=='available'?qualityLabels[agent.data_status]:'');}
 
@@ -99,14 +139,14 @@ export function reportText(agent:AgentView,snapshot:Session|null):string|undefin
 export function reportNotice(agent:AgentView,snapshot:Session|null):string{
   const quality=agent.report_key ? snapshot?.report_quality?.[agent.report_key] : undefined;
   const lines:string[]=[];
-  if(snapshot?.final_rating==='REVIEW')lines.push('REVIEW · Phiên chưa đạt kiểm tra bằng chứng hoặc quyết định; không có khuyến nghị giao dịch được chấp nhận.');
+  if(snapshot?.final_rating==='REVIEW')lines.push('REVIEW · Phiên cần được xem xét thêm. Chưa có khuyến nghị giao dịch được chấp nhận.');
   if(snapshot?.mode==='demo'){
     lines.push('PHIÊN MINH HỌA · Báo cáo được tạo theo kịch bản có sẵn. Các nhận định thị trường chưa được xác minh.');
     return lines.join('\n\n');
   }
   if(quality?.legacy)lines.push('BẢN GHI CŨ · Giữ nguyên nội dung gốc. Không có metadata chất lượng nguồn; các nhận định trong báo cáo chưa được xác minh.');
-  if(quality?.data_status)lines.push('Dữ liệu: '+(qualityLabels[quality.data_status]||quality.data_status));
-  if(quality?.report_status==='review')lines.push('Báo cáo cần xem xét.');
+  if(quality?.data_status)lines.push(qualityLabels[quality.data_status] || escapeNotice(quality.data_status));
+  if(quality?.report_status==='review' && quality.scope!=='press_only')lines.push('Báo cáo cần xem xét.');
   if(quality?.scope_violations?.length){
     const reasons:Record<string,string>={trade_instruction:'chỉ dẫn giao dịch',technical_price_level:'mức giá kỹ thuật chưa xác minh'};
     lines.push('Các đoạn bị giữ lại (không phải khuyến nghị được chấp nhận):');
@@ -117,17 +157,22 @@ export function reportNotice(agent:AgentView,snapshot:Session|null):string{
     }
   }
   if(quality?.scope==='source_claims')lines.push('Phạm vi: nhận định từ tin/bài đăng; giá và mức kỹ thuật chưa được xác minh độc lập.');
-  if(quality?.observed_at_utc)lines.push('Quan sát UTC: '+quality.observed_at_utc);
+  if(quality?.scope==='press_only')lines.push('Báo cáo chỉ có tin báo chí. Chưa đủ dữ liệu từ thảo luận cộng đồng để đánh giá tâm lý nhà đầu tư.');
+  if(quality?.observed_at_utc)lines.push('Thời điểm ghi nhận: '+observationTime(quality.observed_at_utc));
   if(quality?.latest_required_completed_day&&agent.report_key==='market_report')lines.push('Cần nến ngày UTC hoàn chỉnh đến: '+quality.latest_required_completed_day);
+  if (quality?.sources?.some(s => s.source === 'f247' && s.data_status === 'available')) {
+    lines.push('Đã lấy được bình luận công khai trên F247 trong kỳ. Liên kết đến từng bình luận nằm trong báo cáo.');
+  }
   const failedSources=quality?.sources?.filter(s=>s.data_status!=='available')||[];
   if(failedSources.length){
-    lines.push('Nguồn chưa sử dụng được:');
+    lines.push('Chi tiết theo nguồn:');
     for(const source of failedSources){
       // Older recordings kept arguments and diagnostics in events only.
       const callEvents=source.tool_call_id?snapshot?.events?.filter(e=>e.tool_call_id===source.tool_call_id)||[]:[];
       const args=source.arguments||callEvents.find(e=>e.type==='tool_started')?.arguments;
-      const subject=args?.indicator||args?.topic;
-      const label=source.source+(subject?' ('+String(subject)+')':'');
+      const subject=args?.indicator||args?.topic||(['stocktwits','hacker_news','f247'].includes(source.source) ? args?.ticker : undefined);
+      const name=source.source==='stocktwits'?'StockTwits':source.source==='hacker_news'?'Hacker News':source.source==='f247'?'F247':source.source;
+      const label=name+(subject?' ('+String(subject)+')':'');
       const detail=source.reason||callEvents.find(e=>e.type==='tool_completed')?.text||'';
       const reason=sourceGuidanceText(source.source,source.data_status,detail,source.reason_code)||detail;
       lines.push('- '+escapeNotice(label)+': '+(qualityLabels[source.data_status]||escapeNotice(source.data_status))+(reason?' — '+escapeNotice(reason):''));

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import mimetypes
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -423,11 +423,11 @@ def learning_catalog(
     tier: str | None = Query(default=None, max_length=48),
     language: str | None = Query(default=None, max_length=8),
     limit: int = Query(default=60, ge=1, le=200),
+    offset: Annotated[int, Query(ge=0, le=2147483647, description="Offset for paper catalog pages")] = 0,
 ) -> dict:
     """Return curated resources from `learning_{videos|books|papers|courses}`.
 
-    Catalog tables are populated by `risk-learning-crawl`; if they're empty
-    (e.g. before first crawl) the response is `{"kind": kind, "items": []}`.
+    The paper catalog includes a bundled reading list and supports offset pagination.
     """
     from risk_dashboard.modules.learning.crawlers.common import open_catalog_db  # type: ignore[import-not-found]
 
@@ -463,8 +463,15 @@ def learning_catalog(
     try:
         conn = open_catalog_db()
     except _sqlite3.DatabaseError:
+        if kind == "paper":
+            raise HTTPException(503, "Paper catalog unavailable")
         return {"kind": kind, "items": [], "count": 0, "warning": "catalog_db_unavailable"}
     try:
+        if kind == "paper":
+            from risk_dashboard.modules.learning.application.paper_catalog import list_catalog_papers
+
+            return list_catalog_papers(conn, topic=topic, tier=tier, language=language,
+                                       limit=limit, offset=offset)
         rows = [dict(row) for row in conn.execute(query, params).fetchall()]
         if kind == "course" and len(rows) < limit:
             from risk_dashboard.modules.learning.crawlers.sources.open_courses_data import OPEN_COURSES
@@ -483,6 +490,8 @@ def learning_catalog(
                 if len(rows) >= limit:
                     break
     except _sqlite3.DatabaseError:
+        if kind == "paper":
+            raise HTTPException(503, "Paper catalog unavailable")
         rows = []
     finally:
         conn.close()
@@ -590,3 +599,11 @@ router.include_router(_reader_proxy_router)
 from risk_dashboard.modules.learning.api.personal_library import router as _personal_library_router
 
 router.include_router(_personal_library_router)
+
+from risk_dashboard.modules.learning.api.research import router as _research_router
+
+router.include_router(_research_router)
+
+from risk_dashboard.modules.learning.api.research_keys import router as _research_keys_router
+
+router.include_router(_research_keys_router)

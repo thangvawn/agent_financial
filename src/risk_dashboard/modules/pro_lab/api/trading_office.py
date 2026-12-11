@@ -8,11 +8,16 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 import httpx
 
 from risk_dashboard.modules.auth.application.dependencies import resolve_principal
 from risk_dashboard.modules.auth.schemas.principal import AuthPrincipal
 from risk_dashboard.platform.database.config import project_root
+from risk_dashboard.modules.learning.research.credentials import active_provider, LABELS
+from risk_dashboard.modules.pro_lab.application import office_model_bridge as broker
+from risk_dashboard.platform.ai_runtime.local_gateway import model_name
+from risk_dashboard.modules.pro_lab.application.office_news import public_news_snapshot
 
 router = APIRouter(prefix="/simulation/office", tags=["Trading Office"])
 SOCKET = os.getenv("NORTHSTAR_OFFICE_SOCKET") or (
@@ -21,7 +26,8 @@ SOCKET = os.getenv("NORTHSTAR_OFFICE_SOCKET") or (
 )
 
 
-OfficeProvider = Literal["openai", "google", "anthropic", "deepseek"]
+router.include_router(broker.router)
+OfficeProvider = Literal["local","openai","gemini","anthropic","google","deepseek"]
 
 
 class AnalysisRequest(BaseModel):
@@ -58,12 +64,13 @@ def _get_office_client() -> httpx.AsyncClient:
     return client
 
 
-async def room_response(principal, path, *, method=None, payload=None, params=None):
+async def room_response(principal, path, *, method=None, payload=None, params=None, grant=None):
     try:
         client = _get_office_client()
         r = await client.request(
             method or ("POST" if payload is not None else "GET"),
             f"/rooms/{room_id(principal.account_id)}/{path}",
+            headers={"X-Northstar-Office-Grant":grant} if grant else {},
             json=payload,
             params=params,
         )
@@ -95,12 +102,22 @@ def session_path(sid):
 
 @router.get("/bootstrap")
 async def bootstrap(p: AuthPrincipal=Depends(resolve_principal)):
-    return await call(p,"bootstrap")
+    value, status = await room_response(p,"bootstrap")
+    if status == 200:
+        provider=active_provider(p.account_id)
+        default=model_name(provider)
+        value.update(providers=[provider], provider_labels={provider:LABELS.get(provider,"Gateway local")},
+                     provider_configured={provider:True})
+        value["defaults"]={**value.get("defaults",{}),"provider":provider,"quick_model":default,"deep_model":default}
+    return JSONResponse(value,status_code=status,headers={"Cache-Control":"no-store"})
 
 
 @router.get("/models")
-async def models(provider: OfficeProvider="openai",p: AuthPrincipal=Depends(resolve_principal)):
-    return await call(p,"models",params={"provider":provider})
+async def models(provider: OfficeProvider|None=None,p: AuthPrincipal=Depends(resolve_principal)):
+    selected=provider or active_provider(p.account_id)
+    ids=await broker.models_for(p.account_id,selected)
+    options=[{"id":m,"label":m} for m in ids]
+    return {"provider":selected,"quick":options,"deep":options,"warning":""}
 
 
 @router.get("/sessions")
@@ -110,7 +127,24 @@ async def sessions(p: AuthPrincipal=Depends(resolve_principal)):
 
 @router.post("/sessions")
 async def start(payload: AnalysisRequest,p: AuthPrincipal=Depends(resolve_principal)):
-    return await call(p,"sessions",payload=payload.model_dump())
+    ids=await broker.models_for(p.account_id,payload.provider)
+    chosen={payload.quick_model,payload.deep_model}
+    if not chosen.issubset(ids):
+        raise HTTPException(422,"Model không thuộc dịch vụ đang kích hoạt.")
+    request = payload.model_dump()
+    if {"social", "news"}.intersection(payload.analysts):
+        snapshot = await run_in_threadpool(public_news_snapshot, payload.ticker, payload.date)
+        if snapshot is not None:
+            request["public_news"] = snapshot
+    grant=broker.mint(p.account_id,payload.provider,chosen)
+    try:
+        response=await call(p,"sessions",payload=request,grant=grant)
+    except BaseException:
+        broker.revoke(grant)
+        raise
+    if response.status_code>=400:
+        broker.revoke(grant)
+    return response
 
 
 @router.get("/sessions/{sid}")

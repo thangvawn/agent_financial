@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createChart, CandlestickSeries, ColorType, CrosshairMode, createTextWatermark } from 'lightweight-charts'
+import { createPaperChart } from './paperChartEngine'
+import { useChartPreferences } from './useChartPreferences'
 import { X } from 'lucide-react'
 import { useTheme } from '../../../../shared/theme/appTheme'
 import { formatVnd } from '../../../market-portfolio/pages/formatMoney'
@@ -12,11 +13,15 @@ const COMPARE_INTERVALS = [
   ['1wk', '1W'],
 ]
 
-export default function SimLabCompareChart({ primaryTicker, primaryInterval, period, onClose }) {
+const empty = []
+
+export default function SimLabCompareChart({ accountId, primaryTicker, primaryInterval, period, onClose }) {
   const { theme } = useTheme()
   const [compareTicker, setCompareTicker] = useState(primaryTicker || 'VNINDEX')
   const [compareInterval, setCompareInterval] = useState(primaryInterval === '1d' ? '1h' : '1d')
   const hostRef = useRef(null)
+  const view = useRef(null)
+  const { preferences, reduceMotion } = useChartPreferences(accountId)
 
   const symbols = useMemo(() => {
     const base = ['VNINDEX', ...POPULAR_TICKERS.filter((s) => s !== 'VNINDEX')]
@@ -33,38 +38,27 @@ export default function SimLabCompareChart({ primaryTicker, primaryInterval, per
     frozen: null,
   })
 
-  const bars = useMemo(() => marketSourceInfo?.bars || [], [marketSourceInfo?.bars])
+  const bars = marketSourceInfo?.ticker === compareTicker && marketSourceInfo.interval === compareInterval
+    ? marketSourceInfo.bars : empty
+  const indices = useMemo(() => new Map(bars.map((bar, i) => [bar.time, i])), [bars])
   const lastBar = bars.at(-1)
   const prevBar = bars.at(-2)
   const changePct = lastBar && prevBar?.close ? ((lastBar.close - prevBar.close) / prevBar.close) * 100 : null
 
   useEffect(() => {
-    if (!hostRef.current || !bars.length) return undefined
-    const style = getComputedStyle(hostRef.current)
-    const token = (name) => style.getPropertyValue(name).trim()
-    const chart = createChart(hostRef.current, {
-      autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: token('--pt-chart') }, textColor: token('--pt-muted'), fontSize: 11 },
-      grid: { vertLines: { color: token('--pt-grid') }, horzLines: { color: token('--pt-grid') } },
-      rightPriceScale: { borderColor: token('--pt-rule'), scaleMargins: { top: 0.14, bottom: 0.08 } },
-      timeScale: { borderColor: token('--pt-rule'), minBarSpacing: 0.1, rightOffset: 2, timeVisible: compareInterval === '1h', secondsVisible: false },
-      localization: { locale: 'vi-VN' },
-      crosshair: { mode: CrosshairMode.Normal },
-    })
-    const up = token('--pt-up')
-    const down = token('--pt-down')
-    const candle = chart.addSeries(CandlestickSeries, {
-      upColor: up, downColor: down, wickUpColor: up, wickDownColor: down, borderVisible: false,
-      priceFormat: { type: 'custom', minMove: 1, formatter: formatVnd },
-    })
-    candle.setData(bars)
-    const pane = chart.panes()[0]
-    const watermark = createTextWatermark(pane, {
-      lines: [{ text: `${compareTicker} · ${compareInterval.toUpperCase()}`, color: token('--pt-watermark'), fontSize: 42, fontStyle: 'bold' }],
-    })
-    chart.timeScale().fitContent()
-    return () => { watermark.detach(); chart.remove() }
-  }, [bars, compareTicker, compareInterval, theme])
+    const engine = createPaperChart(hostRef.current, () => {})
+    view.current = engine
+    return () => { view.current = null; engine.destroy() }
+  }, [])
+  useEffect(() => {
+    view.current.applyAppearance({ theme, ticker: compareTicker, interval: compareInterval, tool: 'cross', preferences, reduceMotion })
+  }, [theme, compareTicker, compareInterval, preferences, reduceMotion])
+  const { openView } = preferences
+  const context = [compareTicker, compareInterval, marketSourceInfo?.period].join(':')
+  useEffect(() => {
+    view.current.sync({ bars, count: bars.length, indices, context, openView, theme, replay: false,
+      active: empty, strategyMarkers: empty })
+  }, [bars, indices, context, openView, theme])
 
   return (
     <section className="pt-compare-pane" aria-label={`Biểu đồ đối chiếu ${compareTicker}`}>

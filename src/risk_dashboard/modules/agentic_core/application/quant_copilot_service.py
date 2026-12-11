@@ -7,6 +7,11 @@ import re
 from typing import Any
 
 import httpx
+from starlette.concurrency import run_in_threadpool
+
+from risk_dashboard.modules.pro_lab.application.quanta_market import calculate as run_quanta
+
+from .quant_ema_evidence import describe_ema_evidence, has_valid_close, requested_ema_evidence
 
 OPENAI_URL = "https://api.openai.com/v1/chat/completions"
 
@@ -15,10 +20,13 @@ def simulation_model():
     return os.getenv("OPENAI_MODEL") or "gpt-6-luna"
 
 
-def compute_bar_snapshot(bars: list[dict[str, Any]]) -> dict[str, Any]:
+def compute_bar_snapshot(bars: list[dict[str, Any]], prompt: str = "", ema_prefix: dict | None = None) -> dict[str, Any]:
     """Compute grounded price, trend, RSI(14) and support/resistance metrics from OHLCV bars."""
-    if not bars:
-        return {"count": 0}
+    ema = requested_ema_evidence(prompt, bars, ema_prefix)
+    requested = {"ema": ema} if ema is not None else {}
+    if not bars or not has_valid_close(bars[-1]):
+        return {"count": 0, **requested}
+    bars = [bar for bar in bars if has_valid_close(bar)]
     closes = [float(b["close"]) for b in bars if b.get("close") is not None]
     highs = [float(b.get("high") or b["close"]) for b in bars]
     lows = [float(b.get("low") or b["close"]) for b in bars]
@@ -41,6 +49,7 @@ def compute_bar_snapshot(bars: list[dict[str, Any]]) -> dict[str, Any]:
         rsi14 = (100 - 100 / (1 + gain / loss)) if loss else (100 if gain else 50)
     trend = "Tăng" if last >= sma20 * 1.01 else ("Giảm" if last <= sma20 * 0.99 else "Đi ngang")
     return {
+        **requested,
         "count": len(closes),
         "last": round(last, 2),
         "change_pct": round(((last - prev) / prev * 100.0) if prev else 0.0, 2),
@@ -64,8 +73,14 @@ def _fallback_response(req: dict[str, Any], snap: dict[str, Any]) -> dict[str, A
         return {"source": "quant_engine", "mode": "analysis", "answer": "Cần model để sửa chiến lược hiện tại. Bạn có thể kiểm định nguyên bản trong Studio."}
     if action == "strategy":
         use_rsi = "rsi" in prompt or "quá bán" in prompt
-        if use_rsi == ("ema" in prompt):
-            return {"source":"quant_engine", "mode":"analysis", "answer":"Chế độ dự phòng hỗ trợ từng mẫu RSI hoặc EMA. Hãy chọn chỉ báo hoặc thử lại khi có model."}
+        # Generic presets apply only when the user asks for a preset. Custom
+        # conditions must not be silently replaced when the provider is offline.
+        preset = re.fullmatch(
+            r"(?:(?:viết|tạo|lập|sinh) (?:một )?(?:chiến lược|mẫu)|(?:write|create) (?:a )?strategy) "
+            r"(?:rsi(?: quá bán)?|ema)(?: (?:cho|for) [\w.-]+)?[.!]?", prompt.strip(),
+        )
+        if not preset or use_rsi == ("ema" in prompt):
+            return {"source":"quant_engine", "mode":"analysis", "answer":"Bộ quy tắc dự phòng chưa chuyển được đầy đủ các điều kiện này. Bạn có thể tách rõ phần mua, phần bán và tỷ trọng hoặc thử lại khi model kết nối."}
         dsl = (
             f'strategy "{ticker} RSI Reversion"\nparams:\n  rsi_low = 32 in [20..45]\n  rsi_high = 68 in [55..85]\n  risk_size = 25pct in [10pct..50pct]\ndetect:\n  r = rsi(market.close, 14)\nact:\n  when r < rsi_low and not position.is_long:\n    enter long with wnav risk_size\n  when position.is_long and r > rsi_high:\n    close long\n'
             if use_rsi
@@ -97,17 +112,11 @@ def _fallback_response(req: dict[str, Any], snap: dict[str, Any]) -> dict[str, A
         rsi = snap["rsi14"]
         indicator = f"RSI(14): {rsi:g}" if rsi is not None else "RSI(14): cần tối thiểu 15 nến"
         answer = f"{ticker} · {indicator}. Giá đóng cửa gần nhất: {snap['last']:,.0f} đ."
-        ema = re.search(r"\bema\s*\(?\s*(\d{1,3})\b", prompt)
-        if ema:
-            period = int(ema[1])
-            closes = [float(bar["close"]) for bar in req.get("bars", []) if bar.get("close") is not None]
-            if period > 0 and len(closes) >= period:
-                value = closes[0]
-                for close in closes[1:]:
-                    value += 2 / (period + 1) * (close - value)
-                answer += f" EMA({period}): {value:,.2f} đ."
-            else:
-                answer += " Chưa đủ nến hoặc chu kỳ EMA chưa hợp lệ."
+        ema = snap.get("ema")
+        if ema is not None:
+            answer = f"{ticker} · {describe_ema_evidence(ema)}"
+            if "rsi" in prompt:
+                answer += f" {indicator}."
         return {"source": "quant_engine", "mode": "analysis", "answer": answer,
                 "bullets": [], "suggested_dsl": None, "suggested_order": None}
 
@@ -145,24 +154,49 @@ def _fallback_response(req: dict[str, Any], snap: dict[str, Any]) -> dict[str, A
 async def run_quant_copilot(req: dict[str, Any], *, history: list[dict[str, str]] | None = None) -> dict[str, Any]:
     """Execute grounded Quant Agent prompt via OpenAI when configured, else deterministic Quant Engine."""
     action = req.get("action_type") or "analyze"
-    if action == "analyze" and re.search(
-        r"\b(?:viết|tạo|sinh|lập|write|generate|create)\s+(?:(?:một|a|an)\s+)?(?:chiến lược|strategy|dsl|code)\b",
-        req.get("prompt", ""), re.IGNORECASE,
-    ):
-        action = "strategy"
+    prompt = req.get("prompt", "")
+    compiled = None
+    if action in {"analyze", "strategy"}:
+        try:
+            rule = await run_in_threadpool(run_quanta, {"mode": "chat_rule", "prompt": prompt})
+            compiled = rule["strategy"]
+            if compiled or rule["intent"]:
+                action = "strategy"
+        except (ValueError, RuntimeError):
+            # An unavailable compiler should not interrupt an ordinary chat.
+            pass
     req = {**req, "action_type": action}
-    snap = compute_bar_snapshot(req.get("bars") or [])
+    snap = compute_bar_snapshot(
+        req.get("bars") or [], prompt=prompt if action == "analyze" else "",
+        ema_prefix=req.get("ema_prefix"),
+    )
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
-    if not api_key:
+
+    def fallback():
+        if compiled:
+            return {**compiled, "source": "quant_engine"}
         return _fallback_response(req, snap)
 
+    if not api_key:
+        return fallback()
+
     system_msg = (
-        "Bạn là Quant AI Agent trong Northstar Finance Lab (tương tự LuxAlgo Vela Quant). "
-        "Trả lời bằng tiếng Việt súc tích, chỉ dựa trên số liệu JSON được cung cấp (tuyệt đối không bịa giá). "
-        "Với action_type=analyze, trả mode=analysis và giải thích chỉ báo theo snapshot, suggested_dsl và suggested_order đều null. "
-        "Trả về JSON hợp lệ với các trường: answer (string), mode ('analysis'|'strategy'|'order_idea'), "
-        "bullets (mảng 2-3 gạch đầu dòng ngắn), suggested_dsl (string hoặc null; nếu là code phải đúng cú pháp Quanta DSL có params:, detect:, act:), "
-        "suggested_order (object {side:'BUY'|'SELL', orderType:'LO'|'MP', limitPrice:int, stopLoss:int, takeProfit:int} hoặc null)."
+        "Bạn là Quant Agent trong Northstar Finance Lab. Trả lời tiếng Việt. "
+        "JSON gồm answer, mode, bullets, suggested_dsl, suggested_order. "
+        "Với analyze: trả mode=analysis, giải thích từ snapshot; cả hai gợi ý đều null. "
+        "Nếu snapshot.ema có dữ liệu, dùng current và previous trên cửa sổ nến đã gửi. "
+        "Trong pairs, cross=none nghĩa là không có giao cắt ở nến cuối; null nghĩa là thiếu dữ liệu. "
+        "Với strategy: người dùng đang mô tả điều kiện để viết quy tắc, không hỏi tín hiệu hôm nay. "
+        "Có thể viết chiến lược dù không có nến. Không dùng kết quả backtest của chiến lược cũ cho quy tắc mới. "
+        "Khi có compiled_strategy, Quanta đã tạo mã từ quy tắc chính xác. Trả mode=strategy, suggested_dsl=null; "
+        "trong answer viết một câu hướng dẫn bấm Chạy chiến lược trên biểu đồ để đọc kết quả mô phỏng. Hai điều kiện đã có sẵn dưới câu trả lời. "
+        "Nếu chưa có compiled_strategy: tạo suggested_dsl chạy được, không có hàng rào Markdown, "
+        "giữ từng chu kỳ, điều kiện vào và thoát riêng; thiếu thông tin thiết yếu thì hỏi lại. "
+        "Cú pháp ví dụ: detect:\n  fast = ema(market.close, 9)\n  slow = ema(market.close, 21)\n"
+        "act:\n  when fast crossover slow and not position.is_long:\n    enter long with wnav 30pct\n"
+        "  when fast crossunder slow and position.is_long:\n    close long. "
+        "Dùng crossover/crossunder cho sự kiện cắt, > và < cho so sánh mức. "
+        "Với optimize: chỉnh current_code theo yêu cầu. Với order_idea: trả mode=order_idea cùng suggested_order."
     )
     user_payload = {
         "prompt": req.get("prompt", ""),
@@ -175,6 +209,14 @@ async def run_quant_copilot(req: dict[str, Any], *, history: list[dict[str, str]
         "metrics": req.get("metrics"),
         "current_code": req.get("current_code") or "",
     }
+
+    if compiled:
+        user_payload["compiled_strategy"] = compiled["suggested_dsl"]
+        # This standalone rule is complete; a previous rule or its metrics can
+        # otherwise cause the explanation to refer to a different strategy.
+        user_payload.pop("current_code")
+        user_payload.pop("metrics")
+        history = []
 
     try:
         async with httpx.AsyncClient(timeout=12.0) as client:
@@ -193,23 +235,42 @@ async def run_quant_copilot(req: dict[str, Any], *, history: list[dict[str, str]
                 },
             )
         if resp.status_code != 200:
-            return _fallback_response(req, snap)
-        raw_content = resp.json()["choices"][0]["message"]["content"]
-        parsed = json.loads(raw_content)
-        if not isinstance(parsed.get("answer"), str) or not parsed["answer"].strip():
-            return _fallback_response(req, snap)
-        if action == "analyze" and (
-            parsed.get("mode") not in (None, "analysis") or parsed.get("suggested_dsl") or parsed.get("suggested_order")
-        ):
-            return _fallback_response(req, snap)
-        return {
-            "source": "openai",
-            "model": simulation_model(),
-            "mode": parsed.get("mode") or "analysis",
-            "answer": parsed["answer"].strip(),
-            "bullets": list(parsed.get("bullets") or [])[:4],
-            "suggested_dsl": parsed.get("suggested_dsl"),
-            "suggested_order": parsed.get("suggested_order"),
-        }
-    except Exception:
-        return _fallback_response(req, snap)
+            return fallback()
+        parsed = json.loads(resp.json()["choices"][0]["message"]["content"])
+        if not isinstance(parsed, dict) or not isinstance(parsed.get("answer"), str) or not parsed["answer"].strip():
+            return fallback()
+        mode = parsed.get("mode") or "analysis"
+        answer = parsed["answer"].strip()
+        if compiled:
+            if mode != "strategy":
+                return fallback()
+            return {**compiled, "source": "openai", "model": simulation_model(), "answer": answer}
+        dsl = parsed.get("suggested_dsl")
+        order = parsed.get("suggested_order")
+        if action == "analyze" and (mode != "analysis" or dsl or order):
+            return fallback()
+        if dsl and action in {"strategy", "optimize"}:
+            try:
+                if not isinstance(dsl, str) or len(dsl) > 20000:
+                    raise ValueError("Định dạng mã không hợp lệ.")
+                for indicator in ("rsi", "ema", "sma"):
+                    if re.search(rf"\b{indicator}(?=\b|\d)", prompt, re.I) and not re.search(
+                        rf"\b{indicator}\s*\(", dsl, re.I
+                    ):
+                        raise ValueError(f"Mã thiếu chỉ báo {indicator.upper()} trong yêu cầu.")
+                await run_in_threadpool(run_quanta, {"mode": "validate", "code": dsl})
+            except (RuntimeError, ValueError) as exc:
+                return {"source": "openai", "model": simulation_model(), "mode": "analysis",
+                        "answer": "Quanta chưa chạy được quy tắc đề xuất. " + str(exc)[:300]}
+            mode = "strategy"
+        if action in {"strategy", "optimize"}:
+            order = None
+            if not dsl:
+                mode = "analysis"
+        bullets = parsed.get("bullets")
+        return {"source": "openai", "model": simulation_model(), "mode": mode, "answer": answer,
+                "bullets": [v for v in bullets if isinstance(v, str)][:4] if isinstance(bullets, list) else [],
+                "suggested_dsl": dsl if action in {"strategy", "optimize"} else None,
+                "suggested_order": order if action == "order_idea" else None}
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
+        return fallback()

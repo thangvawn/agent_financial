@@ -24,7 +24,7 @@ export default function useMarketHeatmap() {
         if (!Array.isArray(result.items)) throw new Error('Dữ liệu bản đồ chưa hợp lệ.')
         followUp = Boolean(result.refresh_requested)
         manual = false
-        interval = followUp ? 3000 : Math.max(30, result.refresh_interval_seconds || 30) * 1000
+        interval = followUp ? 3000 : Math.max(1, Number(result.refresh_interval_seconds) || 30) * 1000
         if (!stopped) { setData(result); setError('') }
       } catch (e) { if (!stopped && e.name !== 'AbortError') setError(e.message) }
       finally {

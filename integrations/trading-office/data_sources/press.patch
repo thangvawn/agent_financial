@@ -1,0 +1,99 @@
+--- a/tradingagents/dataflows/router.py
++++ b/tradingagents/dataflows/router.py
+@@ -38,6 +38,7 @@
+     get_YFin_data_online,
+ )
+ from tradingagents.dataflows.vendors.google_news_rss import get_dated_headlines
++from tradingagents.dataflows.vendors.northstar_news import get_public_headlines
+ from tradingagents.dataflows.vendors.yahoo.news import get_global_news_yfinance, get_news_yfinance
+ 
+ logger = logging.getLogger(__name__)
+@@ -131,6 +132,7 @@
+         "alpha_vantage": get_alpha_vantage_news,
+         "yfinance": get_news_yfinance,
+         "google_news_rss": get_dated_headlines,
++        "northstar": get_public_headlines,
+     },
+     "get_global_news": {
+         "yfinance": get_global_news_yfinance,
+--- a/tradingagents/agents/analysts/sentiment_analyst.py
++++ b/tradingagents/agents/analysts/sentiment_analyst.py
+@@ -11,6 +11,7 @@
+ from tradingagents.agents.context import get_instrument_context_from_state, get_language_instruction
+ from tradingagents.agents.evidence import has_usable_data
+ from tradingagents.dataflows.config import get_config
++from tradingagents.dataflows.vendors.northstar_news import archive_references
+ from tradingagents.dataflows.symbols import normalize_symbol
+ from tradingagents.dataflows.vendors.public_sentiment import bitcoin_fear_greed, hacker_news_attribution, hacker_news_comments
+ from tradingagents.agents.post_screen import jev_screen
+@@ -80,6 +81,22 @@
+                 'sentiment_evidence': [], 'sentiment_quality': {'sources': qualities},
+             }
+ 
++        if evidence == ["get_news"]:
++            vi = "vietnam" in cfg.get("output_language", "").lower()
++            report = ("Chỉ có tin báo chí trong kỳ. Chưa thu được ý kiến cộng đồng có nguồn để đánh giá tâm lý nhà đầu tư."
++                      if vi else "Press coverage only. No attributable community sample was retrieved to assess investor sentiment.")
++            # Quote the attributable headline fields. Source text stays separate from analyst prose.
++            fields = ("### ", "Published at UTC: ", "Link: ")
++            citations = [line.removeprefix("### ") for line in sources["news"]["content"].splitlines()
++                         if line.startswith(fields)]
++            refs = archive_references([sources["news"]["content"]], vi=vi)
++            if refs:
++                report += "\n\n" + refs
++            elif citations:
++                report += "\n\n" + "\n".join("> " + line for line in citations)
++            return {"messages": [AIMessage(content=report)], "sentiment_report": report,
++                    "sentiment_quality": {"sources": qualities}, "sentiment_evidence": evidence}
++
+         # Supplement an existing evidence base; an aggregate index alone cannot
+         # qualify a sentiment report or stand in for missing community observations.
+         index_block = ""
+@@ -124,6 +141,10 @@
+ 
+         if has_usable_data(report_text):
+             attribution = hacker_news_attribution(sources["hacker_news"]["content"], start_date, end_date)
++            refs = archive_references([sources["news"]["content"]],
++                                      vi="vietnam" in cfg.get("output_language", "").lower())
++            if refs:
++                report_text += "\n\n" + refs
+             if attribution:
+                 report_text += "\n\n" + attribution
+             if index_block and has_usable_data(index_block):
+@@ -168,7 +189,8 @@
+ 
+ ## How to analyze this data (best practices)
+ 1. Count explicitly labeled stances only within their own source and sample. Treat unlabeled posts separately; avoid inventing stance counts or combining platform percentages.
+-2. Look for cross-source divergences between news framing and retail chatter.
++2. Separate publisher claims from actual community comments. Cite each source independently.
++   Scope any band or score to the observed community sample. Never infer investor consensus from a headline.
+ 3. Read Reddit and Twitter posts for substance. Distinguish opinion from event.
+ 4. Identify recurring narrative themes, catalysts, and risks.
+ 5. Be honest about data limits: flag missing sources explicitly in confidence and narrative.
+--- a/tradingagents/agents/report_quality.py
++++ b/tradingagents/agents/report_quality.py
+@@ -11,6 +11,7 @@
+ from tradingagents.agents.source_diagnostics import failure_guidance
+ from tradingagents.agents.source_tracking import safe_arguments, safe_excerpt, source_failure
+ from tradingagents.dataflows.config import get_config
++from tradingagents.dataflows.vendors.northstar_news import archive_references
+ 
+ PRICE_SOURCES = {'get_stock_data', 'get_verified_market_snapshot'}
+ _DECISION_LINE = re.compile(
+@@ -126,6 +127,16 @@
+                 note = ('Nhận định từ tin/bài đăng, chưa xác minh độc lập giá hoặc mức kỹ thuật. Đây không phải đề xuất giao dịch.' if vietnamese() else
+                         'Source claims only; prices and technical levels are not independently verified. This is not a trade recommendation.')
+                 report = '> ' + note + '\n\n' + report.strip()
++    if spec.key == "news" and enough:
++        retrieved = (m.content for m in state.get("messages", []) if isinstance(m, ToolMessage)
++                     and m.name == "get_news" and tool_data_status(m) == "available")
++        references = archive_references(retrieved, vi=vietnamese())
++        if references:
++            report += "\n\n" + references
++    if spec.key == "social" and usable == ["get_news"] and quality["report_status"] == "accepted":
++        quality.update(scope="press_only", data_status="partial", report_status="review",
++                       validation_issues=["Chỉ có tin báo chí, chưa có mẫu thảo luận cộng đồng."
++                                          if vietnamese() else "Press coverage only, no community sample."])
+     result = {**result, spec.report_key: report, f'{prefix}_evidence': usable, f'{prefix}_quality': quality}
+     if result.get('messages'):
+         last = result['messages'][-1]

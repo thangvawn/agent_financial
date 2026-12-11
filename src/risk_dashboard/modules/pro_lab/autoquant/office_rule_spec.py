@@ -95,7 +95,7 @@ class OfficeRuleSpec(BaseModel):
         ):
             raise ValueError("Thiếu giao cắt ngược khi thoát.")
         operands = [v for c in self.entry + self.exit for v in (c.left, c.right)]
-        for kind, period in re.findall(r"\b(ema|rsi|sma)\s*\(?\s*(\d{1,3})\b", folded_excerpt):
+        for kind, period in re.findall(r"\b(ema|rsi|sma)\s*\(?\s*(\d{1,3})\b(?![.,]\d)", folded_excerpt):
             if not any(v.kind == kind and v.value == int(period) for v in operands):
                 raise ValueError("Chu kỳ chỉ báo khác đoạn trích.")
 

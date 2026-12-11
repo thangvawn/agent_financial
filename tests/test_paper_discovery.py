@@ -108,7 +108,9 @@ def test_arxiv_fallback_triggers_when_openalex_fails() -> None:
     res = discover_and_store_papers("options pricing", limit=3, fetcher=fake_fetch)
     assert res["inserted"] == 1
     assert res["items"][0]["source"] == "arxiv"
-    assert res["items"][0]["pdf_url"] == "https://arxiv.org/pdf/2501.00001"
+    # The Atom id is pinned to v1 even though the feed gives a latest-version PDF link.
+    assert res["items"][0]["translation_source"] == "2501.00001v1"
+    assert res["items"][0]["pdf_url"] == "https://arxiv.org/pdf/2501.00001v1"
 
 
 def test_learn_grounding_auto_discovers_when_local_papers_empty(monkeypatch) -> None:

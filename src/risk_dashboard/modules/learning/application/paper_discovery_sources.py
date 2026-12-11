@@ -10,6 +10,7 @@ from collections.abc import Callable
 import httpx
 
 from risk_dashboard.modules.learning.crawlers.common import ResourceRow, stable_id
+from risk_dashboard.modules.learning.crawlers.paper_store import translation_source
 
 _FINANCE_HINTS = ("financ", "stock", "bond", "market", "risk", "portfolio", "valuation", "option")
 _TERM_MAP: tuple[tuple[str, str, str], ...] = (
@@ -112,7 +113,7 @@ def fetch_openalex(
             fields={
                 "authors_json": json.dumps(authors, ensure_ascii=False),
                 "abstract": rebuild_abstract(work.get("abstract_inverted_index")),
-                "pdf_url": pdf_url, "category": "openalex",
+                "pdf_url": pdf_url, "category": "openalex", "doi": work.get("doi"),
                 "published_at": work.get("publication_date"),
                 "citation_count": work.get("cited_by_count"),
             },
@@ -132,7 +133,8 @@ def fetch_arxiv(
     root = ET.fromstring(fetch(f"https://export.arxiv.org/api/query?{params}", timeout))
     rows: list[ResourceRow] = []
     for entry in root.findall("a:entry", _ATOM_NS):
-        ext_id = entry.findtext("a:id", "", _ATOM_NS).rsplit("/", 1)[-1].split("v")[0].strip()
+        publisher_id = translation_source("arxiv", entry.findtext("a:id", "", _ATOM_NS), None)
+        ext_id = re.sub(r"v\d+$", "", publisher_id or "")
         title = " ".join(entry.findtext("a:title", "", _ATOM_NS).split())
         if not ext_id or not title:
             continue
@@ -152,6 +154,7 @@ def fetch_arxiv(
             fields={
                 "authors_json": json.dumps(authors, ensure_ascii=False),
                 "abstract": abstract[:4000], "pdf_url": pdf_url, "category": "q-fin",
+                "publisher_id": publisher_id,
                 "published_at": entry.findtext("a:published", None, _ATOM_NS),
             },
         ))

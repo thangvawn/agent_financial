@@ -21,9 +21,33 @@ export function formatMetric(value, metric) {
   return `${formatNumber(dong, 0)} đ`
 }
 
+const boardClock = new Intl.DateTimeFormat('vi-VN', {
+  hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh',
+})
+export function boardTime(value) {
+  const date = new Date(value || '')
+  return Number.isNaN(date.valueOf()) ? 'chưa rõ thời điểm' : boardClock.format(date)
+}
+
+export function heatmapBoardState(data) {
+  if (data?.board_state) return data.board_state
+  if (!data?.items?.length) return 'unavailable'
+  return data.items.some(row => number(row.volume) > 0 || number(row.value) > 0) ? 'trading' : 'awaiting_trades'
+}
+
+export function boardSnapshotLabel(data, error) {
+  const state = heatmapBoardState(data)
+  if (state === 'last_traded') return `Bảng có khớp lệnh gần nhất · ${boardTime(data.as_of)}`
+  if (state === 'trading' && (error || ['stale', 'degraded'].includes(data.freshness))) {
+    return `Bảng đã lưu · ${boardTime(data.as_of)}`
+  }
+  return ''
+}
+
 export function priceState(item) {
   const price = number(item.price), pct = number(item.change_pct), volume = number(item.volume)
-  if (!item.aggregate && (price === null || price <= 0 || volume === 0)) return 'unknown'
+  const traded = volume === null ? number(item.value) > 0 : volume > 0
+  if (!item.aggregate && (!(price > 0) || !traded)) return 'unknown'
   if (pct === null) return 'unknown'
   if (!item.aggregate) {
     const ceiling = number(item.ceiling), floor = number(item.floor), ref = number(item.ref_price)
@@ -60,6 +84,8 @@ export function buildHeatmap(items, { metric = 'value', exchange = '', sector = 
     .sort((a, b) => b[metric] - a[metric] || a.symbol.localeCompare(b.symbol))
   const total = eligible.reduce((sum, item) => sum + item[metric], 0)
   const mapRows = eligible.filter(item => priceState(item) !== 'unknown')
+  const alternativeMetric = eligible.length ? null : Object.keys(METRICS).find(key =>
+    key !== metric && selected.some(item => number(item[key]) > 0 && priceState(item) !== 'unknown'))
   const grouped = new Map()
   for (const item of mapRows) {
     const id = item.sector_id || 'unknown'
@@ -73,7 +99,7 @@ export function buildHeatmap(items, { metric = 'value', exchange = '', sector = 
     return { ...group, weight: group.items.reduce((sum, item) => sum + item[metric], 0),
       children }
   })
-  return { groups, rows: eligible, mapRows, total, mapTotal: mapRows.reduce((sum, item) => sum + item[metric], 0), selected: selected.length, eligible: eligible.length,
+  return { groups, rows: eligible, mapRows, total, alternativeMetric, mapTotal: mapRows.reduce((sum, item) => sum + item[metric], 0), selected: selected.length, eligible: eligible.length,
     missingChange: eligible.length - mapRows.length,
     missing: selected.filter(item => number(item[metric]) === null).length,
     zero: selected.filter(item => number(item[metric]) !== null && item[metric] <= 0).length,

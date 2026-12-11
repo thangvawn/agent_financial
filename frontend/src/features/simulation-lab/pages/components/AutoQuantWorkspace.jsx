@@ -11,8 +11,8 @@ import '../styles/autoquant.css'
 
 function initialPlan(symbol, fromOffice = false) {
   const year = new Date().getFullYear()
-  return { generation:'discovery', ticker:Object.hasOwn(RESEARCH_ASSETS, symbol) ? symbol : 'FPT', start:(year-(fromOffice ? 3 : 2))+'-01-01', holdout_start:(year-1)+'-01-01',
-    end:(year-1)+'-12-31', capital:100000000, slippage_bps:5 }
+  return { generation:'discovery', ticker:Object.hasOwn(RESEARCH_ASSETS, symbol) ? symbol : 'FPT', start:(year-(fromOffice ? 3 : 4))+'-01-01', holdout_start:(year-1)+'-01-01',
+    end:(year-1)+'-12-31', risk_budget_pct:0.75, capital:100000000, slippage_bps:5 }
 }
 
 export default function AutoQuantWorkspace({ticker,sessionId,onOpen,onActivate,officeDraftId}) {
@@ -48,13 +48,15 @@ export default function AutoQuantWorkspace({ticker,sessionId,onOpen,onActivate,o
     const previewOnly = e.nativeEvent.submitter?.value === 'preview'
     act(previewOnly ? 'Đang tìm quy tắc trên dữ liệu huấn luyện…' : 'Đang chạy nghiên cứu…', async signal => {
       const payload = { ...form, capital:Number(form.capital), slippage_bps:Number(form.slippage_bps) }
+      if (form.generation === 'discovery') payload.risk_budget_pct = Number(form.risk_budget_pct)
+      else delete payload.risk_budget_pct
       if (form.generation === 'office') payload.office_draft = draft.id
-      if (previewOnly) {
-        const plan = await request('research/ideas', payload, signal)
+      if (form.generation === 'discovery') {
+        const plan = (!previewOnly && preview) || await request('research/ideas', payload, signal)
         setStudy(null); setPreview(plan)
-        return
+        if (previewOnly || !plan.candidates.length) return
+        payload.idea_signature = plan.signature
       }
-      if (preview && form.generation === 'discovery') payload.idea_signature = preview.signature
       const data = await request('research', payload, signal)
       setStudy(data); setPreview(null)
       setItems((await request('research', undefined, signal)).items)
@@ -66,7 +68,7 @@ export default function AutoQuantWorkspace({ticker,sessionId,onOpen,onActivate,o
       setStudy(data); setPreview(null)
       setDraft(data.config.office || null)
       const {ticker,start,holdout_start,end,capital,slippage_bps}=data.config
-      setForm({ticker,start,holdout_start,end,capital,slippage_bps,generation:data.config.generation || 'templates'})
+      setForm({ticker,start,holdout_start,end,capital,slippage_bps,risk_budget_pct:data.config.risk_budget_pct ?? 0.75,generation:data.config.generation || 'templates'})
     })
   }
   function removeStudy() {
@@ -98,6 +100,7 @@ export default function AutoQuantWorkspace({ticker,sessionId,onOpen,onActivate,o
     })
   }
   const r=study?.result, hold=r ? (r.benchmark.at(-1)/study.config.capital-1)*100 : null
+  const matchedBenchmark = Boolean(r?.finalists.length) && r.finalists.every(f => Number.isFinite(f.benchmark_return_pct))
   const discovering = form.generation === 'discovery'
   const office = form.generation === 'office'
   const ideaPlan = preview || study?.config.discovery
@@ -128,27 +131,30 @@ export default function AutoQuantWorkspace({ticker,sessionId,onOpen,onActivate,o
         {[['start','Bắt đầu phát triển'],['holdout_start','Bắt đầu ngoài mẫu'],['end','Kết thúc']].map(([k,title])=>
           <label key={k}>{title}<input type="date" required value={form[k]} onChange={e=>field(k,e.target.value)}/></label>)}
         <label>Vốn đầu kỳ ({money(Number(form.capital) || 0)} ₫)<input type="number" min="1" max="10000000000000" required value={form.capital} onChange={e=>field('capital',e.target.value)}/></label>
+        {discovering && <label>Ngân sách rủi ro mỗi lệnh (% vốn)<input type="number" min="0.25" max="2" step="any" required value={form.risk_budget_pct} onChange={e=>field('risk_budget_pct',e.target.value)}/></label>}
         <label>Trượt giá (bp)<input type="number" min="0" max="1000" step="any" required value={form.slippage_bps} onChange={e=>field('slippage_bps',e.target.value)}/></label>
-      </fieldset><div className="aq-run"><span>{discovering ? 'AutoQuant học ngưỡng từ nến huấn luyện rồi ghép tín hiệu giá, biến động và khối lượng.' : office ? 'Quy tắc được khóa theo đúng đoạn nhận định đã chọn.' : '12 cấu hình EMA và RSI.'} Kiểm định cần 120 nến phát triển và 40 nến ngoài mẫu.</span>
+      </fieldset><div className="aq-run"><span>{discovering ? 'Sinh giả thuyết trên kỳ huấn luyện. Kỳ xác thực quyết định biến thể nào được chạy ngoài mẫu.' : office ? 'Quy tắc được khóa theo đúng đoạn nhận định đã chọn.' : '12 cấu hình EMA và RSI.'} Kiểm định cần 120 nến phát triển và 40 nến ngoài mẫu.</span>
         <div className="aq-actions">{discovering && <button type="submit" value="preview" className="pt-btn-ghost" disabled={!!busy}><FlaskConical size={15}/>Sinh ý tưởng</button>}
           <button type="submit" value="run" className="pt-btn-primary" disabled={!!busy || (office && !draft) || preview?.ideas.length === 0}><Play size={15}/>{discovering ? preview ? 'Kiểm định các ý tưởng' : 'Sinh và kiểm định' : office ? 'Kiểm định giả thuyết Office' : 'Chạy nghiên cứu'}</button></div></div></form>
       {busy && <p role="status">{busy}</p>}{error && <p className="aq-error" role="alert">{error}</p>}
-      {ideaPlan && <ResearchIdeas report={r} plan={ideaPlan} candidates={preview?.candidates || study.config.candidates}/>}
-      {!r && !ideaPlan && !office && <section className="aq-empty"><FlaskConical size={23}/><h3>{study?'Nghiên cứu đã khóa dữ liệu':'Kiểm định ngoài mẫu'}</h3><p>{discovering ? 'Sinh tối đa ba giả thuyết có điều kiện vào và thoát lệnh. Bạn có thể xem ý tưởng trước khi khóa kỳ ngoài mẫu.' : 'AutoQuant chọn một cấu hình cho mỗi nhóm trên dữ liệu phát triển rồi chạy ngoài mẫu với cùng vốn và chi phí.'}</p></section>}
+      {ideaPlan && <ResearchIdeas report={r} plan={ideaPlan} candidates={preview?.candidates ?? study?.config.candidates ?? []}/>}
+      {!r && !ideaPlan && !office && <section className="aq-empty"><FlaskConical size={23}/><h3>{study?'Nghiên cứu đã khóa dữ liệu':'Kiểm định ngoài mẫu'}</h3><p>{discovering ? 'Xem trước điều kiện vào lệnh, cách thoát và tỷ trọng vốn của từng ý tưởng trước khi khóa kỳ ngoài mẫu.' : 'AutoQuant chọn một cấu hình cho mỗi nhóm trên dữ liệu phát triển rồi chạy ngoài mẫu với cùng vốn và chi phí.'}</p></section>}
       {r && <section className="aq-results">
-        <header className="aq-result-head"><div><h3>{study.ticker} · Kết quả ngoài mẫu</h3><p>{periodDate(r.dates[0])} – {periodDate(r.dates.at(-1))} · {r.dates.length} phiên · {money(study.config.capital)} ₫ · {study.config.slippage_bps} bp</p></div>
+        <header className="aq-result-head"><div><h3>{study.ticker} · {r.finalists.length ? 'Kết quả ngoài mẫu' : 'Không có ứng viên ngoài mẫu'}</h3><p>{!r.finalists.length && 'Kỳ ngoài mẫu đã khóa · '}{periodDate(r.dates[0])} – {periodDate(r.dates.at(-1))} · {r.dates.length} phiên · {money(study.config.capital)} ₫ · {study.config.slippage_bps} bp</p></div>
         <button type="button" className="pt-btn-ghost" onClick={download} disabled={!!busy}><Download size={14}/> Tải dữ liệu và quy tắc</button></header>
         {!!r.finalists.length && <ResearchComparisonChart report={r} capital={study.config.capital}/>}
-        {!r.finalists.length && <p className="aq-no-final">Chưa có biến thể nào đóng lệnh trong kỳ xác thực để chuyển sang kiểm định ngoài mẫu.</p>}
-        {!!r.finalists.length && <div className="aq-table-wrap aq-comparison"><table><caption>So sánh với mua và giữ trước phí ({pct(hold,true)})</caption>
-          <thead><tr>{['Chiến lược','Lợi suất ròng','MDD','Sharpe','Lệnh đóng','So với mua giữ','Phiên bản'].map(k=><th key={k}>{k}</th>)}</tr></thead>
-          <tbody>{r.finalists.map(row=><tr key={row.id}><th scope="row">{row.name}</th><td data-label="Lợi suất ròng">{pct(row.metrics.totalReturnPct,true)}</td><td data-label="MDD">{pct(-row.metrics.maxDrawdown)}</td><td data-label="Sharpe">{number(row.metrics.sharpeRatio)}</td><td data-label="Lệnh đóng">{row.metrics.totalTrades}</td><td data-label="So với mua giữ">{number(row.metrics.totalReturnPct-hold)} điểm %</td><td className="aq-row-actions">
+        {!r.finalists.length && <p className="aq-no-final" role="status">{r.trials.length ? 'Tất cả biến thể dừng ở kỳ xác thực. Xem lý do loại từng biến thể trong kết quả xác thực.' : 'Kỳ huấn luyện chưa chọn được ứng viên để kiểm định ngoài mẫu.'}</p>}
+        {!!r.finalists.length && <div className="aq-table-wrap aq-comparison"><table><caption>{matchedBenchmark
+            ? 'Đối chứng mua giữ dùng tỷ trọng ban đầu của từng chiến lược, cùng vốn, phí mua, trượt giá và lô giao dịch. Các vị thế còn mở được định giá theo giá đóng cửa cuối kỳ.'
+            : <>Mua và giữ {study.ticker} bằng 100% vốn trước phí {pct(hold,true)}. Chiến lược tính lợi suất trên toàn tài khoản sau chi phí, kể cả phần vốn giữ bằng tiền mặt.</>}</caption>
+          <thead><tr>{['Chiến lược','Lợi suất ròng','MDD','Sharpe','Lệnh đóng',...(matchedBenchmark ? ['Mua giữ cùng tỷ trọng','Chênh lệch'] : ['So với mua giữ']),'Phiên bản'].map(k=><th key={k}>{k}</th>)}</tr></thead>
+          <tbody>{r.finalists.map(row=><tr key={row.id}><th scope="row">{row.name}</th><td data-label="Lợi suất ròng">{pct(row.metrics.totalReturnPct,true)}</td><td data-label="MDD">{pct(-row.metrics.maxDrawdown)}</td><td data-label="Sharpe">{number(row.metrics.sharpeRatio)}</td><td data-label="Lệnh đóng">{row.metrics.totalTrades}</td>{matchedBenchmark && <td data-label="Mua giữ cùng tỷ trọng">{pct(row.benchmark_return_pct,true)} ({pct(row.size_pct)} vốn)</td>}<td data-label={matchedBenchmark ? 'Chênh lệch' : 'So với mua giữ'}>{number(row.metrics.totalReturnPct-(matchedBenchmark ? row.benchmark_return_pct : hold))} điểm %</td><td className="aq-row-actions">
             <button className="pt-btn-ghost" type="button" onClick={()=>report(row)} disabled={!!busy}><BookOpen size={13}/> Báo cáo</button>
             <button className="pt-btn-primary" type="button" onClick={()=>paper(row)} disabled={!!busy}>Chạy giấy</button>
           </td></tr>)}</tbody></table></div>}
-        <details className="aq-audit"><summary>{office ? 'Kiểm tra quy tắc đã khóa' : 'Quy trình chọn tham số'} · {r.trials.length} cấu hình</summary>
-          <p>Huấn luyện {periodDate(r.training_from)} – {periodDate(r.fit_to)}. Xác thực {periodDate(r.validation_from)} – {periodDate(r.validation_to)}. {office ? 'Chạy cùng một quy tắc qua các kỳ.' : 'Ưu tiên có lệnh đóng, lợi suất xác thực cao hơn, MDD thấp hơn, sau đó lợi suất huấn luyện.'}</p>
-          <div className="aq-table-wrap"><table><thead><tr>{['Cấu hình','Lãi huấn luyện','Lãi xác thực','MDD xác thực','Lệnh đóng','Quyết định'].map(k=><th key={k}>{k}</th>)}</tr></thead>
+        <details key={study.id} className="aq-audit" open={!r.finalists.length || undefined}><summary>{office ? 'Kiểm tra quy tắc đã khóa' : 'Kết quả xác thực từng biến thể'} · {r.trials.length} cấu hình</summary>
+          <p>Huấn luyện {periodDate(r.training_from)} – {periodDate(r.fit_to)}. Xác thực {periodDate(r.validation_from)} – {periodDate(r.validation_to)}. {r.validation_policy?.description || r.validation_policy?.explanation || (office ? 'Chạy cùng một quy tắc qua các kỳ.' : 'Ưu tiên có lệnh đóng, lợi suất xác thực cao hơn, MDD thấp hơn, sau đó lợi suất huấn luyện.')}</p>
+          <div className="aq-table-wrap"><table><thead><tr>{['Cấu hình','Lợi suất ròng huấn luyện','Lợi suất ròng xác thực','MDD xác thực','Lệnh đóng','Quyết định'].map(k=><th key={k}>{k}</th>)}</tr></thead>
           <tbody>{r.trials.map(t=><tr key={t.id}><th scope="row">{t.name}</th><td>{pct(t.fit.totalReturnPct,true)}</td><td>{pct(t.validation.totalReturnPct,true)}</td><td>{pct(-t.validation.maxDrawdown)}</td><td>{t.validation.totalTrades}</td><td>{t.reason}</td></tr>)}</tbody></table></div>
           <p>Nguồn {study.source} · {study.config.engine} · SHA-256 <code>{study.dataset_hash}</code></p>
         </details>

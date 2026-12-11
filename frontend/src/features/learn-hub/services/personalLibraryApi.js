@@ -28,7 +28,7 @@ export function uploadLibraryDocument(sessionId,file,metadata) {
 export function catalogDocument(book) {
   const source=resolveBookSource(book)
   if(!source.sourceUrl || source.isPrivate)throw new Error('Tài liệu chưa có nguồn hợp lệ để thêm vào kệ.')
-  const pages=Number(book.pages)
+  const pages=source.contentRole === 'notes' && source.kind !== 'pdf' ? null : Number(book.pages)
   return {title:(book.title || 'Tài liệu').slice(0,240),author:(book.author || '').slice(0,240),
     kind:book.type==='paper'?'paper':'book',source_url:source.sourceUrl,content_role:source.contentRole,
     source_id:String(book.asset_id || book.book_id || book.paper_id || '').slice(0,240),

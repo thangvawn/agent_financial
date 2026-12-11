@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import threading
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -13,6 +14,10 @@ from typing import Any
 import pandas as pd
 import requests
 
+from risk_dashboard.modules.data_hub.domain.market_heatmap import has_traded_quotes
+from risk_dashboard.modules.data_hub.infrastructure.vn_previous_board import (
+    fetch_previous_traded_board,
+)
 from risk_dashboard.platform.security.commercial_guard import non_commercial_feed_disabled
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[5]
@@ -95,6 +100,8 @@ class VnMarketFeedProducer:
         # duplicate daemon threads before the shared refresh lock is acquired.
         self._refresh_thread_lock = threading.Lock()
         self._universe_thread_lock = threading.Lock()
+        self._previous_board_lock = threading.Lock()
+        self._previous_board_retry = 0.0
 
     @property
     def universe_path(self) -> Path:
@@ -108,6 +115,14 @@ class VnMarketFeedProducer:
     @property
     def snapshot_path(self) -> Path:
         return self.cache_dir / "snapshot.json"
+
+    @property
+    def last_traded_path(self) -> Path:
+        return self.cache_dir / "last_traded_snapshot.json"
+
+    @property
+    def previous_close_path(self) -> Path:
+        return self.cache_dir / "previous_close.json"
 
     # ----- Universe -------------------------------------------------------
     def universe(self, *, force_refresh: bool = False) -> dict[str, Any]:
@@ -291,6 +306,13 @@ class VnMarketFeedProducer:
         try:
             live = self._fetch_snapshot_live()
             if live["items"] and _covers_exchanges(live["items"], cached.get("items", [])):
+                # A pre-open board is valid for quotes/orders. Keep the last
+                # traded board separately so an intraday heatmap can still show it.
+                if has_traded_quotes(live):
+                    self._write_json(self.last_traded_path, live)
+                elif has_traded_quotes(cached):
+                    # Also preserve caches created before the history file existed.
+                    self._write_json(self.last_traded_path, cached)
                 self._write_json(self.snapshot_path, live)
                 return live
             if cached:
@@ -303,6 +325,53 @@ class VnMarketFeedProducer:
             return live
         finally:
             self._refresh_lock.release()
+
+    def heatmap_snapshot(self, latest: dict[str, Any]) -> tuple[dict[str, Any], str]:
+        if has_traded_quotes(latest):
+            return latest, "trading"
+        # Independent files ensure a slow historical request cannot overwrite
+        # a newly traded board when the first orders match at the open.
+        paths = (self.last_traded_path, self.previous_close_path)
+        candidates = (self._load_json(path) for path in paths)
+        previous = max(
+            (board for board in candidates if board.get("as_of") and has_traded_quotes(board)),
+            key=lambda board: _snapshot_time(board["as_of"]),
+            default=None,
+        )
+        if previous:
+            self._enrich_market_cap(previous)
+            return self._mark_stale(previous, reason="last_traded_snapshot"), "last_traded"
+        return latest, "awaiting_trades" if latest.get("items") else "unavailable"
+
+    def recover_previous_close(self, quotes: list[dict], displayed: dict, *, request: bool) -> bool:
+        """Start at most one historical lookup per cooldown. Polls never wait on a provider."""
+        if self._previous_board_lock.locked():
+            return True
+        if not request or not quotes or non_commercial_feed_disabled():
+            return False
+        vn_time = timezone(timedelta(hours=7))
+        today = datetime.now(vn_time).date()
+        if has_traded_quotes(displayed):
+            stamp = _snapshot_time(displayed.get("as_of"))
+            if stamp.astimezone(vn_time).date() >= today - timedelta(days=1):
+                return False
+        if time.monotonic() < self._previous_board_retry:
+            return False
+        if not self._previous_board_lock.acquire(blocking=False):
+            return True
+
+        def recover() -> None:
+            try:
+                self._previous_board_retry = time.monotonic() + 300
+                historical = fetch_previous_traded_board(quotes, before=today)
+                if historical:
+                    self._write_json(self.previous_close_path, historical)
+                    self._previous_board_retry = time.monotonic() + 3600
+            finally:
+                self._previous_board_lock.release()
+
+        threading.Thread(target=recover, name="vn-previous-close", daemon=True).start()
+        return True
 
     def _effective_snapshot_ttl(self) -> int:
         """Use the fast TTL during the session and the scheduler cadence off-hours.
@@ -504,6 +573,14 @@ class VnMarketFeedProducer:
 
 
 # ---- Helpers (module level) ----------------------------------------------
+def _snapshot_time(value: str | None) -> datetime:
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    except (ValueError, TypeError):
+        return datetime(1970, 1, 1, tzinfo=timezone.utc)
+
+
 def _covers_exchanges(items: list[dict], reference: list[dict]) -> bool:
     """Reject a missing exchange without mixing new quotes with older ones."""
     def exchange(row):

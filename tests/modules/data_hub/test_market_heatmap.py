@@ -98,6 +98,8 @@ def test_heatmap_refresh_reads_immediately_and_respects_feed_mode(monkeypatch):
     from unittest.mock import Mock
     from risk_dashboard.modules.data_hub.api import public
     producer = Mock()
+    producer.recover_previous_close.return_value = False
+    producer.heatmap_snapshot.side_effect = lambda latest: (latest, "unavailable")
     producer.snapshot.return_value = {"items": [], "freshness": "stale", "as_of": "2026-11-14T06:47:17Z"}
     monkeypatch.setattr(public, "_vn_market", producer)
     app = FastAPI()
